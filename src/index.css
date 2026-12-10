@@ -1,0 +1,465 @@
+/* Google Fonts are loaded via next/font/google in app/layout.tsx to improve LCP and layout stability */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #1e293b;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #f1f5f9;
+  --accent-foreground: #1e293b;
+  --destructive: #ef4444;
+  --destructive-foreground: #fafafa;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #4f46e5;
+  --radius: 0.75rem;
+}
+
+.dark {
+  --background: #0f172a;
+  --foreground: #f8fafc;
+  --card: #1e293b;
+  --card-foreground: #f8fafc;
+  --popover: #1e293b;
+  --popover-foreground: #f8fafc;
+  --primary: #6366f1;
+  --primary-foreground: #ffffff;
+  --secondary: #334155;
+  --secondary-foreground: #f8fafc;
+  --muted: #334155;
+  --muted-foreground: #94a3b8;
+  --accent: #334155;
+  --accent-foreground: #f8fafc;
+  --destructive: #7f1d1d;
+  --destructive-foreground: #fafafa;
+  --border: #334155;
+  --input: #334155;
+  --ring: #6366f1;
+}
+
+/* =========================================================================
+   DARK THEME COMPATIBILITY OVERRIDES FOR FORMS & COMPONENT CARDS
+   ========================================================================= */
+
+/* Ensure Cards adapt to dark theme even if bg-white was explicitly passed */
+.dark [data-slot="card"],
+.dark .card {
+  background-color: var(--card) !important;
+  color: var(--card-foreground);
+  border-color: var(--border) !important;
+}
+
+/* Card headers and title banners inside cards */
+.dark [data-slot="card-header"],
+.dark [data-slot="card"] > div.border-b,
+.dark [data-slot="card"] > .border-b {
+  background-color: transparent !important;
+  border-color: var(--border) !important;
+}
+
+.dark [data-slot="card-title"],
+.dark [data-slot="card"] .text-slate-800,
+.dark [data-slot="card"] .text-slate-900 {
+  color: var(--card-foreground) !important;
+}
+
+/* Form labels - ensure clear high contrast in dark mode */
+.dark label,
+.dark [data-slot="label"] {
+  color: #cbd5e1 !important;
+}
+
+/* Table elements in dark mode */
+.dark [data-slot="table-container"],
+.dark table {
+  color: var(--foreground);
+}
+
+.dark [data-slot="table-header"],
+.dark thead {
+  background-color: rgba(15, 23, 42, 0.75) !important;
+  border-color: var(--border) !important;
+}
+
+.dark [data-slot="table-header"] tr,
+.dark thead tr {
+  background-color: transparent !important;
+  border-color: var(--border) !important;
+}
+
+.dark [data-slot="table-head"],
+.dark th {
+  color: #cbd5e1 !important;
+  border-color: var(--border) !important;
+}
+
+.dark [data-slot="table-row"],
+.dark tbody tr {
+  border-color: var(--border) !important;
+}
+
+.dark [data-slot="table-row"]:hover,
+.dark tbody tr:hover {
+  background-color: rgba(51, 65, 85, 0.4) !important;
+}
+
+.dark [data-slot="table-cell"],
+.dark td {
+  border-color: var(--border) !important;
+  color: inherit;
+}
+
+.dark [data-slot="table-cell"] .text-slate-700,
+.dark [data-slot="table-cell"] .text-slate-800,
+.dark [data-slot="table-cell"] .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+.dark [data-slot="table-cell"] .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+/* Neutralize hardcoded bg-slate-50 and bg-white on inputs, textareas, and preview chips */
+.dark input.bg-slate-50,
+.dark input.bg-white,
+.dark textarea.bg-slate-50,
+.dark textarea.bg-white,
+.dark select.bg-slate-50,
+.dark select.bg-white {
+  background-color: #0f172a !important;
+  border-color: var(--border) !important;
+  color: #cbd5e1 !important;
+}
+
+.dark button.bg-white,
+.dark button.bg-white\/50 {
+  background-color: var(--card) !important;
+  border-color: var(--border) !important;
+  color: var(--card-foreground) !important;
+}
+
+.dark tr.bg-white,
+.dark tr.bg-slate-50,
+.dark tr.bg-slate-50\/80,
+.dark tr.hover\:bg-white:hover {
+  background-color: transparent !important;
+}
+
+.dark [data-slot="card"] div.bg-white,
+.dark [data-slot="card"] div.bg-white\/50,
+.dark div.bg-white.border-b,
+.dark div.bg-white\/50.border-b {
+  background-color: transparent !important;
+  border-color: var(--border) !important;
+}
+
+.dark div.bg-slate-50:not([role="menuitem"]):not(.toast) {
+  background-color: #0f172a !important;
+  border-color: var(--border) !important;
+  color: #cbd5e1 !important;
+}
+
+.dark [data-slot="table-cell"] div.bg-slate-50\/30,
+.dark [data-slot="table-cell"].bg-slate-50\/30 {
+  background-color: transparent !important;
+}
+
+/* Maintain crisp white invoice print sheets in dark mode */
+.dark .invoice-paper,
+.dark .invoice-paper * {
+  background-color: #ffffff;
+  color: #000000;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  th,
+  td {
+    white-space: nowrap;
+  }
+}
+
+/* Global Print Styles */
+@media print {
+
+  header,
+  aside,
+  footer,
+  .theme-panel {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: auto !important;
+  }
+}
+
+/* Layout Density Utilities */
+.space-comfortable {
+  --spacing-multiplier: 1;
+}
+
+.space-tight {
+  --spacing-multiplier: 0.75;
+}
+
+.space-tight .p-6 {
+  padding: calc(1.5rem * var(--spacing-multiplier));
+}
+
+.space-tight .p-8 {
+  padding: calc(2rem * var(--spacing-multiplier));
+}
+
+.space-tight .gap-4 {
+  gap: calc(1rem * var(--spacing-multiplier));
+}
+
+.space-tight .gap-6 {
+  gap: calc(1.5rem * var(--spacing-multiplier));
+}
+
+.space-tight .gap-8 {
+  gap: calc(2rem * var(--spacing-multiplier));
+}
+
+/* Custom Scrollbar Styles for Light and Dark Modes */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.25);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  transition: background-color 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.45);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.5);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Firefox compatibility */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.25) transparent;
+}
+
+.dark * {
+  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+}
+
+/* Custom Scrollbar for Mobile/Desktop Navigation Drawers & Sidebars */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.5);
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.75);
+}
+
+.dark .custom-scrollbar {
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.7);
+}
+
+/* ==========================================================================
+   Mobile-Responsive Enhancements for Overview Pages (Agency, Trading, Store)
+   ========================================================================== */
+@media (max-width: 768px) {
+  /* Prevent header right padding blowout on mobile */
+  [data-slot="card"] .pr-10,
+  .overview-header .pr-10 {
+    padding-right: 0 !important;
+  }
+
+  /* Status badge and actions header block wrapping */
+  [data-slot="card"] .flex.items-center.gap-6,
+  [data-slot="card"] .flex.gap-6.mt-6,
+  [data-slot="card"] .flex.gap-6.mt-8 {
+    flex-wrap: wrap !important;
+    gap: 0.75rem !important;
+  }
+
+  /* Action buttons container wrapping */
+  [data-slot="card"] .flex.items-center.gap-2,
+  [data-slot="card"] .flex.gap-2 {
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+  }
+
+  /* Overview Card Tab Navigation: horizontal touch scrolling with no wrapping */
+  .border-t:has(> button),
+  [data-slot="tabs-list"],
+  .overview-tab-bar {
+    display: flex !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    flex-wrap: nowrap !important;
+    scrollbar-width: none !important;
+    gap: 0.75rem !important;
+    padding-top: 0.75rem !important;
+    margin-top: 0.5rem !important;
+  }
+
+  .border-t:has(> button)::-webkit-scrollbar,
+  [data-slot="tabs-list"]::-webkit-scrollbar,
+  .overview-tab-bar::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  .border-t:has(> button) > button,
+  [data-slot="tabs-list"] > button,
+  .overview-tab-bar > button {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    font-size: 0.75rem !important;
+  }
+
+  /* Overview card interior padding on mobile */
+  [data-slot="card"] > .p-8,
+  [data-slot="card"] > div > .p-8 {
+    padding: 1rem !important;
+  }
+
+  [data-slot="card"] > .p-6,
+  [data-slot="card"] > div > .p-6 {
+    padding: 0.875rem !important;
+  }
+
+  /* Ensure card corner close button doesn't overlap text */
+  [data-slot="card"] .absolute.top-6.right-6 {
+    top: 0.75rem !important;
+    right: 0.75rem !important;
+  }
+
+  /* Table Container auto-scrolling with minimum width */
+  [data-slot="table-container"] {
+    width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  [data-slot="table-container"] > table {
+    min-width: 600px !important;
+  }
+
+  /* Grid spacing on mobile */
+  [data-slot="card"] .grid.gap-8 {
+    gap: 1rem !important;
+  }
+
+  [data-slot="card"] .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.875rem !important;
+  }
+}

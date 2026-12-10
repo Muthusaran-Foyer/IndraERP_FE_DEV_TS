@@ -1,0 +1,422 @@
+
+> react-example@0.0.0 lint
+> tsc --noEmit
+
+src/components/agency/order/CustomerOrderHeader.tsx(10,11): error TS2339: Property 'totalRecords' does not exist on type 'CustomerOrderState'.
+src/components/agency/order/CustomerOrderHeader.tsx(10,25): error TS2339: Property 'orders' does not exist on type 'CustomerOrderState'.
+src/components/agency/order/CustomerOrderPagination.tsx(15,17): error TS2339: Property 'totalRecords' does not exist on type 'CustomerOrderState'.
+src/components/agency/order/CustomerOrderPagination.tsx(15,50): error TS2339: Property 'loading' does not exist on type 'CustomerOrderState'.
+src/pages/reports/AllScheduleDetailsPage.tsx(87,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(104,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(118,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(132,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(146,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(160,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(174,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(188,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(202,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(216,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(230,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(244,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(258,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(279,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(293,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(307,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(321,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(335,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(349,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(363,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(377,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(391,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(419,9): error TS2353: Object literal may only specify known properties, and 'qty' does not exist in type 'ScheduleRow'.
+src/pages/reports/AllScheduleDetailsPage.tsx(515,17): error TS2339: Property 'qty' does not exist on type '{ products: ProductRow[]; scheduleNo: string; scheduleQty: string; scDate: string; supplier: string; customerPo: string; scNo: string; date: string; amount: string; }'.
+src/pages/reports/AllScheduleDetailsPage.tsx(628,41): error TS2339: Property 'qty' does not exist on type '{ products: ProductRow[]; scheduleNo: string; scheduleQty: string; scDate: string; supplier: string; customerPo: string; scNo: string; date: string; amount: string; }'.
+src/pages/reports/AllScheduleDetailsPage.tsx(717,82): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/pages/reports/AllScheduleDetailsPage.tsx(729,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/pages/reports/AllScheduleDetailsPage.tsx(742,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/pages/reports/AllScheduleDetailsPage.tsx(758,88): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/pages/reports/AllScheduleDetailsPage.tsx(923,40): error TS2339: Property 'qty' does not exist on type '{ products: ProductRow[]; scheduleNo: string; scheduleQty: string; scDate: string; supplier: string; customerPo: string; scNo: string; date: string; amount: string; }'.
+src/views/assignment/TaskStatusPage.tsx(403,59): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/assignment/TaskStatusPage.tsx(419,57): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/assignment/TaskStatusPage.tsx(709,48): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/assignment/TaskStatusPage.tsx(720,46): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/assignment/TaskStatusPage.tsx(822,47): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/customer/CompanyProfilePage.tsx(283,29): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/customer/CompanyProfilePage.tsx(295,29): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/customer/CompanyProfilePage.tsx(306,29): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/mail/MailPage.tsx(554,77): error TS2322: Type 'string | null' is not assignable to type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/mail/MailPage.tsx(930,52): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/CampaignManagementPage.tsx(1072,42): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/CampaignManagementPage.tsx(1580,61): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/CampaignManagementPage.tsx(1682,59): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/CampaignManagementPage.tsx(1773,58): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/CampaignManagementPage.tsx(2273,47): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/ContactsPage.tsx(241,36): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/ContactsPage.tsx(300,49): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/ContactsPage.tsx(497,49): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/LeadCreatePage.tsx(466,92): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/marketing/LeadCreatePage.tsx(485,100): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/marketing/LeadCreatePage.tsx(501,92): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string | undefined'.
+  Type 'null' is not assignable to type 'string | undefined'.
+src/views/marketing/LeadCreatePage.tsx(537,102): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string | undefined'.
+  Type 'null' is not assignable to type 'string | undefined'.
+src/views/marketing/LeadCreatePage.tsx(552,100): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string | undefined'.
+  Type 'null' is not assignable to type 'string | undefined'.
+src/views/marketing/LeadCreatePage.tsx(636,115): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string | undefined'.
+  Type 'null' is not assignable to type 'string | undefined'.
+src/views/marketing/LeadCreatePage.tsx(666,88): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/marketing/LeadsPage.tsx(277,38): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/LeadsPage.tsx(423,46): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/OpportunitiesPage.tsx(246,39): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/OpportunitiesPage.tsx(315,49): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/marketing/OpportunitiesPage.tsx(527,49): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/CheckStockQtyPage.tsx(460,45): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/CheckStockQtyPage.tsx(505,47): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/CommissionReceiptPage.tsx(597,82): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/CommissionReceiptPage.tsx(611,96): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/CommissionReceiptPage.tsx(626,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/CommissionReceiptPage.tsx(641,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/CommissionReceiptPage.tsx(656,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/PendingCommissionPage.tsx(287,50): error TS2339: Property 'id' does not exist on type 'SalesPersonRow'.
+src/views/reports/PendingCommissionPage.tsx(501,82): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/PendingCommissionPage.tsx(515,96): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/PendingCommissionPage.tsx(530,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/PendingCommissionPage.tsx(545,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/PendingShipmentDetailsPage.tsx(544,82): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/PendingShipmentDetailsPage.tsx(559,96): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/PendingShipmentDetailsPage.tsx(574,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/PendingShipmentDetailsPage.tsx(589,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/PendingShipmentDetailsPage.tsx(604,88): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/PendingShipmentDetailsPage.tsx(619,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/ShipmentDetailsReportPage.tsx(878,82): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/ShipmentDetailsReportPage.tsx(890,96): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/ShipmentDetailsReportPage.tsx(905,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/ShipmentDetailsReportPage.tsx(925,90): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/StockSummaryPage.tsx(413,82): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/StockSummaryPage.tsx(425,84): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/StockSummaryPage.tsx(472,88): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'SetStateAction<string>'.
+  Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/SupplierPOStatusPage.tsx(435,44): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/SupplierPOStatusPage.tsx(449,48): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/reports/SupplierPOStatusPage.tsx(476,48): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/store/GoodsInwardCreatePage.tsx(81,222): error TS2345: Argument of type 'Date | undefined' is not assignable to parameter of type 'string | number | Date'.
+  Type 'undefined' is not assignable to type 'string | number | Date'.
+src/views/store/GoodsInwardCreatePage.tsx(89,220): error TS2345: Argument of type 'Date | undefined' is not assignable to parameter of type 'string | number | Date'.
+  Type 'undefined' is not assignable to type 'string | number | Date'.
+src/views/store/ItemTransferCreatePage.tsx(73,234): error TS2345: Argument of type 'Date | undefined' is not assignable to parameter of type 'string | number | Date'.
+  Type 'undefined' is not assignable to type 'string | number | Date'.
+src/views/store/PackingListCreatePage.tsx(194,81): error TS2345: Argument of type '(p: { code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }) => { ...; }' is not assignable to parameter of type 'SetStateAction<{ code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }>'.
+  Type '(p: { code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }) => { ...; }' is not assignable to type '(prevState: { code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }) => { ...; }'.
+    Call signature return types '{ type: string | null; code: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }' and '{ code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; productName: string; ... 5 more ...; remarks: string; }[]; }' are incompatible.
+      The types of 'type' are incompatible between these types.
+        Type 'string | null' is not assignable to type 'string'.
+          Type 'null' is not assignable to type 'string'.
+src/views/store/PackingListCreatePage.tsx(221,89): error TS2345: Argument of type '(p: { code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }) => { ...; }' is not assignable to parameter of type 'SetStateAction<{ code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }>'.
+  Type '(p: { code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }) => { ...; }' is not assignable to type '(prevState: { code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }) => { ...; }'.
+    Call signature return types '{ customerName: string | null; code: string; type: string; date: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }' and '{ code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; productName: string; ... 5 more ...; remarks: string; }[]; }' are incompatible.
+      The types of 'customerName' are incompatible between these types.
+        Type 'string | null' is not assignable to type 'string'.
+          Type 'null' is not assignable to type 'string'.
+src/views/store/PackingListCreatePage.tsx(232,84): error TS2345: Argument of type '(p: { code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }) => { ...; }' is not assignable to parameter of type 'SetStateAction<{ code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }>'.
+  Type '(p: { code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }) => { ...; }' is not assignable to type '(prevState: { code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }) => { ...; }'.
+    Call signature return types '{ orderNo: string | null; code: string; type: string; date: string; customerName: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; ... 6 more ...; remarks: string; }[]; }' and '{ code: string; type: string; date: string; customerName: string; orderNo: string; shipmentNo: string; remarks: string; packingSummary: string; items: { id: string; sNo: number; articleNo: string; productName: string; ... 5 more ...; remarks: string; }[]; }' are incompatible.
+      The types of 'orderNo' are incompatible between these types.
+        Type 'string | null' is not assignable to type 'string'.
+          Type 'null' is not assignable to type 'string'.
+src/views/store/ShipmentCreatePage.tsx(82,234): error TS2345: Argument of type 'Date | undefined' is not assignable to parameter of type 'string | number | Date'.
+  Type 'undefined' is not assignable to type 'string | number | Date'.
+src/views/store/StoreCreditNoteCreatePage.tsx(69,224): error TS2345: Argument of type 'Date | undefined' is not assignable to parameter of type 'string | number | Date'.
+  Type 'undefined' is not assignable to type 'string | number | Date'.
+src/views/store/StoreOrderCreatePage.tsx(97,228): error TS2345: Argument of type 'Date | undefined' is not assignable to parameter of type 'string | number | Date'.
+  Type 'undefined' is not assignable to type 'string | number | Date'.
+src/views/store/StoreOrderCreatePage.tsx(108,243): error TS2345: Argument of type 'Date | undefined' is not assignable to parameter of type 'string | number | Date'.
+  Type 'undefined' is not assignable to type 'string | number | Date'.
+src/views/store/SupplierOfferOverviewPage.tsx(45,34): error TS2367: This comparison appears to be unintentional because the types 'number' and 'string | undefined' have no overlap.
+src/views/store/SupplierOfferOverviewPage.tsx(45,51): error TS2551: Property 'offerCode' does not exist on type 'SupplierOffer'. Did you mean 'offer_code'?
+src/views/store/SupplierOfferOverviewPage.tsx(81,79): error TS2339: Property 'offerCode' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'offerCode' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(108,76): error TS2339: Property 'offerDate' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'offerDate' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(111,24): error TS2339: Property 'offerCode' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'offerCode' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(114,101): error TS2339: Property 'supplierName' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'supplierName' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(122,39): error TS2339: Property 'status' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'status' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(124,26): error TS2339: Property 'status' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'status' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(181,113): error TS2339: Property 'supplierName' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'supplierName' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(189,104): error TS2339: Property 'offerNo' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'offerNo' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(197,114): error TS2339: Property 'offerDate' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'offerDate' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(205,114): error TS2339: Property 'validUntil' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'validUntil' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(213,113): error TS2339: Property 'placeOfOrigin' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'placeOfOrigin' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(213,137): error TS2339: Property 'placeOfDestination' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'placeOfDestination' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(227,133): error TS2339: Property 'currency' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'currency' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(227,159): error TS2339: Property 'amount' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'amount' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(246,125): error TS2339: Property 'currency' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'currency' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(247,131): error TS2339: Property 'currency' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'currency' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(262,131): error TS2339: Property 'offerCode' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'offerCode' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(262,154): error TS2339: Property 'offerDate' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'offerDate' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(319,104): error TS2339: Property 'offerCode' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'offerCode' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(320,112): error TS2339: Property 'placeOfOrigin' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'placeOfOrigin' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferOverviewPage.tsx(320,138): error TS2339: Property 'placeOfDestination' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: "active"; amount: number; currency: string; }'.
+  Property 'placeOfDestination' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(96,20): error TS2551: Property 'offerDate' does not exist on type 'SupplierOffer'. Did you mean 'offer_date'?
+src/views/store/SupplierOfferPage.tsx(97,11): error TS2551: Property 'offerCode' does not exist on type 'SupplierOffer'. Did you mean 'offer_code'?
+src/views/store/SupplierOfferPage.tsx(98,11): error TS2339: Property 'supplierName' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(99,11): error TS2339: Property 'placeOfOrigin' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(100,11): error TS2339: Property 'placeOfDestination' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(101,11): error TS2339: Property 'validUntil' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(102,11): error TS2339: Property 'amount' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(103,11): error TS2339: Property 'status' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(278,35): error TS2551: Property 'offerDate' does not exist on type 'SupplierOffer'. Did you mean 'offer_date'?
+src/views/store/SupplierOfferPage.tsx(286,28): error TS2551: Property 'offerCode' does not exist on type 'SupplierOffer'. Did you mean 'offer_code'?
+src/views/store/SupplierOfferPage.tsx(289,164): error TS2339: Property 'supplierName' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(290,127): error TS2339: Property 'validUntil' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(292,26): error TS2339: Property 'currency' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(292,41): error TS2339: Property 'amount' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(295,131): error TS2339: Property 'status' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(296,28): error TS2339: Property 'status' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(296,65): error TS2339: Property 'status' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(320,54): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+src/views/store/SupplierOfferPage.tsx(429,130): error TS2339: Property 'status' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(439,133): error TS2339: Property 'status' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierOfferPage.tsx(450,51): error TS2339: Property 'amount' does not exist on type 'SupplierOffer'.
+src/views/store/SupplierPriceListCreatePage.tsx(165,66): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/store/SupplierScheduleCreatePage.tsx(74,222): error TS2345: Argument of type 'Date | undefined' is not assignable to parameter of type 'string | number | Date'.
+  Type 'undefined' is not assignable to type 'string | number | Date'.
+src/views/store/SupplierScheduleCreatePage.tsx(75,238): error TS2345: Argument of type 'Date | undefined' is not assignable to parameter of type 'string | number | Date'.
+  Type 'undefined' is not assignable to type 'string | number | Date'.
+src/views/supplier/SupplierProfilePage.tsx(248,29): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/supplier/SupplierProfilePage.tsx(260,29): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/supplier/SupplierProfilePage.tsx(271,29): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/views/trading/OneOneInvoiceCreatePage.tsx(228,55): error TS2345: Argument of type '(prev: Partial<Invoice>) => { shipmentCode: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; customerName?: string | undefined; ... 10 more ...; items?: InvoiceItem[] | undefined; }' is not assignable to parameter of type 'SetStateAction<Partial<Invoice>>'.
+  Type '(prev: Partial<Invoice>) => { shipmentCode: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; customerName?: string | undefined; ... 10 more ...; items?: InvoiceItem[] | undefined; }' is not assignable to type '(prevState: Partial<Invoice>) => Partial<Invoice>'.
+    Call signature return types '{ shipmentCode: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; customerName?: string | undefined; salesPerson?: string | undefined; containerNo?: string | undefined; ... 8 more ...; items?: InvoiceItem[] | undefined; }' and 'Partial<Invoice>' are incompatible.
+      The types of 'shipmentCode' are incompatible between these types.
+        Type 'string | null' is not assignable to type 'string | undefined'.
+          Type 'null' is not assignable to type 'string | undefined'.
+src/views/trading/OneOneInvoiceCreatePage.tsx(282,55): error TS2345: Argument of type '(prev: Partial<Invoice>) => { customerName: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; shipmentCode?: string | undefined; ... 10 more ...; items?: InvoiceItem[] | undefined; }' is not assignable to parameter of type 'SetStateAction<Partial<Invoice>>'.
+  Type '(prev: Partial<Invoice>) => { customerName: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; shipmentCode?: string | undefined; ... 10 more ...; items?: InvoiceItem[] | undefined; }' is not assignable to type '(prevState: Partial<Invoice>) => Partial<Invoice>'.
+    Call signature return types '{ customerName: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; shipmentCode?: string | undefined; salesPerson?: string | undefined; containerNo?: string | undefined; ... 8 more ...; items?: InvoiceItem[] | undefined; }' and 'Partial<Invoice>' are incompatible.
+      The types of 'customerName' are incompatible between these types.
+        Type 'string | null' is not assignable to type 'string | undefined'.
+          Type 'null' is not assignable to type 'string | undefined'.
+src/views/trading/OneOneInvoiceCreatePage.tsx(298,55): error TS2345: Argument of type '(prev: Partial<Invoice>) => { salesPerson: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; shipmentCode?: string | undefined; ... 10 more ...; items?: InvoiceItem[] | undefined; }' is not assignable to parameter of type 'SetStateAction<Partial<Invoice>>'.
+  Type '(prev: Partial<Invoice>) => { salesPerson: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; shipmentCode?: string | undefined; ... 10 more ...; items?: InvoiceItem[] | undefined; }' is not assignable to type '(prevState: Partial<Invoice>) => Partial<Invoice>'.
+    Call signature return types '{ salesPerson: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; shipmentCode?: string | undefined; customerName?: string | undefined; containerNo?: string | undefined; ... 8 more ...; items?: InvoiceItem[] | undefined; }' and 'Partial<Invoice>' are incompatible.
+      The types of 'salesPerson' are incompatible between these types.
+        Type 'string | null' is not assignable to type 'string | undefined'.
+          Type 'null' is not assignable to type 'string | undefined'.
+src/views/trading/PackingListCreatePage.tsx(188,53): error TS2345: Argument of type '(prev: Partial<PackingList>) => { type: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; customerName?: string | undefined; ... 4 more ...; items?: PackingListItem[] | undefined; }' is not assignable to parameter of type 'SetStateAction<Partial<PackingList>>'.
+  Type '(prev: Partial<PackingList>) => { type: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; customerName?: string | undefined; ... 4 more ...; items?: PackingListItem[] | undefined; }' is not assignable to type '(prevState: Partial<PackingList>) => Partial<PackingList>'.
+    Call signature return types '{ type: string | null; id?: string | undefined; code?: string | undefined; date?: string | undefined; customerName?: string | undefined; orderNo?: string | undefined; shipmentNo?: string | undefined; remarks?: string | undefined; packingSummary?: string | undefined; items?: PackingListItem[] | undefined; }' and 'Partial<PackingList>' are incompatible.
+      The types of 'type' are incompatible between these types.
+        Type 'string | null' is not assignable to type 'string | undefined'.
+          Type 'null' is not assignable to type 'string | undefined'.
+src/views/trading/PackingListCreatePage.tsx(231,53): error TS2345: Argument of type '(prev: Partial<PackingList>) => { customerName: string | null; id?: string | undefined; code?: string | undefined; type?: string | undefined; date?: string | undefined; ... 4 more ...; items?: PackingListItem[] | undefined; }' is not assignable to parameter of type 'SetStateAction<Partial<PackingList>>'.
+  Type '(prev: Partial<PackingList>) => { customerName: string | null; id?: string | undefined; code?: string | undefined; type?: string | undefined; date?: string | undefined; ... 4 more ...; items?: PackingListItem[] | undefined; }' is not assignable to type '(prevState: Partial<PackingList>) => Partial<PackingList>'.
+    Call signature return types '{ customerName: string | null; id?: string | undefined; code?: string | undefined; type?: string | undefined; date?: string | undefined; orderNo?: string | undefined; shipmentNo?: string | undefined; remarks?: string | undefined; packingSummary?: string | undefined; items?: PackingListItem[] | undefined; }' and 'Partial<PackingList>' are incompatible.
+      The types of 'customerName' are incompatible between these types.
+        Type 'string | null' is not assignable to type 'string | undefined'.
+          Type 'null' is not assignable to type 'string | undefined'.
+src/views/trading/PackingListCreatePage.tsx(247,53): error TS2345: Argument of type '(prev: Partial<PackingList>) => { orderNo: string | null; id?: string | undefined; code?: string | undefined; type?: string | undefined; date?: string | undefined; ... 4 more ...; items?: PackingListItem[] | undefined; }' is not assignable to parameter of type 'SetStateAction<Partial<PackingList>>'.
+  Type '(prev: Partial<PackingList>) => { orderNo: string | null; id?: string | undefined; code?: string | undefined; type?: string | undefined; date?: string | undefined; ... 4 more ...; items?: PackingListItem[] | undefined; }' is not assignable to type '(prevState: Partial<PackingList>) => Partial<PackingList>'.
+    Call signature return types '{ orderNo: string | null; id?: string | undefined; code?: string | undefined; type?: string | undefined; date?: string | undefined; customerName?: string | undefined; shipmentNo?: string | undefined; remarks?: string | undefined; packingSummary?: string | undefined; items?: PackingListItem[] | undefined; }' and 'Partial<PackingList>' are incompatible.
+      The types of 'orderNo' are incompatible between these types.
+        Type 'string | null' is not assignable to type 'string | undefined'.
+          Type 'null' is not assignable to type 'string | undefined'.
+src/views/trading/SupplierOfferOverviewPage.tsx(44,34): error TS2367: This comparison appears to be unintentional because the types 'number' and 'string | undefined' have no overlap.
+src/views/trading/SupplierOfferOverviewPage.tsx(44,51): error TS2551: Property 'offerCode' does not exist on type 'SupplierOffer'. Did you mean 'offer_code'?
+src/views/trading/SupplierOfferOverviewPage.tsx(80,79): error TS2339: Property 'offerCode' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'offerCode' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(107,76): error TS2339: Property 'offerDate' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'offerDate' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(110,24): error TS2339: Property 'offerCode' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'offerCode' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(113,104): error TS2339: Property 'supplierName' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'supplierName' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(114,104): error TS2339: Property 'offerNo' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'offerNo' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(122,39): error TS2339: Property 'status' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'status' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(124,26): error TS2339: Property 'status' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'status' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(181,115): error TS2339: Property 'supplierName' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'supplierName' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(189,106): error TS2339: Property 'offerDate' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'offerDate' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(197,106): error TS2339: Property 'validUntil' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'validUntil' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(206,38): error TS2339: Property 'placeOfOrigin' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'placeOfOrigin' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(206,67): error TS2339: Property 'placeOfDestination' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'placeOfDestination' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(256,120): error TS2339: Property 'offerCode' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'offerCode' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(256,143): error TS2339: Property 'offerDate' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'offerDate' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(316,105): error TS2339: Property 'offerCode' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'offerCode' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferOverviewPage.tsx(316,127): error TS2339: Property 'supplierName' does not exist on type 'SupplierOffer | { id: string; offerCode: string; offerDate: string; supplierName: string; customerName: string; offerNo: string; placeOfOrigin: string; placeOfDestination: string; validUntil: string; status: string; }'.
+  Property 'supplierName' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferPage.tsx(116,22): error TS2551: Property 'offerDate' does not exist on type 'SupplierOffer'. Did you mean 'offer_date'?
+src/views/trading/SupplierOfferPage.tsx(117,13): error TS2551: Property 'offerCode' does not exist on type 'SupplierOffer'. Did you mean 'offer_code'?
+src/views/trading/SupplierOfferPage.tsx(118,13): error TS2339: Property 'supplierName' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferPage.tsx(119,16): error TS2339: Property 'currency' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferPage.tsx(119,43): error TS2339: Property 'amount' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferPage.tsx(120,13): error TS2339: Property 'status' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferPage.tsx(265,37): error TS2551: Property 'offerDate' does not exist on type 'SupplierOffer'. Did you mean 'offer_date'?
+src/views/trading/SupplierOfferPage.tsx(273,30): error TS2551: Property 'offerCode' does not exist on type 'SupplierOffer'. Did you mean 'offer_code'?
+src/views/trading/SupplierOfferPage.tsx(276,166): error TS2339: Property 'supplierName' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferPage.tsx(278,28): error TS2339: Property 'currency' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferPage.tsx(278,55): error TS2339: Property 'amount' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferPage.tsx(281,133): error TS2339: Property 'status' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferPage.tsx(282,30): error TS2339: Property 'status' does not exist on type 'SupplierOffer'.
+src/views/trading/SupplierOfferPage.tsx(298,56): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+src/views/trading/SupplierPOCreatePage.tsx(222,119): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/trading/SupplierPOCreatePage.tsx(235,115): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/trading/SupplierPOCreatePage.tsx(249,105): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/trading/SupplierPOCreatePage.tsx(262,112): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/trading/SupplierPOCreatePage.tsx(277,112): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/trading/SupplierPOCreatePage.tsx(339,99): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/trading/SupplierPOCreatePage.tsx(410,143): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/views/trading/SupplierPriceListCreatePage.tsx(174,66): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+  Type 'null' is not assignable to type 'string'.
