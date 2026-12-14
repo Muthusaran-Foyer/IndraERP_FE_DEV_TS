@@ -138,6 +138,7 @@ export default function CustomerOverviewPage() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(50);
+  const [selectedCurrency, setSelectedCurrency] = useState<string>('EUR');
 
   // Annual Cards Summary Bar Chart Modal State
   const currentYear = new Date().getFullYear();
@@ -576,6 +577,22 @@ export default function CustomerOverviewPage() {
     return raw?.data || raw;
   }, [customerFinancialsData]);
 
+  const availableCurrencies = useMemo(() => {
+    const set = new Set<string>(['EUR']);
+    const rawSummary = cardsSummaryData?.data || cardsSummaryData;
+    if (rawSummary?.currency) set.add(String(rawSummary.currency).toUpperCase());
+    const cardsArray = Array.isArray(rawSummary?.cards) ? rawSummary.cards : [];
+    cardsArray.forEach((c: any) => {
+      (c?.currency_breakdown || []).forEach((b: any) => {
+        if (b?.currency) set.add(String(b.currency).toUpperCase());
+      });
+      (c?.overdue_currency_breakdown || []).forEach((b: any) => {
+        if (b?.currency) set.add(String(b.currency).toUpperCase());
+      });
+    });
+    return Array.from(set);
+  }, [cardsSummaryData]);
+
   // Merge backend KPI cards with ground-truth procurement tree records
   const kpiCards = useMemo(() => {
     const rawSummary = cardsSummaryData?.data || cardsSummaryData;
@@ -585,23 +602,54 @@ export default function CustomerOverviewPage() {
       if (c?.id) summaryById[c.id] = c;
     });
 
+    const getSymForCode = (code: string) => {
+      const map: Record<string, string> = { EUR: '€', INR: '₹', USD: '$', GBP: '£', AED: 'AED' };
+      return map[code] || code;
+    };
+
+    const applyCurrencyFilter = (card: any) => {
+      if (!card || selectedCurrency === 'ALL') return card;
+      const hasBreakdown = Array.isArray(card.currency_breakdown) || Array.isArray(card.overdue_currency_breakdown);
+      if (!hasBreakdown) return card;
+
+      const sym = getSymForCode(selectedCurrency);
+      const breakdown = Array.isArray(card.currency_breakdown) ? card.currency_breakdown : [];
+      const match = breakdown.find((b: any) => String(b?.currency || '').toUpperCase() === selectedCurrency);
+
+      const overdueBreakdown = Array.isArray(card.overdue_currency_breakdown) ? card.overdue_currency_breakdown : null;
+      const overdueMatch = overdueBreakdown?.find((b: any) => String(b?.currency || '').toUpperCase() === selectedCurrency);
+
+      return {
+        ...card,
+        amount: match ? Number(match.raw_value ?? 0) : 0,
+        amount_formatted: match ? match.formatted_value : `${sym} 0`,
+        count: match && match.count !== undefined ? match.count : (match ? card.count : 0),
+        ...(overdueBreakdown !== null ? {
+          overdue_amount: overdueMatch ? Number(overdueMatch.raw_value ?? 0) : 0,
+          overdue_amount_formatted: overdueMatch ? overdueMatch.formatted_value : `${sym} 0`,
+        } : {}),
+      };
+    };
+
     const pickCard = (key: string) => {
       const sumCard = summaryById[key];
       const finCard = financials?.kpi_cards?.[key];
+      let merged;
       if (sumCard && finCard) {
-        return {
+        merged = {
           ...finCard,
           ...sumCard,
           trend: sumCard.trend ?? sumCard.trend_percentage ?? finCard.trend,
         };
-      }
-      if (sumCard) {
-        return {
+      } else if (sumCard) {
+        merged = {
           ...sumCard,
           trend: sumCard.trend ?? sumCard.trend_percentage ?? 0,
         };
+      } else {
+        merged = finCard;
       }
-      return finCard;
+      return applyCurrencyFilter(merged);
     };
 
     const apiCards = {
@@ -618,6 +666,10 @@ export default function CustomerOverviewPage() {
       treeAmount: number,
       extraProps?: Record<string, any>
     ) => {
+      if (apiCard?.amount_formatted !== undefined) {
+        return { ...apiCard, ...extraProps };
+      }
+
       const apiCount = Number(apiCard?.count) || 0;
       const apiAmount = Number(apiCard?.amount) || 0;
 
@@ -654,7 +706,12 @@ export default function CustomerOverviewPage() {
     const apiPayAmount = Number(apiCards?.payments_received?.amount) || 0;
     const apiPayCount = Number(apiCards?.payments_received?.count) || 0;
     let payments_received;
-    if (apiPayAmount > 0 || apiPayCount > 0) {
+    if (apiCards?.payments_received?.amount_formatted !== undefined) {
+      payments_received = {
+        ...apiCards.payments_received,
+        realized_percentage: apiCards.payments_received.realized_percentage ?? treeKpiTotals.realizedPercentage,
+      };
+    } else if (apiPayAmount > 0 || apiPayCount > 0) {
       payments_received = {
         ...apiCards?.payments_received,
         amount: Math.max(apiPayAmount, treeKpiTotals.paymentsAmount),
@@ -694,7 +751,7 @@ export default function CustomerOverviewPage() {
       payments_received,
       outstanding_balance
     };
-  }, [financials, cardsSummaryData, treeKpiTotals, totalRecords]);
+  }, [financials, cardsSummaryData, treeKpiTotals, totalRecords, selectedCurrency]);
 
   // Derived monthly breakdown with tree data fallback
   const monthlyBreakdown = useMemo(() => {
@@ -1432,6 +1489,17 @@ export default function CustomerOverviewPage() {
                   <BarChart2 className="w-3.5 h-3.5" />
                   <span className="text-[10px]">Chart</span>
                 </button>
+                <select
+                  value={selectedCurrency}
+                  onChange={(e) => setSelectedCurrency(e.target.value)}
+                  aria-label="Select KPI currency"
+                  className="h-5 px-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[9px] font-bold uppercase tracking-wider cursor-pointer focus:outline-none shrink-0"
+                >
+                  <option value="ALL">ALL</option>
+                  {availableCurrencies.map((curr) => (
+                    <option key={curr} value={curr}>{curr}</option>
+                  ))}
+                </select>
               </div>
               <div className="pt-2">
                 {(kpiCards?.total_orders?.count ?? 0) > 0 || (kpiCards?.total_orders?.amount ?? 0) > 0 ? (
@@ -1474,6 +1542,17 @@ export default function CustomerOverviewPage() {
                   <BarChart2 className="w-3.5 h-3.5" />
                   <span className="text-[10px]">Chart</span>
                 </button>
+                <select
+                  value={selectedCurrency}
+                  onChange={(e) => setSelectedCurrency(e.target.value)}
+                  aria-label="Select KPI currency"
+                  className="h-5 px-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[9px] font-bold uppercase tracking-wider cursor-pointer focus:outline-none shrink-0"
+                >
+                  <option value="ALL">ALL</option>
+                  {availableCurrencies.map((curr) => (
+                    <option key={curr} value={curr}>{curr}</option>
+                  ))}
+                </select>
               </div>
               <div className="pt-2">
                 {(kpiCards?.shipments?.count ?? 0) > 0 || (kpiCards?.shipments?.amount ?? 0) > 0 ? (
@@ -1516,6 +1595,17 @@ export default function CustomerOverviewPage() {
                   <BarChart2 className="w-3.5 h-3.5" />
                   <span className="text-[10px]">Chart</span>
                 </button>
+                <select
+                  value={selectedCurrency}
+                  onChange={(e) => setSelectedCurrency(e.target.value)}
+                  aria-label="Select KPI currency"
+                  className="h-5 px-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[9px] font-bold uppercase tracking-wider cursor-pointer focus:outline-none shrink-0"
+                >
+                  <option value="ALL">ALL</option>
+                  {availableCurrencies.map((curr) => (
+                    <option key={curr} value={curr}>{curr}</option>
+                  ))}
+                </select>
               </div>
               <div className="pt-2">
                 {(kpiCards?.invoices?.count ?? 0) > 0 || (kpiCards?.invoices?.amount ?? 0) > 0 ? (
@@ -1558,6 +1648,17 @@ export default function CustomerOverviewPage() {
                   <BarChart2 className="w-3.5 h-3.5" />
                   <span className="text-[10px]">Chart</span>
                 </button>
+                <select
+                  value={selectedCurrency}
+                  onChange={(e) => setSelectedCurrency(e.target.value)}
+                  aria-label="Select KPI currency"
+                  className="h-5 px-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[9px] font-bold uppercase tracking-wider cursor-pointer focus:outline-none shrink-0"
+                >
+                  <option value="ALL">ALL</option>
+                  {availableCurrencies.map((curr) => (
+                    <option key={curr} value={curr}>{curr}</option>
+                  ))}
+                </select>
               </div>
               <div className="pt-2">
                 {(kpiCards?.payments_received?.amount ?? 0) > 0 || (kpiCards?.payments_received?.count ?? 0) > 0 ? (
@@ -1600,6 +1701,17 @@ export default function CustomerOverviewPage() {
                   <BarChart2 className="w-3.5 h-3.5" />
                   <span className="text-[10px]">Chart</span>
                 </button>
+                <select
+                  value={selectedCurrency}
+                  onChange={(e) => setSelectedCurrency(e.target.value)}
+                  aria-label="Select KPI currency"
+                  className="h-5 px-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[9px] font-bold uppercase tracking-wider cursor-pointer focus:outline-none shrink-0"
+                >
+                  <option value="ALL">ALL</option>
+                  {availableCurrencies.map((curr) => (
+                    <option key={curr} value={curr}>{curr}</option>
+                  ))}
+                </select>
               </div>
               <div className="pt-2">
                 {(kpiCards?.outstanding_balance?.amount ?? 0) > 0 || (kpiCards?.outstanding_balance?.overdue_amount ?? 0) > 0 || Boolean(kpiCards?.outstanding_balance?.amount_formatted) ? (
@@ -2246,6 +2358,7 @@ export default function CustomerOverviewPage() {
         isLoading={isLoadingCardsSummary}
         initialMetric={activeChartMetric}
         year={currentYear}
+        selectedCurrency={selectedCurrency}
       />
     </div>
   );

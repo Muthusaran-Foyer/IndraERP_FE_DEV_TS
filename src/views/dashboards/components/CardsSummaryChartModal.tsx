@@ -62,6 +62,7 @@ interface CardsSummaryChartModalProps {
   isLoading?: boolean;
   initialMetric?: MetricType;
   year?: number;
+  selectedCurrency?: string;
 }
 
 const METRIC_CONFIG = {
@@ -81,19 +82,38 @@ const METRIC_CONFIG = {
   }
 };
 
-const formatIndianCurrency = (val: number): string => {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0
-  }).format(val || 0);
+const getSymForCode = (code: string): string => {
+  const map: Record<string, string> = { EUR: '€', INR: '₹', USD: '$', GBP: '£', AED: 'AED' };
+  return map[code?.toUpperCase()] || code || '€';
 };
 
-const formatYAxisTick = (val: number): string => {
-  if (val >= 10000000) return `₹${(val / 10000000).toFixed(1)}Cr`;
-  if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L`;
-  if (val >= 1000) return `₹${(val / 1000).toFixed(0)}k`;
-  return `₹${val}`;
+const formatCurrencyValue = (val: number, currCode: string = 'EUR'): string => {
+  const code = currCode === 'ALL' ? 'EUR' : currCode;
+  if (code === 'INR') {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0
+    }).format(val || 0);
+  }
+  const sym = getSymForCode(code);
+  return `${sym} ${new Intl.NumberFormat('en-US', {
+    maximumFractionDigits: 2
+  }).format(val || 0)}`;
+};
+
+const formatYAxisTickByCurrency = (val: number, currCode: string = 'EUR'): string => {
+  const code = currCode === 'ALL' ? 'EUR' : currCode;
+  if (code === 'INR') {
+    if (val >= 10000000) return `₹${(val / 10000000).toFixed(1)}Cr`;
+    if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L`;
+    if (val >= 1000) return `₹${(val / 1000).toFixed(0)}k`;
+    return `₹${val}`;
+  }
+  const sym = getSymForCode(code);
+  if (val >= 1000000) return `${sym}${(val / 1000000).toFixed(1)}M`;
+  if (val >= 1000) return `${sym}${(val / 1000).toFixed(0)}k`;
+  return `${sym}${val}`;
 };
 
 export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
@@ -104,8 +124,11 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
   data = [],
   isLoading = false,
   initialMetric = 'total_orders',
-  year = new Date().getFullYear()
+  year = new Date().getFullYear(),
+  selectedCurrency = 'EUR'
 }) => {
+  const formatDynamicCurrency = (val: number) => formatCurrencyValue(val, selectedCurrency);
+  const formatDynamicYAxis = (val: number) => formatYAxisTickByCurrency(val, selectedCurrency);
   const [selectedMetric, setSelectedMetric] = useState<MetricType>(initialMetric);
   const [valueType, setValueType] = useState<'amount' | 'count'>('amount');
   const [showTable, setShowTable] = useState<boolean>(false);
@@ -158,6 +181,20 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
 
     return data.map(item => {
       const extractAmountAndCount = (obj1: any, obj2: any, directAmtKey?: string, directCntKey?: string) => {
+        const activeObj = (obj1 && typeof obj1 === 'object') ? obj1 : ((obj2 && typeof obj2 === 'object') ? obj2 : null);
+
+        if (activeObj && selectedCurrency && selectedCurrency !== 'ALL' && Array.isArray(activeObj.currency_breakdown)) {
+          const match = activeObj.currency_breakdown.find(
+            (b: any) => String(b?.currency || '').toUpperCase() === selectedCurrency.toUpperCase()
+          );
+          const sym = getSymForCode(selectedCurrency);
+          return {
+            amount: match ? sanitizeNum(match.raw_value) : 0,
+            count: match ? Math.round(sanitizeNum(match.count ?? activeObj.count)) : 0,
+            amountFormatted: match ? match.formatted_value : `${sym} 0`,
+          };
+        }
+
         let rawAmt: any = undefined;
         let rawCnt: any = undefined;
 
@@ -243,7 +280,7 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
         outstandingFormatted: outstandingData.amountFormatted,
       };
     });
-  }, [data, partyType]);
+  }, [data, partyType, selectedCurrency]);
 
   // Statistics calculation for the active metric
   const stats = useMemo(() => {
@@ -397,7 +434,7 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
               const formattedFromApi = entry.payload?.[formattedKey];
               const formatted = entry.dataKey.includes('Count')
                 ? `${val} ${getMetricUnit(val)}`
-                : (formattedFromApi || formatIndianCurrency(val));
+                : (formattedFromApi || formatDynamicCurrency(val));
               return (
                 <div key={`item-${index}`} className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-1.5">
@@ -516,7 +553,7 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
           <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Annual Total Amount</span>
             <div className="text-base font-bold text-slate-900 dark:text-white font-mono mt-0.5">
-              {formatIndianCurrency(stats.totalAmount)}
+              {formatDynamicCurrency(stats.totalAmount)}
             </div>
           </div>
           {isCountSupported && (
@@ -530,7 +567,7 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
           <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Monthly Average</span>
             <div className="text-base font-bold text-slate-900 dark:text-white font-mono mt-0.5">
-              {formatIndianCurrency(stats.avgAmount)}
+              {formatDynamicCurrency(stats.avgAmount)}
             </div>
           </div>
           <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800">
@@ -577,7 +614,7 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
                   <YAxis
                     allowDecimals={false}
                     domain={[0, 'auto']}
-                    tickFormatter={valueType === 'amount' || selectedMetric === 'all' ? formatYAxisTick : (val) => String(val)}
+                    tickFormatter={valueType === 'amount' || selectedMetric === 'all' ? formatDynamicYAxis : (val) => String(val)}
                     tick={{ fontSize: 11, fill: '#64748b' }}
                     axisLine={{ stroke: '#cbd5e1' }}
                     tickLine={false}
@@ -678,11 +715,11 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
                     chartData.map((d, i) => (
                       <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                         <td className="py-2 px-3 font-sans font-semibold text-slate-800 dark:text-slate-200">{d.month}</td>
-                        <td className="py-2 px-3 text-right text-blue-600">{d.ordersFormatted || formatIndianCurrency(d.ordersAmount)}</td>
-                        <td className="py-2 px-3 text-right text-amber-600">{d.shipmentsFormatted || formatIndianCurrency(d.shipmentsAmount)}</td>
-                        <td className="py-2 px-3 text-right text-purple-600">{d.invoicesFormatted || formatIndianCurrency(d.invoicesAmount)}</td>
-                        <td className="py-2 px-3 text-right text-emerald-600">{d.paymentsFormatted || formatIndianCurrency(d.paymentsAmount)}</td>
-                        <td className="py-2 px-3 text-right text-rose-600">{d.outstandingFormatted || formatIndianCurrency(d.outstandingAmount)}</td>
+                        <td className="py-2 px-3 text-right text-blue-600">{d.ordersFormatted || formatDynamicCurrency(d.ordersAmount)}</td>
+                        <td className="py-2 px-3 text-right text-amber-600">{d.shipmentsFormatted || formatDynamicCurrency(d.shipmentsAmount)}</td>
+                        <td className="py-2 px-3 text-right text-purple-600">{d.invoicesFormatted || formatDynamicCurrency(d.invoicesAmount)}</td>
+                        <td className="py-2 px-3 text-right text-emerald-600">{d.paymentsFormatted || formatDynamicCurrency(d.paymentsAmount)}</td>
+                        <td className="py-2 px-3 text-right text-rose-600">{d.outstandingFormatted || formatDynamicCurrency(d.outstandingAmount)}</td>
                       </tr>
                     ))
                   )}
