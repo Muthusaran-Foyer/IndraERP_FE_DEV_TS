@@ -629,16 +629,16 @@ export default function LoginPage() {
                       onSubmit={handleLogin}
                       className="space-y-4"
                     >
-                      {/* Username input */}
+                      {/* Username or Email ID input */}
                       <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block px-0.5">Username</label>
+                        <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block px-0.5">Username or Email ID</label>
                         <div className="relative group">
                           <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[var(--primary-custom)] transition-colors duration-200">
                             <User className="w-4 h-4" />
                           </div>
                           <Input
                             type="text"
-                            placeholder="e.g. admin"
+                            placeholder="Enter username or email ID"
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
                             disabled={isLoading}
