@@ -105,7 +105,8 @@ export default function CustomerOrderPrintPage() {
   });
 
   const currenciesList = React.useMemo(() => {
-    return Array.isArray(curData) ? curData : curData?.data || [];
+    const raw = curData?.data?.results || curData?.results || curData?.data || curData;
+    return Array.isArray(raw) ? raw : [];
   }, [curData]);
 
   const printTemplate = React.useMemo(() => {
@@ -191,9 +192,10 @@ export default function CustomerOrderPrintPage() {
   }, [orderObj]);
 
   const currencySymbol = React.useMemo(() => {
-    const rawCur = orderObj?.so_cus_currency || orderObj?.currency_id || orderObj?.currency || orderObj?.so_currency;
-    if (!rawCur && rawCur !== 0) return '$';
-    return getCurrencySymbol(rawCur, currenciesList);
+    const urlCurrency = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('currency') : null;
+    const rawCur = orderObj?.so_cus_currency || orderObj?.currency_symbol || orderObj?.currency_id || orderObj?.currency || orderObj?.so_currency;
+    if (!rawCur && rawCur !== 0) return urlCurrency || '€';
+    return getCurrencySymbol(rawCur, currenciesList) || urlCurrency || '€';
   }, [orderObj, currenciesList]);
 
   const remarks = React.useMemo(() => {

@@ -175,9 +175,20 @@ export function AppLayout() {
   }, [isAuthenticated]);
 
   const location = useLocation();
+  const isEmbeddedPreview = new URLSearchParams(location.search).get('preview') === '1';
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (isEmbeddedPreview) {
+    return (
+      <TooltipProvider>
+        <div className="min-h-screen bg-white text-slate-900 p-2 sm:p-4">
+          <Outlet />
+        </div>
+      </TooltipProvider>
+    );
   }
 
   return (

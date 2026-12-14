@@ -143,7 +143,8 @@ export default function SupplierPOPrintPage() {
   }, [uomData]);
 
   const currenciesList = useMemo(() => {
-    return Array.isArray(curData) ? curData : curData?.data || [];
+    const raw = curData?.data?.results || curData?.results || curData?.data || curData;
+    return Array.isArray(raw) ? raw : [];
   }, [curData]);
 
   const printTemplate = useMemo(() => {
@@ -241,14 +242,16 @@ export default function SupplierPOPrintPage() {
 
   const currencySymbol = useMemo(() => {
     const rawCur = 
+      orderObj?.so_cus_currency ||
+      orderObj?.po_order_reference?.so_cus_currency ||
+      orderObj?.order?.so_cus_currency ||
       orderObj?.po_currency_key || 
       orderObj?.po_currency || 
       orderObj?.currency || 
-      orderObj?.currency_id ||
-      orderObj?.po_order_reference?.so_cus_currency ||
-      orderObj?.order?.so_cus_currency;
+      orderObj?.currency_id;
 
-    if (!rawCur && rawCur !== 0) return '€';
+    const urlCurrency = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('currency') : null;
+    if (!rawCur && rawCur !== 0) return urlCurrency || '€';
 
     if (typeof rawCur === 'object' && rawCur !== null) {
       if (rawCur.currency_symbol || rawCur.symbol) {
@@ -262,7 +265,9 @@ export default function SupplierPOPrintPage() {
     }
 
     if (currenciesList && currenciesList.length > 0) {
-      const curIdStr = typeof rawCur === 'object' ? String(rawCur.id || rawCur.value) : String(rawCur);
+      const rawIdVal = typeof rawCur === 'object' ? (rawCur.id || rawCur.value) : rawCur;
+      const numId = typeof rawIdVal === 'number' || (typeof rawIdVal === 'string' && rawIdVal.trim() !== '') ? Number(rawIdVal) : NaN;
+      const curIdStr = Number.isFinite(numId) ? String(Math.trunc(numId)) : String(rawIdVal);
       const matched = currenciesList.find((c: any) => 
         String(c.id || c.value) === curIdStr ||
         String(c.currency_code || c.code || '').toUpperCase() === curIdStr.toUpperCase() ||

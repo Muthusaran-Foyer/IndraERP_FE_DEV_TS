@@ -107,6 +107,8 @@ export interface Complaint {
   corrective_action?: string | null;
   closed_date?: string | null;
   remarks?: string | null;
+  ticket_responsible_person?: number | string | Record<string, any> | null;
+  reporting_manager?: number | string | Record<string, any> | null;
   
   complaintattachment?: ComplaintAttachment[];
   
@@ -135,6 +137,7 @@ export interface ComplaintFilters {
   supplier?: string;
   dateFrom?: Date;
   dateTo?: Date;
+  assignment_view?: 'all' | 'assigned_to_me' | 'assigned_by_me';
 }
 
 export interface CreateComplaintPayload {
@@ -165,6 +168,8 @@ export interface CreateComplaintPayload {
   corrective_action?: string;
   closed_date?: string;
   complaintattachment?: any[];
+  ticket_responsible_person?: number | string | null;
+  reporting_manager?: number | string | null;
 }
 
 export interface UpdateComplaintPayload extends Partial<CreateComplaintPayload> {

@@ -4,6 +4,7 @@ import { TrendingUp, TrendingDown, ShoppingBag, BarChart3, Percent, FileText, Fi
 
 const IconMap = {
   revenue: { icon: ShoppingBag, color: '#f43f5e', bg: 'bg-rose-50/50 border-rose-100 dark:bg-rose-950/20 dark:border-rose-900/30', stroke: '#f43f5e', grad: 'colorRevenue' },
+  orders: { icon: ShoppingBag, color: '#6366f1', bg: 'bg-indigo-50/50 border-indigo-100 dark:bg-indigo-950/20 dark:border-indigo-900/30', stroke: '#6366f1', grad: 'colorOrders' },
   profit: { icon: BarChart3, color: '#10b981', bg: 'bg-emerald-50/50 border-emerald-100 dark:bg-emerald-950/20 dark:border-emerald-900/30', stroke: '#10b981', grad: 'colorProfit' },
   debit: { icon: FileText, color: '#ef4444', bg: 'bg-red-50/50 border-red-100 dark:bg-red-950/20 dark:border-red-900/30', stroke: '#ef4444', grad: 'colorDebit' },
   invoice: { icon: FileCheck, color: '#f59e0b', bg: 'bg-amber-50/50 border-amber-100 dark:bg-amber-955/20 dark:border-amber-955/30', stroke: '#f59e0b', grad: 'colorInvoice' },

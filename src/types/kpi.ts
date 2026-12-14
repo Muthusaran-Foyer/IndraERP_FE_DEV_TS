@@ -14,14 +14,25 @@ export type KPISlug =
 
 export type BusinessType = 'agency' | 'trading' | 'store';
 
+export interface CurrencyBreakdownItem {
+  currency: string;
+  currency_symbol?: string;
+  raw_value: number;
+  formatted_value: string;
+  order_count?: number;
+  count?: number;
+}
+
 export interface KPICardItem {
   key: string;              // Unique metric key
   title: string;            // Card header title
-  value: string;            // Formatted display value (e.g., "1,450", "₹5,20,000", "78.5%", "Maersk Line")
+  value: string;            // Formatted display value (e.g., "1,450", "₹5,20,000", "€86,874,781.01 | $71,383")
   raw_value: number | null; // Raw numeric value (if applicable)
   subtext: string;          // Contextual subtext / description
   converted_count?: number; // (Optional) For conversion metrics
   percentage?: number;      // (Optional) For percentage metrics
+  currency_breakdown?: CurrencyBreakdownItem[];
+  by_currency?: Record<string, number>;
 }
 
 export interface BaseKPIRequest {

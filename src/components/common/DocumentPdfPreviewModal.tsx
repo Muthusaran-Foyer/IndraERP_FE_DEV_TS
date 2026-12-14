@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
@@ -67,6 +67,8 @@ export interface DocumentPreviewData {
   type: 'order' | 'po' | 'shipment' | 'invoice' | 'payment';
   title: string;
   docNo: string;
+  printUrl?: string;
+  currencySymbol?: string;
   date: string;
   dueDate?: string;
   status: string;
@@ -120,6 +122,12 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
   data,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [iframeLoaded, setIframeLoaded] = useState(false);
+
+  useEffect(() => {
+    setIframeLoaded(false);
+  }, [data?.printUrl, isOpen]);
 
   const { data: systemSetup } = useQuery({
     queryKey: ['systemSetup', 1],
@@ -130,6 +138,7 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
   if (!data) return null;
 
   const isPaymentReceipt = data.type === 'payment';
+  const currencySym = data.currencySymbol || '€';
 
   // Dynamic Company Details from System Setup (/api/adminapp/tblsystemsetup/?id=1)
   const companyName = systemSetup?.company_name || 'Eurotextiles GmbH & Co. KG';
@@ -207,6 +216,11 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
   };
 
   const handlePrint = () => {
+    if (data.printUrl && iframeRef.current?.contentWindow) {
+      iframeRef.current.contentWindow.focus();
+      iframeRef.current.contentWindow.print();
+      return;
+    }
     if (!printRef.current) return;
     const printContent = printRef.current.innerHTML;
     const fullHtml = getDocumentHtml(printContent);
@@ -240,6 +254,11 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
   };
 
   const handleDownloadPdf = () => {
+    if (data.printUrl) {
+      toast.success(`Preparing ${data.title} (${data.docNo}) for download...`);
+      handlePrint();
+      return;
+    }
     toast.success(`Preparing ${data.title} (${data.docNo}) for download...`);
     if (!printRef.current) return;
     toast.success(`Preparing ${data.title} (${data.docNo})...`);
@@ -360,7 +379,7 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pr-8">
             <Button
               variant="outline"
               size="sm"
@@ -378,18 +397,39 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
               <Download className="h-3.5 w-3.5" />
               Download PDF
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 rounded-full ml-1"
-              onClick={onClose}
-            >
-              <X className="h-4 w-4" />
-            </Button>
           </div>
         </DialogHeader>
 
         {/* Scrollable Document Container (A4 sheet canvas) */}
+        {data.printUrl ? (
+          <div className="flex-1 overflow-hidden bg-slate-200/60 dark:bg-slate-950 relative">
+            {!iframeLoaded && (
+              <div className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-slate-900/80 z-10 text-xs font-medium text-slate-500">
+                Loading print preview...
+              </div>
+            )}
+            <iframe
+              ref={iframeRef}
+              src={`${data.printUrl}${data.printUrl.includes('?') ? '&' : '?'}preview=1`}
+              title={`${data.title} Preview`}
+              className="w-full h-full min-h-[75vh] border-0 bg-white"
+              onLoad={() => {
+                setIframeLoaded(true);
+                try {
+                  const doc = iframeRef.current?.contentDocument;
+                  if (doc && !doc.getElementById('preview-hide-print-toolbar')) {
+                    const style = doc.createElement('style');
+                    style.id = 'preview-hide-print-toolbar';
+                    style.textContent = '.print\\:hidden { display: none !important; }';
+                    doc.head.appendChild(style);
+                  }
+                } catch {
+                  // ignore cross-origin if any
+                }
+              }}
+            />
+          </div>
+        ) : (
         <div className="flex-1 overflow-y-auto p-4 md:p-8 flex justify-center bg-slate-200/60 dark:bg-slate-950">
           <div
             ref={printRef}
@@ -521,7 +561,7 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
                         <tr>
                           <th className="py-2.5 px-4 w-16 text-center border-r border-white/20">S.No</th>
                           <th className="py-2.5 px-4 text-left border-r border-white/20">Description</th>
-                          <th className="py-2.5 px-6 w-48 text-right">Amount (₹)</th>
+                          <th className="py-2.5 px-6 w-48 text-right">Amount ({currencySym})</th>
                         </tr>
                       </thead>
                       <tbody className="bg-white">
@@ -722,10 +762,10 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
                               Product Description
                             </th>
                             <th className="w-[90px] border border-black p-[6px] text-center font-bold text-black">
-                              Price (₹)
+                              Price ({currencySym})
                             </th>
                             <th className="w-[115px] border border-black p-[6px] text-center font-bold text-black">
-                              Total (₹)
+                              Total ({currencySym})
                             </th>
                           </tr>
                         </thead>
@@ -763,8 +803,8 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
                               <td className="border border-black p-[6px] text-center font-bold">1</td>
                               <td className="border border-black p-[6px] text-center font-bold">1 Unit</td>
                               <td className="border border-black p-[6px] text-left font-semibold">{data.title} Details</td>
-                              <td className="border border-black p-[6px] text-right font-bold font-mono">₹ {data.grandTotal}</td>
-                              <td className="border border-black p-[6px] text-right font-bold font-mono">₹ {data.grandTotal}</td>
+                              <td className="border border-black p-[6px] text-right font-bold font-mono">{currencySym} {data.grandTotal}</td>
+                              <td className="border border-black p-[6px] text-right font-bold font-mono">{currencySym} {data.grandTotal}</td>
                             </tr>
                           )}
                         </tbody>
@@ -776,7 +816,7 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
                                 Net Value
                               </td>
                               <td className="border border-black p-[5px] px-[8px] text-right font-bold text-black whitespace-nowrap font-mono">
-                                ₹ {data.subtotal}
+                                {currencySym} {data.subtotal}
                               </td>
                             </tr>
                           )}
@@ -786,7 +826,7 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
                                 {tax.label}
                               </td>
                               <td className="border border-black p-[5px] px-[8px] text-right font-bold text-black whitespace-nowrap font-mono">
-                                ₹ {tax.amount}
+                                {currencySym} {tax.amount}
                               </td>
                             </tr>
                           ))}
@@ -795,7 +835,7 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
                               Total Sum
                             </td>
                             <td className="border border-black p-[5px] px-[8px] text-right font-bold text-black whitespace-nowrap font-mono">
-                              ₹ {data.grandTotal}
+                              {currencySym} {data.grandTotal}
                             </td>
                           </tr>
                         </tfoot>
@@ -824,6 +864,7 @@ export const DocumentPdfPreviewModal: React.FC<DocumentPdfPreviewModalProps> = (
             )}
           </div>
         </div>
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { TrendingUp, Package, DollarSign, Home, ChevronRight, Filter, Calendar, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
 const products = [
   { id: 'p1', name: 'Premium Raw Material' },
@@ -60,7 +61,15 @@ export default function ProductWiseForecastPage() {
   const [datePeriod, setDatePeriod] = useState<string>('this_year');
   const [startDate, setStartDate] = useState(initialDates.start);
   const [endDate, setEndDate] = useState(initialDates.end);
-  const [bizType, setBizType] = useState<string>('all');
+    const { canTrading, canStore, canAll } = useBusinessUnitAccess();
+  const defaultChannel = canAll ? 'all' : canTrading ? 'trade' : 'store';
+const [bizType, setBizType] = useState<string>(defaultChannel);
+
+  React.useEffect(() => {
+    if (!canAll && bizType === 'all') setBizType(defaultChannel);
+    else if (!canTrading && bizType === 'trade') setBizType(defaultChannel);
+    else if (!canStore && bizType === 'store') setBizType(defaultChannel);
+  }, [canAll, canTrading, canStore, defaultChannel, bizType]);
   const [displayCurrency, setDisplayCurrency] = useState<'INR' | 'EUR'>('INR');
 
   const formatCurrency = (val: number | string | undefined | null) => {
@@ -106,7 +115,7 @@ export default function ProductWiseForecastPage() {
 
   const handleResetFilters = () => {
     const { start, end } = getInitialDates();
-    setBizType('all');
+    setBizType(defaultChannel);
     setDatePeriod('this_year');
     setStartDate(start);
     setEndDate(end);
@@ -189,9 +198,9 @@ export default function ProductWiseForecastPage() {
               onChange={(e) => setBizType(e.target.value as any)}
               className="w-full h-[38px] text-xs font-semibold px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-rose-500 cursor-pointer"
             >
-              <option value="all">All Channels</option>
-              <option value="store">STORE</option>
-              <option value="trade">TRADE</option>
+              {canAll && <option value="all">All Channels</option>}
+              {canStore && <option value="store">STORE</option>}
+              {canTrading && <option value="trade">TRADE</option>}
             </select>
           </div>
 

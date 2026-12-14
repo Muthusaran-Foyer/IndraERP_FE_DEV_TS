@@ -201,7 +201,7 @@ export default function ComplaintsListPage() {
 
   const [searchQuery, setSearchQuery] = useState(filters.searchQuery || '');
   const [statusFilter, setStatusFilter] = useState<string>('All');
-  const [viewMode, setViewMode] = useState<string>('All Complaints');
+  const [viewMode, setViewMode] = useState<'all' | 'assigned_to_me' | 'assigned_by_me'>(filters.assignment_view || 'all');
   const [selectedIds, setSelectedIds] = useState<(string | number)[]>([]);
 
   const [deleteId, setDeleteId] = useState<string | number | null>(null);
@@ -242,6 +242,13 @@ export default function ComplaintsListPage() {
   const handleStatusFilterChange = (val: string) => {
     setStatusFilter(val);
     setFilters({ status: val === 'All' ? 'all' : (val as ComplaintStatus) });
+  };
+
+  // Synchronize assignment view mode with store filters
+  const handleViewModeChange = (val: string) => {
+    const mode = (val === 'assigned_to_me' || val === 'assigned_by_me' ? val : 'all') as 'all' | 'assigned_to_me' | 'assigned_by_me';
+    setViewMode(mode);
+    setFilters({ assignment_view: mode });
   };
 
   // Meaningful KPI counts matching the 5 clean cards in the Leads screenshot
@@ -766,8 +773,37 @@ export default function ComplaintsListPage() {
       <div className="bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
         {/* Table Filter/Search Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 p-4 border-b dark:border-slate-800 text-sm text-slate-500">
-          <div className="font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap shrink-0 flex items-center gap-4">
-            Total records: {totalRecords}
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap shrink-0">
+              Total records: {totalRecords}
+            </span>
+
+            {/* Assignment Tabs */}
+            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800">
+              {[
+                { key: 'all', label: 'All Complaints' },
+                { key: 'assigned_to_me', label: 'Assigned to Me' },
+                { key: 'assigned_by_me', label: 'Assigned by Me' },
+              ].map((tab) => {
+                const isActive = viewMode === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => handleViewModeChange(tab.key)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
+                      isActive
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    )}
+                    style={isActive ? { color: primaryColor } : undefined}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto flex-1 md:justify-end">

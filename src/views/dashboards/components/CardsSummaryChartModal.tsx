@@ -190,7 +190,8 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
 
         return {
           amount: sanitizeNum(rawAmt),
-          count: Math.round(sanitizeNum(rawCnt))
+          count: Math.round(sanitizeNum(rawCnt)),
+          amountFormatted: obj1?.amount_formatted || obj2?.amount_formatted || '',
         };
       };
 
@@ -228,13 +229,18 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
         monthKey: item.month_key,
         ordersAmount: posData.amount,
         ordersCount: posData.count,
+        ordersFormatted: posData.amountFormatted,
         shipmentsAmount: shipmentsData.amount,
         shipmentsCount: shipmentsData.count,
+        shipmentsFormatted: shipmentsData.amountFormatted,
         invoicesAmount: invoicesData.amount,
         invoicesCount: invoicesData.count,
+        invoicesFormatted: invoicesData.amountFormatted,
         paymentsAmount: paymentsData.amount,
         paymentsCount: paymentsData.count,
+        paymentsFormatted: paymentsData.amountFormatted,
         outstandingAmount: outstandingData.amount,
+        outstandingFormatted: outstandingData.amountFormatted,
       };
     });
   }, [data, partyType]);
@@ -387,7 +393,11 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
           <div className="space-y-1.5">
             {payload.map((entry: any, index: number) => {
               const val = entry.value || 0;
-              const formatted = entry.dataKey.includes('Count') ? `${val} ${getMetricUnit(val)}` : formatIndianCurrency(val);
+              const formattedKey = String(entry.dataKey || '').replace('Amount', 'Formatted');
+              const formattedFromApi = entry.payload?.[formattedKey];
+              const formatted = entry.dataKey.includes('Count')
+                ? `${val} ${getMetricUnit(val)}`
+                : (formattedFromApi || formatIndianCurrency(val));
               return (
                 <div key={`item-${index}`} className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-1.5">
@@ -668,11 +678,11 @@ export const CardsSummaryChartModal: React.FC<CardsSummaryChartModalProps> = ({
                     chartData.map((d, i) => (
                       <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                         <td className="py-2 px-3 font-sans font-semibold text-slate-800 dark:text-slate-200">{d.month}</td>
-                        <td className="py-2 px-3 text-right text-blue-600">{formatIndianCurrency(d.ordersAmount)}</td>
-                        <td className="py-2 px-3 text-right text-amber-600">{formatIndianCurrency(d.shipmentsAmount)}</td>
-                        <td className="py-2 px-3 text-right text-purple-600">{formatIndianCurrency(d.invoicesAmount)}</td>
-                        <td className="py-2 px-3 text-right text-emerald-600">{formatIndianCurrency(d.paymentsAmount)}</td>
-                        <td className="py-2 px-3 text-right text-rose-600">{formatIndianCurrency(d.outstandingAmount)}</td>
+                        <td className="py-2 px-3 text-right text-blue-600">{d.ordersFormatted || formatIndianCurrency(d.ordersAmount)}</td>
+                        <td className="py-2 px-3 text-right text-amber-600">{d.shipmentsFormatted || formatIndianCurrency(d.shipmentsAmount)}</td>
+                        <td className="py-2 px-3 text-right text-purple-600">{d.invoicesFormatted || formatIndianCurrency(d.invoicesAmount)}</td>
+                        <td className="py-2 px-3 text-right text-emerald-600">{d.paymentsFormatted || formatIndianCurrency(d.paymentsAmount)}</td>
+                        <td className="py-2 px-3 text-right text-rose-600">{d.outstandingFormatted || formatIndianCurrency(d.outstandingAmount)}</td>
                       </tr>
                     ))
                   )}

@@ -34,6 +34,7 @@ import {
   OpenOrderStatusSummary
 } from '@/services/reportsService';
 import { toast } from 'sonner';
+import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
 // Helper formatting functions
 const fmtQty = (val?: number | null) =>
@@ -53,7 +54,9 @@ export default function CustomerOpenOrderStatusPage() {
   const tableContainerRef = useRef<HTMLDivElement>(null);
 
   // Filter Form States (TYPE, SALES PERSON, CUSTOMER NAME, DURATION, DATES)
-  const [typeFilter, setTypeFilter] = useState('2');
+  const { canTrading, canStore, canAll } = useBusinessUnitAccess();
+  const defaultReportType = canTrading ? '2' : '3';
+  const [typeFilter, setTypeFilter] = useState(defaultReportType);
   const [salesPersonFilter, setSalesPersonFilter] = useState('ALL');
   const [customerFilter, setCustomerFilter] = useState('ALL');
   const [durationFilter, setDurationFilter] = useState('ALL');
@@ -61,7 +64,20 @@ export default function CustomerOpenOrderStatusPage() {
   const [endDateFilter, setEndDateFilter] = useState('');
 
   // Active Applied Filter States for API Query
-  const [activeType, setActiveType] = useState('2');
+  const [activeType, setActiveType] = useState(defaultReportType);
+
+  React.useEffect(() => {
+    if (!canAll && (typeFilter === 'ALL' || activeType === 'ALL')) {
+      setTypeFilter(defaultReportType);
+      setActiveType(defaultReportType);
+    } else if (!canTrading && (typeFilter === '2' || activeType === '2')) {
+      setTypeFilter('3');
+      setActiveType('3');
+    } else if (!canStore && (typeFilter === '3' || activeType === '3')) {
+      setTypeFilter('2');
+      setActiveType('2');
+    }
+  }, [canAll, canTrading, canStore, defaultReportType, typeFilter, activeType]);
   const [activeSalesPerson, setActiveSalesPerson] = useState('ALL');
   const [activeCustomer, setActiveCustomer] = useState('ALL');
   const [activeDuration, setActiveDuration] = useState('ALL');
@@ -852,9 +868,9 @@ export default function CustomerOpenOrderStatusPage() {
                 <SelectValue placeholder="TRADING">{getTypeLabel(typeFilter)}</SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs">
-                <SelectItem value="ALL">ALL</SelectItem>
-                <SelectItem value="2">TRADING</SelectItem>
-                <SelectItem value="3">STORE</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
+                {canTrading && <SelectItem value="2">TRADING</SelectItem>}
+                {canStore && <SelectItem value="3">STORE</SelectItem>}
               </SelectContent>
             </Select>
           </div>
@@ -867,7 +883,7 @@ export default function CustomerOpenOrderStatusPage() {
                 <SelectValue placeholder="ALL">{getSalesPersonLabel(salesPersonFilter)}</SelectValue>
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false} className="w-max min-w-[240px] max-w-[480px] font-semibold text-xs max-h-[280px] overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {salesPersonsData.map((sp) => (
                   <SelectItem key={sp.value} value={sp.value} className="py-1.5 pr-8 pl-2.5 text-xs">{sp.label}</SelectItem>
                 ))}
@@ -883,7 +899,7 @@ export default function CustomerOpenOrderStatusPage() {
                 <SelectValue placeholder="ALL">{getCustomerLabel(customerFilter)}</SelectValue>
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false} className="w-max min-w-[280px] max-w-[520px] font-semibold text-xs max-h-[280px] overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {customersData.map((c) => (
                   <SelectItem key={c.value} value={c.value} className="py-1.5 pr-8 pl-2.5 text-xs">{c.label}</SelectItem>
                 ))}
@@ -899,7 +915,7 @@ export default function CustomerOpenOrderStatusPage() {
                 <SelectValue placeholder="ALL">{getDurationLabel(durationFilter)}</SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 <SelectItem value="1">THIS MONTH</SelectItem>
                 <SelectItem value="2">LAST MONTH</SelectItem>
                 <SelectItem value="3">LAST 3 MONTHS</SelectItem>

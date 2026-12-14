@@ -31,6 +31,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useDropdownsQuery } from '@/hooks/useDropdownsQuery';
 import { reportsService, SupplierPOStatusParams } from '@/services/reportsService';
+import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -132,7 +133,9 @@ export default function SupplierPOStatusPage() {
   }, [dropdownsData?.compRes]);
 
   // ── Filter state ──
-  const [typeFilter, setTypeFilter] = useState('2');
+  const { canTrading, canStore, canAll } = useBusinessUnitAccess();
+  const defaultReportType = canTrading ? '2' : '3';
+  const [typeFilter, setTypeFilter] = useState(defaultReportType);
   const [supplierFilter, setSupplierFilter] = useState('ALL');
   const [poNumberFilter, setPoNumberFilter] = useState('ALL');
   const [durationFilter, setDurationFilter] = useState('all');
@@ -140,7 +143,20 @@ export default function SupplierPOStatusPage() {
   const [endDateFilter, setEndDateFilter] = useState('');
 
   // ── Applied filter state ──
-  const [activeType, setActiveType] = useState('2');
+  const [activeType, setActiveType] = useState(defaultReportType);
+
+  React.useEffect(() => {
+    if (!canAll && (typeFilter === 'ALL' || activeType === 'ALL')) {
+      setTypeFilter(defaultReportType);
+      setActiveType(defaultReportType);
+    } else if (!canTrading && (typeFilter === '2' || activeType === '2')) {
+      setTypeFilter('3');
+      setActiveType('3');
+    } else if (!canStore && (typeFilter === '3' || activeType === '3')) {
+      setTypeFilter('2');
+      setActiveType('2');
+    }
+  }, [canAll, canTrading, canStore, defaultReportType, typeFilter, activeType]);
   const [activeSupplier, setActiveSupplier] = useState('ALL');
   const [activePoNumber, setActivePoNumber] = useState('ALL');
   const [activeDuration, setActiveDuration] = useState('all');
@@ -312,8 +328,8 @@ export default function SupplierPOStatusPage() {
                 <SelectValue>{TYPE_LABELS[typeFilter] || 'TRADING'}</SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900">
-                <SelectItem value="2">TRADING</SelectItem>
-                <SelectItem value="3">STORE</SelectItem>
+                {canTrading && <SelectItem value="2">TRADING</SelectItem>}
+                {canStore && <SelectItem value="3">STORE</SelectItem>}
               </SelectContent>
             </Select>
           </div>
@@ -332,7 +348,7 @@ export default function SupplierPOStatusPage() {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900 max-h-60 overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {suppliersData.map((s: any) => (
                   <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
                 ))}
@@ -348,7 +364,7 @@ export default function SupplierPOStatusPage() {
                 <SelectValue>{poNumberFilter === 'ALL' ? 'ALL' : poNumberFilter}</SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900 max-h-60 overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {poOptions.map((opt: any) => (
                   <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
                 ))}

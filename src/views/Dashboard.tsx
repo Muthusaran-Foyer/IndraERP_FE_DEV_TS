@@ -16,6 +16,7 @@ import ExecutiveSummary from './dashboard-components/sections/ExecutiveSummary';
 import ExceptionMonitoring from './dashboard-components/sections/ExceptionMonitoring';
 import './dashboard-components/sections/sections.css';
 import { useDashboardData } from './dashboard-components/hooks/useDashboardData';
+import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
 const typeConfig: Record<string, { label: string; subtitle: string }> = {
   All: {
@@ -38,6 +39,8 @@ const typeConfig: Record<string, { label: string; subtitle: string }> = {
 
 export default function Dashboard() {
   const { primaryColor } = useStore();
+  const { canTrading, canStore, canAll } = useBusinessUnitAccess();
+  const defaultType = canAll ? 'All' : canTrading ? 'Trading' : 'Store';
 
   const getInitialDates = () => {
     const today = new Date();
@@ -57,10 +60,19 @@ export default function Dashboard() {
   const initialDates = getInitialDates();
   const [datePeriod, setDatePeriod] = useState<string>('this_year');
   const [activeFilter, setActiveFilter] = useState({
-    type: 'All',
+    type: defaultType,
     startDate: initialDates.start,
     endDate: initialDates.end
   });
+
+  useEffect(() => {
+    setActiveFilter(prev => {
+      if (!canAll && prev.type === 'All') return { ...prev, type: defaultType };
+      if (!canTrading && prev.type === 'Trading') return { ...prev, type: defaultType };
+      if (!canStore && prev.type === 'Store') return { ...prev, type: defaultType };
+      return prev;
+    });
+  }, [canTrading, canStore, canAll, defaultType]);
 
   // Live Exchange Rate State (EUR ⇄ INR)
   const [eurToInrRate, setEurToInrRate] = useState<number | null>(() => {
@@ -164,7 +176,7 @@ export default function Dashboard() {
     const { start, end } = getInitialDates();
     setDatePeriod('this_year');
     setActiveFilter({
-      type: 'All',
+      type: defaultType,
       startDate: start,
       endDate: end
     });
@@ -286,9 +298,9 @@ export default function Dashboard() {
               onChange={(e) => setActiveFilter(prev => ({ ...prev, type: e.target.value }))}
               className="w-full h-[38px] text-xs font-semibold px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
             >
-              <option value="All">All Business Units</option>
-              <option value="Trading">Trading</option>
-              <option value="Store">Store</option>
+              {canAll && <option value="All">All Business Units</option>}
+              {canTrading && <option value="Trading">Trading</option>}
+              {canStore && <option value="Store">Store</option>}
             </select>
           </div>
 

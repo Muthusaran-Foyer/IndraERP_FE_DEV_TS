@@ -165,7 +165,14 @@ export const complaintService = {
         params.date_to = formatLocalDate(filters.dateTo);
       }
 
-      const response = await complaintApi.get<any>('/', { 
+      const subPath =
+        filters.assignment_view === 'assigned_to_me'
+          ? '/ticket-responsible-person/'
+          : filters.assignment_view === 'assigned_by_me'
+            ? '/reporting-manager/'
+            : '/';
+
+      const response = await complaintApi.get<any>(subPath, { 
         params,
         signal: activeComplaintsController.signal 
       });

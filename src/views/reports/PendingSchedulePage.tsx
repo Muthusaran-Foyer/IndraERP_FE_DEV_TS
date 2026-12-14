@@ -26,6 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useQuery } from '@tanstack/react-query';
 import { reportsService } from '@/services/reportsService';
 import { dropdownService } from '@/services/dropdownService';
+import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
 const formatNumber = (num?: number | string) => {
   if (num === undefined || num === null) return '0.00';
@@ -65,7 +66,9 @@ export default function PendingSchedulePage() {
   };
 
   // Filters state (Defaulting to '1' for AGENCY)
-  const [typeFilter, setTypeFilter] = useState('2');
+  const { canTrading, canStore, canAll } = useBusinessUnitAccess();
+  const defaultReportType = canTrading ? '2' : '3';
+  const [typeFilter, setTypeFilter] = useState(defaultReportType);
   const [customerFilter, setCustomerFilter] = useState('ALL');
   const [supplierFilter, setSupplierFilter] = useState('ALL');
   const [productFilter, setProductFilter] = useState('ALL');
@@ -74,7 +77,20 @@ export default function PendingSchedulePage() {
   const [endDateFilter, setEndDateFilter] = useState('');
   
   // Applied filters state (Defaulting type to '1')
-  const [activeType, setActiveType] = useState('2');
+  const [activeType, setActiveType] = useState(defaultReportType);
+
+  React.useEffect(() => {
+    if (!canAll && (typeFilter === 'ALL' || activeType === 'ALL')) {
+      setTypeFilter(defaultReportType);
+      setActiveType(defaultReportType);
+    } else if (!canTrading && (typeFilter === '2' || activeType === '2')) {
+      setTypeFilter('3');
+      setActiveType('3');
+    } else if (!canStore && (typeFilter === '3' || activeType === '3')) {
+      setTypeFilter('2');
+      setActiveType('2');
+    }
+  }, [canAll, canTrading, canStore, defaultReportType, typeFilter, activeType]);
   const [activeCustomer, setActiveCustomer] = useState('ALL');
   const [activeSupplier, setActiveSupplier] = useState('ALL');
   const [activeProduct, setActiveProduct] = useState('ALL');
@@ -570,9 +586,9 @@ export default function PendingSchedulePage() {
                 <SelectValue placeholder="TRADING">{getTypeLabel(typeFilter)}</SelectValue>
               </SelectTrigger>
               <SelectContent className="font-bold text-xs dark:bg-slate-900 dark:border-slate-855 uppercase">
-                <SelectItem value="ALL">ALL</SelectItem>
-                <SelectItem value="2">TRADING</SelectItem>
-                <SelectItem value="3">STORE</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
+                {canTrading && <SelectItem value="2">TRADING</SelectItem>}
+                {canStore && <SelectItem value="3">STORE</SelectItem>}
               </SelectContent>
             </Select>
           </div>
@@ -585,7 +601,7 @@ export default function PendingSchedulePage() {
                 <SelectValue placeholder="ALL">{getCustomerLabel(customerFilter)}</SelectValue>
               </SelectTrigger>
               <SelectContent className="font-bold text-xs dark:bg-slate-900 dark:border-slate-855 uppercase max-h-[300px] overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {customersData.map((cust) => (
                   <SelectItem key={cust.value} value={cust.value}>
                     {cust.label?.toUpperCase() || ''}
@@ -603,7 +619,7 @@ export default function PendingSchedulePage() {
                 <SelectValue placeholder="ALL">{getSupplierLabel(supplierFilter)}</SelectValue>
               </SelectTrigger>
               <SelectContent className="font-bold text-xs dark:bg-slate-900 dark:border-slate-855 uppercase max-h-[300px] overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {suppliersData.map((supp) => (
                   <SelectItem key={supp.value} value={supp.value}>
                     {supp.label?.toUpperCase() || ''}
@@ -621,7 +637,7 @@ export default function PendingSchedulePage() {
                 <SelectValue placeholder="ALL">{getProductLabel(productFilter)}</SelectValue>
               </SelectTrigger>
               <SelectContent className="font-bold text-xs dark:bg-slate-900 dark:border-slate-855 uppercase max-h-[300px] overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {productsData.map((prod) => (
                   <SelectItem key={prod.value} value={prod.value}>
                     {prod.label?.toUpperCase() || ''}

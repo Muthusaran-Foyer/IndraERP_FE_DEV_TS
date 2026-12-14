@@ -67,13 +67,17 @@ export const getCurrencySymbol = (currency: any, currenciesList?: any[]): string
     if (currency.id || currency.value) return getCurrencySymbolByCodeOrId(currency.id || currency.value);
   }
 
+  // Normalize float/numeric IDs (e.g. 3.0 or "3.0" -> "3")
+  const rawNum = typeof currency === 'number' || (typeof currency === 'string' && currency.trim() !== '') ? Number(currency) : NaN;
+  const normalizedCurrency = Number.isFinite(rawNum) ? String(Math.trunc(rawNum)) : String(currency).trim();
+
   // If currenciesList is passed, try matching
   if (currenciesList && Array.isArray(currenciesList) && currenciesList.length > 0) {
     const matched = currenciesList.find((c: any) => 
-      String(c.id) === String(currency) ||
-      String(c.value) === String(currency) ||
-      String(c.currency_code || c.code || '').toUpperCase() === String(currency).toUpperCase() ||
-      String(c.currency_name || c.name || c.label || '').toUpperCase() === String(currency).toUpperCase()
+      String(c.id) === normalizedCurrency ||
+      String(c.value) === normalizedCurrency ||
+      String(c.currency_code || c.code || '').toUpperCase() === normalizedCurrency.toUpperCase() ||
+      String(c.currency_name || c.name || c.label || '').toUpperCase() === normalizedCurrency.toUpperCase()
     );
     if (matched) {
       if (matched.symbol || matched.currency_symbol) return (matched.symbol || matched.currency_symbol).trim();

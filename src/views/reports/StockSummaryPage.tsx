@@ -31,6 +31,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { dropdownService } from '@/services/dropdownService';
 import { reportsService, StockSummaryParams } from '@/services/reportsService';
+import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
 // ─── Interfaces ──────────────────────────────────────────────────────────────
 
@@ -82,7 +83,9 @@ export default function StockSummaryPage() {
   const { primaryColor } = useStore();
 
   // ── Filters State ──
-  const [typeFilter, setTypeFilter] = useState('2');
+  const { canTrading, canStore, canAll } = useBusinessUnitAccess();
+  const defaultReportType = canTrading ? '2' : '3';
+  const [typeFilter, setTypeFilter] = useState(defaultReportType);
   const [storeFilter, setStoreFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [subCategoryFilter, setSubCategoryFilter] = useState('ALL');
@@ -92,7 +95,20 @@ export default function StockSummaryPage() {
   const [endDateFilter, setEndDateFilter] = useState('');
 
   // ── Applied Filters State ──
-  const [activeType, setActiveType] = useState('2');
+  const [activeType, setActiveType] = useState(defaultReportType);
+
+  React.useEffect(() => {
+    if (!canAll && (typeFilter === 'ALL' || activeType === 'ALL')) {
+      setTypeFilter(defaultReportType);
+      setActiveType(defaultReportType);
+    } else if (!canTrading && (typeFilter === '2' || activeType === '2')) {
+      setTypeFilter('3');
+      setActiveType('3');
+    } else if (!canStore && (typeFilter === '3' || activeType === '3')) {
+      setTypeFilter('2');
+      setActiveType('2');
+    }
+  }, [canAll, canTrading, canStore, defaultReportType, typeFilter, activeType]);
   const [activeStore, setActiveStore] = useState('ALL');
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [activeSubCategory, setActiveSubCategory] = useState('ALL');
@@ -341,8 +357,8 @@ export default function StockSummaryPage() {
                 <SelectValue>{TYPE_LABELS[typeFilter] || 'TRADING'}</SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900">
-                <SelectItem value="2">TRADING</SelectItem>
-                <SelectItem value="3">STORE</SelectItem>
+                {canTrading && <SelectItem value="2">TRADING</SelectItem>}
+                {canStore && <SelectItem value="3">STORE</SelectItem>}
               </SelectContent>
             </Select>
           </div>
@@ -361,7 +377,7 @@ export default function StockSummaryPage() {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900 max-h-60 overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {storeOptions.map((s: any) => (
                   <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
                 ))}
@@ -383,7 +399,7 @@ export default function StockSummaryPage() {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900 max-h-60 overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {categoryOptions.map((c: any) => (
                   <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                 ))}
@@ -408,7 +424,7 @@ export default function StockSummaryPage() {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900 max-h-60 overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {subCategoryOptions.map((s: any) => (
                   <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
                 ))}
@@ -433,7 +449,7 @@ export default function StockSummaryPage() {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900 max-h-60 overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {productOptions.map((p: any) => (
                   <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
                 ))}

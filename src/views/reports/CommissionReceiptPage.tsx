@@ -29,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useQuery } from '@tanstack/react-query';
 import { reportsService, CommissionReceiptDetailsParams } from '@/services/reportsService';
 import { useDropdownsQuery } from '@/hooks/useDropdownsQuery';
+import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
 // ─── Interfaces ──────────────────────────────────────────────────────────────
 
@@ -253,7 +254,9 @@ export default function CommissionReceiptPage() {
   }, [dropdownsData?.compRes]);
 
   // ── Filter state (Default Type set to '1' for AGENCY) ──
-  const [typeFilter, setTypeFilter] = useState('2');
+  const { canTrading, canStore, canAll } = useBusinessUnitAccess();
+  const defaultReportType = canTrading ? '2' : '3';
+  const [typeFilter, setTypeFilter] = useState(defaultReportType);
   const [salesPersonFilter, setSalesPersonFilter] = useState('ALL');
   const [customerFilter, setCustomerFilter] = useState('ALL');
   const [supplierFilter, setSupplierFilter] = useState('ALL');
@@ -262,7 +265,20 @@ export default function CommissionReceiptPage() {
   const [endDateFilter, setEndDateFilter] = useState('');
 
   // Applied filter state (default Type is AGENCY '1')
-  const [activeType, setActiveType] = useState('2');
+  const [activeType, setActiveType] = useState(defaultReportType);
+
+  React.useEffect(() => {
+    if (!canAll && (typeFilter === 'ALL' || activeType === 'ALL')) {
+      setTypeFilter(defaultReportType);
+      setActiveType(defaultReportType);
+    } else if (!canTrading && (typeFilter === '2' || activeType === '2')) {
+      setTypeFilter('3');
+      setActiveType('3');
+    } else if (!canStore && (typeFilter === '3' || activeType === '3')) {
+      setTypeFilter('2');
+      setActiveType('2');
+    }
+  }, [canAll, canTrading, canStore, defaultReportType, typeFilter, activeType]);
   const [activeSalesPerson, setActiveSalesPerson] = useState('ALL');
   const [activeCustomer, setActiveCustomer] = useState('ALL');
   const [activeSupplier, setActiveSupplier] = useState('ALL');
@@ -471,9 +487,9 @@ export default function CommissionReceiptPage() {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900">
-                <SelectItem value="ALL">ALL</SelectItem>
-                <SelectItem value="2">TRADING</SelectItem>
-                <SelectItem value="3">STORE</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
+                {canTrading && <SelectItem value="2">TRADING</SelectItem>}
+                {canStore && <SelectItem value="3">STORE</SelectItem>}
               </SelectContent>
             </Select>
           </div>
@@ -492,7 +508,7 @@ export default function CommissionReceiptPage() {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900 max-h-60 overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {salesPersonsData.map((sp: any) => (
                   <SelectItem key={sp.value} value={sp.value}>{sp.label}</SelectItem>
                 ))}
@@ -514,7 +530,7 @@ export default function CommissionReceiptPage() {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900 max-h-60 overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {customersData.map((c: any) => (
                   <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                 ))}
@@ -536,7 +552,7 @@ export default function CommissionReceiptPage() {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent className="font-semibold text-xs dark:bg-slate-900 max-h-60 overflow-y-auto">
-                <SelectItem value="ALL">ALL</SelectItem>
+                {canAll && <SelectItem value="ALL">ALL</SelectItem>}
                 {suppliersData.map((s: any) => (
                   <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
                 ))}

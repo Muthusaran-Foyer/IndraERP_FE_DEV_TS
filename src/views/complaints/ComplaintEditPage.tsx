@@ -58,6 +58,9 @@ export default function ComplaintEditPage() {
   const [rootCause, setRootCause] = useState<string>('');
   const [correctiveAction, setCorrectiveAction] = useState<string>('');
   const [closedDate, setClosedDate] = useState<string>('');
+  const [ticketResponsiblePerson, setTicketResponsiblePerson] = useState<string>('');
+  const [reportingManager, setReportingManager] = useState<string>('');
+  const [users, setUsers] = useState<{ value: string; label: string }[]>([]);
   const [remarks, setRemarks] = useState<string>('');
   const [attachments, setAttachments] = useState<ComplaintAttachment[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
@@ -67,9 +70,10 @@ export default function ComplaintEditPage() {
   useEffect(() => {
     async function loadDropdowns() {
       try {
-        const [custRes, suppRes] = await Promise.all([
+        const [custRes, suppRes, usersRes] = await Promise.all([
           dropdownService.getCustomers(),
           dropdownService.getSuppliers(),
+          dropdownService.getSalesPersons(),
         ]);
 
         const custData = custRes?.data || custRes?.results || (Array.isArray(custRes) ? custRes : []);
@@ -86,6 +90,19 @@ export default function ComplaintEditPage() {
             value: s.value !== undefined ? s.value : (s.id !== undefined ? s.id : s.com_id),
             label: s.label || s.com_name || s.name || `Supplier #${s.value || s.id}`,
           })));
+        }
+
+        const rawUsers = usersRes?.data?.results || usersRes?.data || usersRes?.results || (Array.isArray(usersRes) ? usersRes : []);
+        if (Array.isArray(rawUsers)) {
+          setUsers(
+            rawUsers
+              .map((u: any) => {
+                const val = u?.value ?? u?.id ?? u?.user_id;
+                const lbl = u?.label || u?.display_name || u?.username || [u?.first_name, u?.last_name].filter(Boolean).join(' ') || `User #${val}`;
+                return { value: String(val), label: String(lbl) };
+              })
+              .filter((u) => u.value && u.value !== 'undefined' && u.value !== 'null')
+          );
         }
       } catch (err) {
         console.warn('Failed to load customers/suppliers dropdown options:', err);
@@ -155,6 +172,15 @@ export default function ComplaintEditPage() {
 
         setRemarks(mapValueOrDash(data.remarks));
         setAttachments(Array.isArray(data.complaintattachment) ? data.complaintattachment : []);
+
+        const respRaw = typeof data.ticket_responsible_person === 'object' && data.ticket_responsible_person !== null
+          ? data.ticket_responsible_person.id
+          : data.ticket_responsible_person;
+        const mgrRaw = typeof data.reporting_manager === 'object' && data.reporting_manager !== null
+          ? data.reporting_manager.id
+          : data.reporting_manager;
+        setTicketResponsiblePerson(respRaw !== undefined && respRaw !== null && String(respRaw) !== 'null' ? String(respRaw) : '');
+        setReportingManager(mgrRaw !== undefined && mgrRaw !== null && String(mgrRaw) !== 'null' ? String(mgrRaw) : '');
 
         // Map Order, Schedule, Shipment directly from API response based on module type
         let ordVal = '-';
@@ -489,6 +515,8 @@ export default function ComplaintEditPage() {
         corrective_action: correctiveAction,
         closed_date: formattedClosedDate as any,
         remarks,
+        ticket_responsible_person: toPk(ticketResponsiblePerson),
+        reporting_manager: toPk(reportingManager),
         complaintattachment: attachmentIds as any,
       };
 
@@ -770,6 +798,32 @@ export default function ComplaintEditPage() {
                 <option value="Shortage">Shortage</option>
                 <option value="Others">Others</option>
               </select>
+            </div>
+
+            {/* Ticket Response Person */}
+            <div>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-2">
+                TICKET RESPONSE PERSON
+              </label>
+              <CustomSearchSelect
+                options={users}
+                value={ticketResponsiblePerson}
+                onChange={(val) => setTicketResponsiblePerson(val)}
+                placeholder="Select ticket response person..."
+              />
+            </div>
+
+            {/* Ticket Reporting Person */}
+            <div>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-2">
+                TICKET REPORTING PERSON
+              </label>
+              <CustomSearchSelect
+                options={users}
+                value={reportingManager}
+                onChange={(val) => setReportingManager(val)}
+                placeholder="Select ticket reporting person..."
+              />
             </div>
           </CardContent>
         </Card>

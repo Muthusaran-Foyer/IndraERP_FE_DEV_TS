@@ -37,6 +37,7 @@ import {
   MetricType
 } from './components/CardsSummaryChartModal';
 import { CompanyLogoBadge } from '@/components/common/CompanyLogoBadge';
+import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
 // --- Hierarchical Supplier PO Lifecycle Dataset Types ---
 interface SupplierPaymentRecord {
@@ -115,11 +116,20 @@ const StatusBadge = ({ status }: { status: string }) => {
 export default function SupplierOverviewPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { canTrading, canStore, canAll } = useBusinessUnitAccess();
+  const defaultIndustry: 'All' | 'Trading' | 'Store' = canAll ? 'All' : canTrading ? 'Trading' : 'Store';
 
   const [industryType, setIndustryType] = useState<'All' | 'Trading' | 'Store'>(() => {
+    if (!canAll) return defaultIndustry;
     const saved = (searchParams.get('industry') || sessionStorage.getItem('supplier_overview_industry') || 'All') as string;
     return saved === 'Trading' || saved === 'Store' ? saved : 'All';
   });
+
+  useEffect(() => {
+    if (!canAll && industryType !== defaultIndustry) {
+      setIndustryType(defaultIndustry);
+    }
+  }, [canAll, defaultIndustry, industryType]);
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>(
     searchParams.get('supplierId') || sessionStorage.getItem('supplier_overview_supplier_id') || ''
   );
@@ -339,6 +349,8 @@ export default function SupplierOverviewPage() {
                 payNo,
                 date: payDate,
                 amount: payAmount,
+                amountFormatted: pay.amount_formatted,
+                currencySymbol: pay.currency_symbol,
                 mode,
                 reference,
                 bank,
@@ -367,6 +379,8 @@ export default function SupplierOverviewPage() {
               taxableAmount,
               gstAmount,
               amount: invAmount,
+              amountFormatted: inv.amount_formatted,
+              currencySymbol: inv.currency_symbol,
               details: invDetails,
               status: invStatus,
               industry_type: invIndustry,
@@ -385,6 +399,8 @@ export default function SupplierOverviewPage() {
             packages,
             details,
             amount: shpAmount,
+            amountFormatted: shp.amount_formatted,
+            currencySymbol: shp.currency_symbol,
             status: shpStatus,
             industry_type: shpIndustry,
             invoices,
@@ -410,6 +426,8 @@ export default function SupplierOverviewPage() {
           expectedDate,
           itemSummary,
           amount,
+          amountFormatted: order.amount_formatted,
+          currencySymbol: order.currency_symbol,
           status,
           industry_type: poIndustry,
           line_items_count: order.line_items_count,
@@ -567,7 +585,39 @@ export default function SupplierOverviewPage() {
 
   // Merge backend KPI cards with ground-truth procurement tree records
   const kpiCards = useMemo(() => {
-    const apiCards = financials?.kpi_cards;
+    const rawSummary = cardsSummaryData?.data || cardsSummaryData;
+    const cardsArray = Array.isArray(rawSummary?.cards) ? rawSummary.cards : [];
+    const summaryById: Record<string, any> = {};
+    cardsArray.forEach((c: any) => {
+      if (c?.id) summaryById[c.id] = c;
+    });
+
+    const pickCard = (key: string) => {
+      const sumCard = summaryById[key];
+      const finCard = financials?.kpi_cards?.[key];
+      if (sumCard && finCard) {
+        return {
+          ...finCard,
+          ...sumCard,
+          trend: sumCard.trend ?? sumCard.trend_percentage ?? finCard.trend,
+        };
+      }
+      if (sumCard) {
+        return {
+          ...sumCard,
+          trend: sumCard.trend ?? sumCard.trend_percentage ?? 0,
+        };
+      }
+      return finCard;
+    };
+
+    const apiCards = {
+      total_pos: pickCard('total_pos'),
+      inward_shipments: pickCard('inward_shipments'),
+      vendor_invoices: pickCard('vendor_invoices'),
+      payments_made: pickCard('payments_made'),
+      payable_outstanding: pickCard('payable_outstanding'),
+    };
 
     const mergeCard = (
       apiCard: any,
@@ -632,7 +682,7 @@ export default function SupplierOverviewPage() {
     // Payable Outstanding
     const apiOutstanding = Number(apiCards?.payable_outstanding?.amount) || 0;
     let payable_outstanding;
-    if (apiOutstanding > 0) {
+    if (apiCards?.payable_outstanding?.amount_formatted || apiOutstanding > 0) {
       payable_outstanding = apiCards.payable_outstanding;
     } else if (treeKpiTotals.payableOutstanding > 0) {
       payable_outstanding = {
@@ -651,7 +701,7 @@ export default function SupplierOverviewPage() {
       payments_made,
       payable_outstanding
     };
-  }, [financials, treeKpiTotals, totalRecords]);
+  }, [financials, cardsSummaryData, treeKpiTotals, totalRecords]);
 
   // Derived monthly breakdown with tree data fallback
   const monthlyBreakdown = useMemo(() => {
@@ -804,34 +854,39 @@ export default function SupplierOverviewPage() {
   };
 
   // Dedicated Print Page Navigation Handlers for Supplier
+  const isNumericId = (val: any) => /^\d+$/.test(String(val ?? '').trim());
+
+  const appendCurrencyParam = (url: string, item?: any) => {
+    const sym = item?.currencySymbol;
+    return sym ? `${url}?currency=${encodeURIComponent(sym)}` : url;
+  };
+
   const handlePrintPO = (po: SupplierPORecord, e?: React.MouseEvent) => {
     e?.stopPropagation();
+    if (!isNumericId(po?.id)) return;
     const ind = getEffectiveIndustry(po);
-    if (ind === 'store') {
-      navigate(`/store/purchase-order/print/${po.id}`);
-    } else {
-      navigate(`/trading/supplier-po/print/${po.id}`);
-    }
+    const base = ind === 'store'
+      ? `/store/purchase-order/print/${po.id}`
+      : `/trading/supplier-po/print/${po.id}`;
+    navigate(appendCurrencyParam(base, po));
   };
 
   const handlePrintShipment = (po: SupplierPORecord, shipment: SupplierShipmentRecord, e?: React.MouseEvent) => {
     e?.stopPropagation();
     const ind = getEffectiveIndustry(shipment || po);
-    if (ind === 'store') {
-      navigate(`/store/shipment/print/${shipment.id}`);
-    } else {
-      navigate(`/trading/shipment-details/print-debit-note/${shipment.id}`);
-    }
+    const base = ind === 'store'
+      ? `/store/shipment/print/${shipment.id}`
+      : `/trading/shipment-details/print-debit-note/${shipment.id}`;
+    navigate(appendCurrencyParam(base, shipment || po));
   };
 
   const handlePrintInvoice = (po: SupplierPORecord, shipment: SupplierShipmentRecord, invoice: SupplierInvoiceRecord, e?: React.MouseEvent) => {
     e?.stopPropagation();
     const ind = getEffectiveIndustry(invoice || shipment || po);
-    if (ind === 'store') {
-      navigate(`/store/invoice-one-many/print/${invoice.id}`);
-    } else {
-      navigate(`/trading/invoice-one-one/print/${invoice.id}`);
-    }
+    const base = ind === 'store'
+      ? `/store/invoice-one-many/print/${invoice.id}`
+      : `/trading/invoice-one-one/print/${invoice.id}`;
+    navigate(appendCurrencyParam(base, invoice || shipment || po));
   };
 
   const supplierList = useMemo(() => {
@@ -1013,10 +1068,16 @@ export default function SupplierOverviewPage() {
     e?.stopPropagation();
     if (!selectedSupplier) return;
 
+    const ind = getEffectiveIndustry(po);
+    const printUrl = ind === 'store'
+      ? `/store/purchase-order/print/${po.id}`
+      : `/trading/supplier-po/print/${po.id}`;
+
     setPdfPreviewData({
       type: 'po',
       title: 'Purchase Order to Vendor',
       docNo: po.no,
+      printUrl,
       date: po.date,
       dueDate: po.expectedDate,
       status: po.status,
@@ -1059,10 +1120,16 @@ export default function SupplierOverviewPage() {
     e?.stopPropagation();
     if (!selectedSupplier) return;
 
+    const ind = getEffectiveIndustry(shipment || po);
+    const printUrl = ind === 'store'
+      ? `/store/shipment/print/${shipment.id}`
+      : `/trading/shipment-details/print-debit-note/${shipment.id}`;
+
     setPdfPreviewData({
       type: 'shipment',
       title: 'Inward Delivery & Goods Receipt (GRN)',
       docNo: shipment.no,
+      printUrl,
       date: shipment.date,
       referenceNo: po.no,
       status: shipment.status,
@@ -1107,10 +1174,16 @@ export default function SupplierOverviewPage() {
     e?.stopPropagation();
     if (!selectedSupplier) return;
 
+    const ind = getEffectiveIndustry(invoice || shipment || po);
+    const printUrl = ind === 'store'
+      ? `/store/invoice-one-many/print/${invoice.id}`
+      : `/trading/invoice-one-one/print/${invoice.id}`;
+
     setPdfPreviewData({
       type: 'invoice',
       title: 'Supplier Tax Invoice',
       docNo: invoice.no,
+      printUrl,
       date: invoice.date,
       dueDate: invoice.dueDate,
       referenceNo: `${po.no} / ${shipment.no}`,
@@ -1166,6 +1239,7 @@ export default function SupplierOverviewPage() {
       type: 'payment',
       title: 'RECEIPT',
       docNo: payment.payNo,
+      currencySymbol: (payment as any).currencySymbol || (invoice as any).currencySymbol || (po as any).currencySymbol,
       date: payment.date,
       referenceNo: invoice.no,
       status: payment.status,
@@ -1274,9 +1348,9 @@ export default function SupplierOverviewPage() {
                 <SelectValue placeholder="Industry Type" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="All" className="text-xs font-semibold">All</SelectItem>
-                <SelectItem value="Trading" className="text-xs font-semibold">Trading</SelectItem>
-                <SelectItem value="Store" className="text-xs font-semibold">Store</SelectItem>
+                {canAll && <SelectItem value="All" className="text-xs font-semibold">All</SelectItem>}
+                {canTrading && <SelectItem value="Trading" className="text-xs font-semibold">Trading</SelectItem>}
+                {canStore && <SelectItem value="Store" className="text-xs font-semibold">Store</SelectItem>}
               </SelectContent>
             </Select>
           </div>
@@ -1367,7 +1441,7 @@ export default function SupplierOverviewPage() {
                       {kpiCards?.total_pos?.count ?? 0}
                     </h3>
                     <div className="flex justify-between items-center text-[11px] text-slate-500 pt-0.5">
-                      <span>{formatCurrency(kpiCards?.total_pos?.amount ?? 0)}</span>
+                      <span>{kpiCards?.total_pos?.amount_formatted || formatCurrency(kpiCards?.total_pos?.amount ?? 0)}</span>
                       {kpiCards?.total_pos?.trend !== undefined && kpiCards.total_pos.trend !== 0 && (
                         <span className={cn("font-bold flex items-center", kpiCards.total_pos.trend > 0 ? "text-emerald-600" : "text-rose-600")}>
                           {kpiCards.total_pos.trend > 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
@@ -1409,7 +1483,7 @@ export default function SupplierOverviewPage() {
                       {kpiCards?.inward_shipments?.count ?? 0}
                     </h3>
                     <div className="flex justify-between items-center text-[11px] text-slate-500 pt-0.5">
-                      <span>{formatCurrency(kpiCards?.inward_shipments?.amount ?? 0)}</span>
+                      <span>{kpiCards?.inward_shipments?.amount_formatted || formatCurrency(kpiCards?.inward_shipments?.amount ?? 0)}</span>
                       {kpiCards?.inward_shipments?.trend !== undefined && kpiCards.inward_shipments.trend !== 0 && (
                         <span className={cn("font-bold flex items-center", kpiCards.inward_shipments.trend > 0 ? "text-emerald-600" : "text-rose-600")}>
                           {kpiCards.inward_shipments.trend > 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
@@ -1451,7 +1525,7 @@ export default function SupplierOverviewPage() {
                       {kpiCards?.vendor_invoices?.count ?? 0}
                     </h3>
                     <div className="flex justify-between items-center text-[11px] text-slate-500 pt-0.5">
-                      <span>{formatCurrency(kpiCards?.vendor_invoices?.amount ?? 0)}</span>
+                      <span>{kpiCards?.vendor_invoices?.amount_formatted || formatCurrency(kpiCards?.vendor_invoices?.amount ?? 0)}</span>
                       {kpiCards?.vendor_invoices?.trend !== undefined && kpiCards.vendor_invoices.trend !== 0 && (
                         <span className={cn("font-bold flex items-center", kpiCards.vendor_invoices.trend > 0 ? "text-emerald-600" : "text-rose-600")}>
                           {kpiCards.vendor_invoices.trend > 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
@@ -1490,7 +1564,7 @@ export default function SupplierOverviewPage() {
                 {(kpiCards?.payments_made?.amount ?? 0) > 0 || (kpiCards?.payments_made?.count ?? 0) > 0 ? (
                   <>
                     <h3 className="text-lg font-bold text-slate-900 dark:text-white font-mono">
-                      {formatCurrency(kpiCards?.payments_made?.amount ?? 0)}
+                      {kpiCards?.payments_made?.amount_formatted || formatCurrency(kpiCards?.payments_made?.amount ?? 0)}
                     </h3>
                     <div className="flex justify-between items-center text-[11px] text-emerald-600 font-bold pt-0.5">
                       <span>{kpiCards?.payments_made?.cleared_percentage !== undefined ? `${kpiCards.payments_made.cleared_percentage}% Cleared` : (kpiCards?.payments_made?.count ? `${kpiCards.payments_made.count} ${kpiCards.payments_made.count === 1 ? 'Payment' : 'Payments'}` : '')}</span>
@@ -1529,14 +1603,14 @@ export default function SupplierOverviewPage() {
                 </button>
               </div>
               <div className="pt-2">
-                {(kpiCards?.payable_outstanding?.amount ?? 0) > 0 || (kpiCards?.payable_outstanding?.overdue_amount ?? 0) > 0 ? (
+                {(kpiCards?.payable_outstanding?.amount ?? 0) > 0 || (kpiCards?.payable_outstanding?.overdue_amount ?? 0) > 0 || Boolean(kpiCards?.payable_outstanding?.amount_formatted) ? (
                   <>
                     <h3 className="text-lg font-bold text-rose-600 font-mono">
-                      {formatCurrency(kpiCards?.payable_outstanding?.amount ?? 0)}
+                      {kpiCards?.payable_outstanding?.amount_formatted || formatCurrency(kpiCards?.payable_outstanding?.amount ?? 0)}
                     </h3>
-                    {kpiCards?.payable_outstanding?.overdue_amount !== undefined && (
+                    {(kpiCards?.payable_outstanding?.overdue_amount !== undefined || kpiCards?.payable_outstanding?.overdue_amount_formatted) && (
                       <div className="text-[11px] text-rose-500 font-medium pt-0.5">
-                        Overdue: {formatCurrency(kpiCards.payable_outstanding.overdue_amount)}
+                        Overdue: {kpiCards.payable_outstanding.overdue_amount_formatted || formatCurrency(kpiCards.payable_outstanding.overdue_amount)}
                       </div>
                     )}
                   </>
@@ -1752,7 +1826,7 @@ export default function SupplierOverviewPage() {
 
                             {/* Amount */}
                             <TableCell className="py-3 text-right font-bold text-slate-900 dark:text-white font-mono">
-                              ₹ {po.amount}
+                              {(po as any).amountFormatted || `${(po as any).currencySymbol || '₹'} ${po.amount}`}
                             </TableCell>
 
                             {/* Status */}
@@ -1760,29 +1834,23 @@ export default function SupplierOverviewPage() {
                               <StatusBadge status={po.status} />
                             </TableCell>
 
-                            {/* Action Button: Preview / Print */}
+                            {/* Action Button: Preview */}
                             <TableCell className="py-3 text-center" onClick={(e) => e.stopPropagation()}>
                               <div className="flex items-center justify-center gap-1.5">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => openPOPdf(po, e)}
-                                  className="h-7 px-2.5 text-[11px] gap-1.5 font-medium bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200 shadow-sm"
-                                  title="Preview Purchase Order PDF"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                  Preview
-                                </Button>
+                                {isNumericId(po.id) ? (
                                   <Button
                                     size="sm"
                                     variant="outline"
                                     onClick={(e) => handlePrintPO(po, e)}
                                     className="h-7 px-2.5 text-[11px] gap-1.5 font-medium bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200 shadow-sm"
-                                    title="Print Purchase Order"
+                                    title="Preview Purchase Order"
                                   >
-                                    <Printer className="w-3.5 h-3.5" />
-                                    Print
+                                    <Eye className="w-3.5 h-3.5" />
+                                    Preview
                                   </Button>
+                                ) : (
+                                  <span className="text-[11px] text-slate-400">-</span>
+                                )}
                               </div>
                             </TableCell>
                           </TableRow>
@@ -1864,7 +1932,7 @@ export default function SupplierOverviewPage() {
 
                                   {/* Amount */}
                                   <TableCell className="py-2.5 text-right font-semibold text-slate-800 dark:text-slate-200 font-mono">
-                                    ₹ {shipment.amount}
+                                    {(shipment as any).amountFormatted || `${(shipment as any).currencySymbol || '₹'} ${shipment.amount}`}
                                   </TableCell>
 
                                   {/* Status */}
@@ -1872,28 +1940,18 @@ export default function SupplierOverviewPage() {
                                     <StatusBadge status={shipment.status} />
                                   </TableCell>
 
-                                  {/* Action: Preview & Print */}
+                                  {/* Action: Print */}
                                   <TableCell className="py-2.5 text-center" onClick={(e) => e.stopPropagation()}>
                                     <div className="flex items-center justify-center gap-1.5">
                                       <Button
                                         size="sm"
                                         variant="outline"
-                                        onClick={(e) => openShipmentPdf(po, shipment, e)}
+                                        onClick={(e) => handlePrintShipment(po, shipment, e)}
                                         className="h-7 px-2.5 text-[11px] gap-1.5 font-medium bg-white hover:bg-amber-50 text-amber-700 border-amber-200 shadow-sm"
-                                        title="Preview Shipment / GRN PDF"
+                                        title="Preview Shipment / GRN"
                                       >
                                         <Eye className="w-3.5 h-3.5" />
                                         Preview
-                                      </Button>
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={(e) => handlePrintShipment(po, shipment, e)}
-                                        className="h-7 px-2.5 text-[11px] gap-1.5 font-medium bg-white hover:bg-amber-50 text-amber-700 border-amber-200 shadow-sm"
-                                        title="Print Shipment / GRN"
-                                      >
-                                        <Printer className="w-3.5 h-3.5" />
-                                        Print
                                       </Button>
                                     </div>
                                   </TableCell>
@@ -1979,7 +2037,7 @@ export default function SupplierOverviewPage() {
 
                                         {/* Amount */}
                                         <TableCell className="py-2 text-right font-bold text-emerald-700 dark:text-emerald-400 font-mono">
-                                          ₹ {invoice.amount}
+                                          {(invoice as any).amountFormatted || `${(invoice as any).currencySymbol || '₹'} ${invoice.amount}`}
                                         </TableCell>
 
                                         {/* Status */}
@@ -1987,28 +2045,18 @@ export default function SupplierOverviewPage() {
                                           <StatusBadge status={invoice.status} />
                                         </TableCell>
 
-                                        {/* Action: Preview & Print */}
+                                        {/* Action: Print */}
                                         <TableCell className="py-2 text-center" onClick={(e) => e.stopPropagation()}>
                                           <div className="flex items-center justify-center gap-1.5">
                                             <Button
                                               size="sm"
                                               variant="outline"
-                                              onClick={(e) => openInvoicePdf(po, shipment, invoice, e)}
+                                              onClick={(e) => handlePrintInvoice(po, shipment, invoice, e)}
                                               className="h-7 px-2.5 text-[11px] gap-1.5 font-medium bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200 shadow-sm"
-                                              title="Preview Invoice PDF"
+                                              title="Preview Invoice"
                                             >
                                               <Eye className="w-3.5 h-3.5" />
                                               Preview
-                                            </Button>
-                                            <Button
-                                              size="sm"
-                                              variant="outline"
-                                              onClick={(e) => handlePrintInvoice(po, shipment, invoice, e)}
-                                              className="h-7 px-2.5 text-[11px] gap-1.5 font-medium bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200 shadow-sm"
-                                              title="Print Invoice"
-                                            >
-                                              <Printer className="w-3.5 h-3.5" />
-                                              Print
                                             </Button>
                                           </div>
                                         </TableCell>
@@ -2063,7 +2111,7 @@ export default function SupplierOverviewPage() {
 
                                           {/* Amount */}
                                           <TableCell className="py-2 text-right font-bold text-purple-700 dark:text-purple-400 font-mono">
-                                            ₹ {payment.amount}
+                                            {(payment as any).amountFormatted || `${(payment as any).currencySymbol || '₹'} ${payment.amount}`}
                                           </TableCell>
 
                                           {/* Status */}

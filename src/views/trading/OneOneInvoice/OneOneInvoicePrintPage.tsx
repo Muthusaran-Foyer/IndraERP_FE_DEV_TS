@@ -151,7 +151,8 @@ export default function OneOneInvoicePrintPage() {
   });
 
   const currenciesList = useMemo(() => {
-    return Array.isArray(curData) ? curData : (curData as any)?.data || [];
+    const raw = (curData as any)?.data?.results || (curData as any)?.results || (curData as any)?.data || curData;
+    return Array.isArray(raw) ? raw : [];
   }, [curData]);
 
   const printTemplate = useMemo(() => {
@@ -355,11 +356,12 @@ export default function OneOneInvoicePrintPage() {
 
   const currencyVal = useMemo(() => {
     const cData: any = (rawCurrencyData as any)?.data || rawCurrencyData;
-    if (cData && (cData.currency_code || cData.currency_id || cData.currency_name)) {
-      return cData.currency_code || cData.currency_name || cData.currency_id;
+    if (cData && (cData.currency_symbol || cData.currency_code || cData.currency_id || cData.currency_name)) {
+      return cData.currency_symbol || cData.currency_code || cData.currency_name || cData.currency_id;
     }
     return (
       invoiceObj?.otoi_currency ||
+      invoiceObj?.currency_symbol ||
       invoiceObj?.currency ||
       invoiceObj?.currency_code ||
       invoiceObj?.order_id?.so_cus_currency ||
@@ -373,9 +375,10 @@ export default function OneOneInvoicePrintPage() {
   }, [rawCurrencyData, invoiceObj, orderObj, shipmentObj]);
 
   const currencySymbol = useMemo(() => {
-    if (!currencyVal && currencyVal !== 0) return '€';
+    const urlCurrency = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('currency') : null;
+    if (!currencyVal && currencyVal !== 0) return urlCurrency || '€';
     const sym = getCurrencySymbol(currencyVal, currenciesList);
-    return sym ? sym.trim() : '€';
+    return sym ? sym.trim() : (urlCurrency || '€');
   }, [currencyVal, currenciesList]);
 
   const rawDetails = useMemo(() => {

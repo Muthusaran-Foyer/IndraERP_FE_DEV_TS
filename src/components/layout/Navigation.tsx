@@ -104,7 +104,6 @@ export const menuItems: MenuItem[] = [
     subItems: [
       { label: 'Dashboard', path: '/complaints/dashboard' },
       { label: 'Complaints List', path: '/complaints/list' },
-      { label: 'Register Complaint', path: '/complaints/create' },
     ]
   },
   {

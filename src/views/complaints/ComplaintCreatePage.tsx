@@ -95,6 +95,8 @@ export default function ComplaintCreatePage() {
   const [rootCause, setRootCause] = useState<string>('');
   const [correctiveAction, setCorrectiveAction] = useState<string>('');
   const [closedDate, setClosedDate] = useState<string>('');
+  const [ticketResponsiblePerson, setTicketResponsiblePerson] = useState<string>('');
+  const [reportingManager, setReportingManager] = useState<string>('');
 
   // Attached files state
   const [attachments, setAttachments] = useState<ComplaintAttachment[]>([]);
@@ -109,6 +111,7 @@ export default function ComplaintCreatePage() {
   // Dropdown lists fetched from backend APIs / fallbacks
   const [customers, setCustomers] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [users, setUsers] = useState<{ value: string; label: string }[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [schedules, setSchedules] = useState<any[]>([]);
   const [shipments, setShipments] = useState<any[]>([]);
@@ -148,6 +151,25 @@ export default function ComplaintCreatePage() {
       } catch (suppErr) {
         console.warn('Failed to fetch supplier dropdown API, using fallbacks:', suppErr);
         setSuppliers(getFallbackSuppliers());
+      }
+
+      // 3. Fetch Users for Ticket Responsible Person & Reporting Manager
+      try {
+        const usersRes = await dropdownService.getSalesPersons();
+        const rawUsers = usersRes?.data?.results || usersRes?.data || usersRes?.results || (Array.isArray(usersRes) ? usersRes : []);
+        if (Array.isArray(rawUsers)) {
+          setUsers(
+            rawUsers
+              .map((u: any) => {
+                const val = u?.value ?? u?.id ?? u?.user_id;
+                const lbl = u?.label || u?.display_name || u?.username || [u?.first_name, u?.last_name].filter(Boolean).join(' ') || `User #${val}`;
+                return { value: String(val), label: String(lbl) };
+              })
+              .filter((u) => u.value && u.value !== 'undefined' && u.value !== 'null')
+          );
+        }
+      } catch (usersErr) {
+        console.warn('Failed to fetch users dropdown:', usersErr);
       }
     }
 
@@ -547,6 +569,8 @@ export default function ComplaintCreatePage() {
         root_cause: rootCause || undefined,
         corrective_action: correctiveAction || undefined,
         closed_date: closedDate || undefined,
+        ticket_responsible_person: toPk(ticketResponsiblePerson),
+        reporting_manager: toPk(reportingManager),
         complaintattachment: uploadedAttachmentIds as any,
       };
 
@@ -603,6 +627,7 @@ export default function ComplaintCreatePage() {
         title="Register New Complaint"
         subtitle="Log a formal dispute or defect claim against a supplier or customer order with instant quality telemetry."
         showBack
+        showTabs={false}
       />
 
       {/* Embedded Live Quality Telemetry & Supplier Intelligence Banner */}
@@ -938,6 +963,34 @@ export default function ComplaintCreatePage() {
                   <option value="High">High</option>
                   <option value="Critical">Critical</option>
                 </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Ticket Response Person */}
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-2">
+                  TICKET RESPONSE PERSON
+                </label>
+                <CustomSearchSelect
+                  options={users}
+                  value={ticketResponsiblePerson}
+                  onChange={(val) => setTicketResponsiblePerson(val)}
+                  placeholder="Select ticket response person..."
+                />
+              </div>
+
+              {/* Ticket Reporting Person */}
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-2">
+                  TICKET REPORTING PERSON
+                </label>
+                <CustomSearchSelect
+                  options={users}
+                  value={reportingManager}
+                  onChange={(val) => setReportingManager(val)}
+                  placeholder="Select ticket reporting person..."
+                />
               </div>
             </div>
 

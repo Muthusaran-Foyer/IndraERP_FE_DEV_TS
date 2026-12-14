@@ -75,26 +75,26 @@ export function useDashboardData(payload: DashboardPayload) {
             trend: summaryData.total_revenue.trend_sparkline
           });
         }
-        if (summaryData.pending_debit_notes) {
+        if (summaryData.total_orders) {
           mappedKpiData.push({
-            id: 'debitNotes',
-            title: 'Pending Debit Notes',
-            value: summaryData.pending_debit_notes.formatted_value,
-            pending: summaryData.pending_debit_notes.badge_text,
-            status: 'danger',
-            icon: 'debit',
-            trend: summaryData.pending_debit_notes.trend_sparkline
+            id: 'orders',
+            title: summaryData.total_orders.label || 'Total Orders',
+            value: summaryData.total_orders.formatted_value,
+            subValue: summaryData.total_orders.badge_text,
+            status: 'info',
+            icon: 'orders',
+            trend: summaryData.total_orders.trend_sparkline
           });
         }
-        if (summaryData.pending_invoices) {
+        if (summaryData.total_invoices) {
           mappedKpiData.push({
             id: 'invoices',
-            title: 'Pending Invoices',
-            value: summaryData.pending_invoices.formatted_value,
-            shipments: summaryData.pending_invoices.badge_text,
+            title: summaryData.total_invoices.label || 'Total Invoices',
+            value: summaryData.total_invoices.formatted_value,
+            subValue: summaryData.total_invoices.badge_text,
             status: 'warning',
             icon: 'invoice',
-            trend: summaryData.pending_invoices.trend_sparkline
+            trend: summaryData.total_invoices.trend_sparkline
           });
         }
         if (summaryData.total_shipments) {

@@ -33,6 +33,7 @@ import {
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
+import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
 const COLORS = ['#8b5cf6', '#3b82f6', '#f59e0b', '#ec4899', '#10b981'];
 
@@ -124,7 +125,15 @@ export default function CustomerAnalyticsPage() {
   const [datePeriod, setDatePeriod] = useState<string>('this_year');
   const [startDate, setStartDate] = useState(initialDates.start);
   const [endDate, setEndDate] = useState(initialDates.end);
-  const [typeFilter, setTypeFilter] = useState('all');
+    const { canTrading, canStore, canAll } = useBusinessUnitAccess();
+  const defaultChannel = canAll ? 'all' : canTrading ? 'trade' : 'store';
+const [typeFilter, setTypeFilter] = useState(defaultChannel);
+
+  React.useEffect(() => {
+    if (!canAll && typeFilter === 'all') setTypeFilter(defaultChannel);
+    else if (!canTrading && typeFilter === 'trade') setTypeFilter(defaultChannel);
+    else if (!canStore && typeFilter === 'store') setTypeFilter(defaultChannel);
+  }, [canAll, canTrading, canStore, defaultChannel, typeFilter]);
   const [displayCurrency, setDisplayCurrency] = useState<'INR' | 'EUR'>('EUR');
 
   // Live Exchange Rate State (EUR ⇄ INR) - Automatically fetched
@@ -225,7 +234,7 @@ export default function CustomerAnalyticsPage() {
 
   const handleResetFilters = () => {
     const { start, end } = getInitialDates();
-    setTypeFilter('all');
+    setTypeFilter(defaultChannel);
     setDatePeriod('this_year');
     setStartDate(start);
     setEndDate(end);
@@ -456,9 +465,9 @@ export default function CustomerAnalyticsPage() {
               onChange={(e) => setTypeFilter(e.target.value)}
               className="w-full h-[38px] text-xs font-semibold px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-rose-500 cursor-pointer"
             >
-              <option value="all">All Channels</option>
-              <option value="store">STORE</option>
-              <option value="trade">TRADE</option>
+              {canAll && <option value="all">All Channels</option>}
+              {canStore && <option value="store">STORE</option>}
+              {canTrading && <option value="trade">TRADE</option>}
             </select>
           </div>
 

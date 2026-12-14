@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { printTemplateService } from "@/services/admin/printTemplateService";
+import { dropdownService } from "@/services/dropdownService";
+import { getCurrencySymbol } from "@/utils/currencyUtils";
 import { useStore } from "@/store/useStore";
 
 type Language = "en" | "de";
@@ -239,21 +241,22 @@ export default function StorePurchaseOrderPrintPage() {
     return "18-08-2026";
   }, [orderObj]);
 
+  const { data: curData } = useQuery({
+    queryKey: ['currencies'],
+    queryFn: () => dropdownService.getCurrencies(),
+  });
+
+  const currenciesList = React.useMemo(() => {
+    const raw = (curData as any)?.data?.results || (curData as any)?.results || (curData as any)?.data || curData;
+    return Array.isArray(raw) ? raw : [];
+  }, [curData]);
+
   const currencySymbol = React.useMemo(() => {
-    const cur = orderObj?.po_currency_key || orderObj?.currency;
-    if (!cur) return "€";
-    if (typeof cur === 'object') {
-      const code = (cur.currency_code || cur.code || cur.currency_name || cur.name || cur.symbol || '').toUpperCase();
-      if (code.includes('USD') || code.includes('$')) return '$';
-      if (code.includes('EUR') || code.includes('€')) return '€';
-      if (code.includes('INR') || code.includes('₹')) return '₹';
-      return cur.symbol || '€';
-    }
-    const str = String(cur).trim().toUpperCase();
-    if (str === '2' || str === 'USD' || str === '$') return '$';
-    if (str === '1' || str === 'EUR' || str === '€') return '€';
-    return '€';
-  }, [orderObj]);
+    const urlCurrency = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('currency') : null;
+    const cur = orderObj?.po_currency_key || orderObj?.currency_symbol || orderObj?.currency_id || orderObj?.currency;
+    if (!cur && cur !== 0) return urlCurrency || "€";
+    return getCurrencySymbol(cur, currenciesList) || urlCurrency || '€';
+  }, [orderObj, currenciesList]);
 
   const t = translations[language];
 

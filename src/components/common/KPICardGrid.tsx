@@ -152,15 +152,35 @@ export const KPICardGrid: React.FC<KPICardGridProps> = ({
             </div>
 
             <div className="my-2 flex items-center justify-between gap-2 min-h-[42px]">
-              <div
-                className={cn(
-                  "text-slate-900 dark:text-white min-w-0 flex-1",
-                  getValueTypography(card.value)
-                )}
-                title={String(card.value || '0')}
-              >
-                {card.value || '0'}
-              </div>
+              {Array.isArray(card.currency_breakdown) && card.currency_breakdown.length > 1 ? (
+                <div className="flex flex-col gap-1 min-w-0 flex-1" title={String(card.value || '')}>
+                  {card.currency_breakdown.map((cb) => {
+                    const itemCount = cb.order_count ?? cb.count;
+                    return (
+                      <div key={cb.currency} className="flex items-baseline justify-between gap-2 min-w-0">
+                        <span className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight truncate font-mono">
+                          {cb.formatted_value}
+                        </span>
+                        {itemCount !== undefined && (
+                          <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 shrink-0">
+                            {cb.currency} ({itemCount})
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div
+                  className={cn(
+                    "text-slate-900 dark:text-white min-w-0 flex-1",
+                    getValueTypography(card.value)
+                  )}
+                  title={String(card.value || '0')}
+                >
+                  {card.value || '0'}
+                </div>
+              )}
               {card.converted_count !== undefined && card.converted_count !== null && (
                 <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 self-center">
                   ({card.converted_count})

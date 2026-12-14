@@ -9,6 +9,7 @@ import { tradingOrderService } from "@/services/trading/tradingOrderService";
 import { tradingScheduleService } from "@/services/trading/tradingScheduleService";
 import { tradingOneOneInvoiceService } from "@/services/trading/tradingOneOneInvoiceService";
 import { printTemplateService } from "@/services/admin/printTemplateService";
+import { dropdownService } from "@/services/dropdownService";
 import { getCurrencySymbol } from "@/utils/currencyUtils";
 import { useStore } from "@/store/useStore";
 
@@ -192,6 +193,16 @@ export default function ShipmentDebitNotePrintPage() {
   }, [rawScheduleData]);
 
   // Fetch shipment currency
+  const { data: curData } = useQuery({
+    queryKey: ['currencies'],
+    queryFn: () => dropdownService.getCurrencies(),
+  });
+
+  const currenciesList = useMemo(() => {
+    const raw = (curData as any)?.data?.results || (curData as any)?.results || (curData as any)?.data || curData;
+    return Array.isArray(raw) ? raw : [];
+  }, [curData]);
+
   const { data: rawCurrencyData } = useQuery({
     queryKey: ['shipmentCurrency', id],
     queryFn: () => tradingOneOneInvoiceService.getShipmentCurrency('trading', id!),
@@ -200,8 +211,8 @@ export default function ShipmentDebitNotePrintPage() {
 
   const currencyVal = useMemo(() => {
     const cData: any = (rawCurrencyData as any)?.data || rawCurrencyData;
-    if (cData && (cData.currency_code || cData.currency_id || cData.currency_name)) {
-      return cData.currency_code || cData.currency_name || cData.currency_id;
+    if (cData && (cData.currency_symbol || cData.currency_code || cData.currency_id || cData.currency_name)) {
+      return cData.currency_symbol || cData.currency_code || cData.currency_name || cData.currency_id;
     }
     if (data?.order_id?.so_cus_currency) return data.order_id.so_cus_currency;
     if (data?.order_id?.so_currency) return data.order_id.so_currency;
@@ -213,9 +224,10 @@ export default function ShipmentDebitNotePrintPage() {
   }, [rawCurrencyData, data, orderObj]);
 
   const currencySymbol = useMemo(() => {
-    if (!currencyVal && currencyVal !== 0) return '€';
-    return getCurrencySymbol(currencyVal);
-  }, [currencyVal]);
+    const urlCurrency = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('currency') : null;
+    if (!currencyVal && currencyVal !== 0) return urlCurrency || '€';
+    return getCurrencySymbol(currencyVal, currenciesList) || urlCurrency || '€';
+  }, [currencyVal, currenciesList]);
 
   const customerObj = data?.s_cust_sup || data?.s_customer_id || data?.order_id?.so_cutomer_id || orderObj?.so_cutomer_id || {};
   const customerName = customerObj?.com_displayname || customerObj?.com_name || data?.s_customer_name || data?.customerName || "";

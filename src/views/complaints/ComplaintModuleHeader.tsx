@@ -23,6 +23,7 @@ interface ComplaintModuleHeaderProps {
   title?: string;
   subtitle?: string;
   showBack?: boolean;
+  showTabs?: boolean;
   actions?: React.ReactNode;
 }
 
@@ -30,6 +31,7 @@ export const ComplaintModuleHeader: React.FC<ComplaintModuleHeaderProps> = ({
   title = 'Complaints Management',
   subtitle,
   showBack = false,
+  showTabs = true,
   actions,
 }) => {
   const navigate = useNavigate();
@@ -147,38 +149,42 @@ export const ComplaintModuleHeader: React.FC<ComplaintModuleHeaderProps> = ({
           </div>
 
           {/* Module Tab Switcher & Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            {/* Segmented Tab Pill Control */}
-            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 shadow-inner">
-              {tabs.map((tab) => {
-                const Icon = tab.icon;
-                const active = tab.isActive;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => navigate(tab.path)}
-                    className={cn(
-                      'relative flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer',
-                      active
-                        ? 'text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                    )}
-                    style={active ? { backgroundColor: primaryColor } : undefined}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+          {(showTabs || actions) && (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              {/* Segmented Tab Pill Control */}
+              {showTabs && (
+                <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 shadow-inner">
+                  {tabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const active = tab.isActive;
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => navigate(tab.path)}
+                        className={cn(
+                          'relative flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer',
+                          active
+                            ? 'text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        )}
+                        style={active ? { backgroundColor: primaryColor } : undefined}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-            {/* Custom page-level action buttons (e.g. Filter, Export) */}
-            {actions && (
-              <div className="flex items-center gap-2 shrink-0">
-                {actions}
-              </div>
-            )}
-          </div>
+              {/* Custom page-level action buttons (e.g. Filter, Export) */}
+              {actions && (
+                <div className="flex items-center gap-2 shrink-0">
+                  {actions}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
