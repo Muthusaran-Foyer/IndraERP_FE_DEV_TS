@@ -52,7 +52,7 @@ export const dropdownService = {
   getCompanies: async (): Promise<any> => {
     return cachedFetch('dropdown_companies', async () => {
       try {
-        return await apiClient.get('/api/agencyapp/dropdown/company/');
+        return await apiClient.get('/api/configapp/dropdown/company/');
       } catch (error) {
         console.error("Failed to fetch companies dropdown", error);
         throw error;
@@ -63,7 +63,7 @@ export const dropdownService = {
   getCustomerDropdown: async (): Promise<any> => {
     return cachedFetch('dropdown_customers', async () => {
       try {
-        return await apiClient.get('/api/agencyapp/company/customer-dropdown/');
+        return await apiClient.get('/api/configapp/company/customer-dropdown/');
       } catch (error) {
         console.error("Failed to fetch customer dropdown", error);
         throw error;
@@ -74,7 +74,7 @@ export const dropdownService = {
   getSupplierDropdown: async (): Promise<any> => {
     return cachedFetch('dropdown_suppliers', async () => {
       try {
-        return await apiClient.get('/api/agencyapp/company/supplier-dropdown/');
+        return await apiClient.get('/api/configapp/company/supplier-dropdown/');
       } catch (error) {
         console.error("Failed to fetch supplier dropdown", error);
         throw error;
@@ -93,7 +93,7 @@ export const dropdownService = {
   getContactsByCompany: async (companyId: string): Promise<any> => {
     return cachedFetch(`dropdown_contacts_${companyId}`, async () => {
       try {
-        const response = await apiClient.get('/api/agencyapp/dropdown/contacts/', {
+        const response = await apiClient.get('/api/configapp/dropdown/contacts/', {
           params: { company_id: companyId }
         });
         return response;
@@ -104,13 +104,14 @@ export const dropdownService = {
     });
   },
 
-  getSalesPersons: async (forceRefresh: boolean = false): Promise<any> => {
+  getSalesPersons: async (forceRefresh: boolean = false, search?: string): Promise<any> => {
+    const cacheKey = search ? `dropdown_sales_persons_${search}` : 'dropdown_sales_persons';
     if (forceRefresh) {
-      dropdownCache.delete('dropdown_sales_persons');
+      dropdownCache.delete(cacheKey);
     }
-    return cachedFetch('dropdown_sales_persons', async () => {
+    return cachedFetch(cacheKey, async () => {
       try {
-        const response = await apiClient.get('/api/agencyapp/dropdown/users/');
+        const response = await apiClient.get('/api/configapp/dropdown/users/', search ? { params: { search } } : undefined);
         return response;
       } catch (error) {
         console.error("Failed to fetch sales persons dropdown", error);
@@ -139,7 +140,7 @@ export const dropdownService = {
     }
     return cachedFetch('dropdown_products', async () => {
       try {
-        const response = await apiClient.get('/api/agencyapp/dropdown/products/');
+        const response = await apiClient.get('/api/configapp/dropdown/products/');
         return response;
       } catch (error) {
         console.error("Failed to fetch products dropdown", error);
@@ -151,7 +152,7 @@ export const dropdownService = {
   getPaymentTerms: async (): Promise<any> => {
     return cachedFetch('dropdown_payment_terms', async () => {
       try {
-        const response = await apiClient.get('/api/agencyapp/dropdown/payment-terms/');
+        const response = await apiClient.get('/api/configapp/dropdown/payment-terms/');
         return response;
       } catch (error) {
         console.error("Failed to fetch payment terms dropdown", error);
@@ -177,7 +178,7 @@ export const dropdownService = {
   getCatalogues: async (): Promise<any> => {
     return cachedFetch('dropdown_catalogues', async () => {
       try {
-        const response = await apiClient.get('/api/agencyapp/dropdown/product-catalogue/');
+        const response = await apiClient.get('/api/configapp/dropdown/product-catalogue/');
         return response;
       } catch (error) {
         console.error("Failed to fetch product catalogues dropdown", error);
@@ -189,7 +190,7 @@ export const dropdownService = {
   getCurrencies: async (): Promise<any> => {
     return cachedFetch('dropdown_currencies', async () => {
       try {
-        const response = await apiClient.get('/api/agencyapp/dropdown/currencies/');
+        const response = await apiClient.get('/api/configapp/dropdown/currencies/');
         return response;
       } catch (error) {
         console.error("Failed to fetch currencies dropdown", error);
@@ -201,7 +202,7 @@ export const dropdownService = {
   getProductCategoryDropdown: async () => {
     return cachedFetch('dropdown_product_category', async () => {
       try {
-        const response = await apiClient.get<any>('/api/agencyapp/dropdown/product-category/');
+        const response = await apiClient.get<any>('/api/configapp/dropdown/product-category/');
         return response;
       } catch (error) {
         console.error("Failed to fetch product category dropdown", error);
@@ -213,7 +214,7 @@ export const dropdownService = {
   getUomDropdown: async () => {
     return cachedFetch('dropdown_uom', async () => {
       try {
-        const response = await apiClient.get<any>('/api/agencyapp/dropdown/uom/');
+        const response = await apiClient.get<any>('/api/configapp/dropdown/uom/');
         return response;
       } catch (error) {
         console.error("Failed to fetch uom dropdown", error);
@@ -225,7 +226,7 @@ export const dropdownService = {
   getProductDropdown: async (p_subcategory_id: string | number) => {
     return cachedFetch(`dropdown_products_${p_subcategory_id}`, async () => {
       try {
-        const response = await apiClient.get<any>('/api/agencyapp/dropdown/products/', { params: { p_subcategory_id } });
+        const response = await apiClient.get<any>('/api/configapp/dropdown/products/', { params: { p_subcategory_id } });
         return response;
       } catch (error) {
         console.error("Failed to fetch products dropdown (with subcategory)", error);
@@ -237,7 +238,7 @@ export const dropdownService = {
   getProductGroupDropdown: async (pg_parent_id: string | number) => {
     return cachedFetch(`dropdown_product_group_${pg_parent_id}`, async () => {
       try {
-        const response = await apiClient.get<any>('/api/agencyapp/dropdown/product-group/', { params: { pg_parent_id } });
+        const response = await apiClient.get<any>('/api/configapp/dropdown/product-group/', { params: { pg_parent_id } });
         return response;
       } catch (error) {
         console.error("Failed to fetch product group dropdown", error);
@@ -261,7 +262,7 @@ export const dropdownService = {
   getSalesOrganizationDropdown: async () => {
     return cachedFetch('dropdown_sales_org', async () => {
       try {
-        const response = await apiClient.get<any>('/api/agencyapp/dropdown/sales-organization/');
+        const response = await apiClient.get<any>('/api/configapp/dropdown/sales-organization/');
         return response;
       } catch (error) {
         console.error("Failed to fetch sales organization dropdown", error);
@@ -272,7 +273,10 @@ export const dropdownService = {
 
   getShipmentDropdown: async (customer_id: string | number, module_type: string = 'Trading') => {
     try {
-      const response = await apiClient.get<any>('/api/agencyapp/dropdown/shipments/', { params: { customer_id, module_type } });
+      const endpoint = module_type === 'Store'
+        ? '/api/storeapp/dropdown/shipments/'
+        : '/api/tradingapp/dropdown/order-shipments/';
+      const response = await apiClient.get<any>(endpoint, { params: { customer_id, module_type } });
       return response;
     } catch (error) {
       console.error("Failed to fetch shipment dropdown", error);
@@ -294,10 +298,14 @@ export const dropdownService = {
 
   getShipmentDetail: async (type: 'Agency' | 'Trading' | 'Store', shipmentId: string | number): Promise<any> => {
     try {
-      const response: any = await apiClient.get('/api/agencyapp/dropdown/shipments/detail/', {
+      const endpoint = type === 'Store'
+        ? '/api/storeapp/tbldespatchheaderstore/'
+        : '/api/tradingapp/tblshipmentheadertrading/';
+      const response: any = await apiClient.get(endpoint, {
         params: {
           module_type: type,
           shipment_id: shipmentId,
+          id: shipmentId,
         },
       });
       return response?.data || response;
@@ -407,7 +415,7 @@ export const dropdownService = {
 
   getProductsWithoutPagination: async (): Promise<any> => {
     try {
-      const response = await apiClient.get('/api/agencyapp/dropdown/products/');
+      const response = await apiClient.get('/api/configapp/dropdown/products/');
       return response;
     } catch (error) {
       console.error("Failed to fetch products dropdown", error);
@@ -421,7 +429,7 @@ export const dropdownService = {
     }
     return cachedFetch(`dropdown_customer_orders_${customerId}`, async () => {
       try {
-        const response = await apiClient.get('/api/agencyapp/dropdown/customer-orders/', {
+        const response = await apiClient.get('/api/storeapp/dropdown/customer-orders/', {
           params: { customer_id: customerId }
         });
         return response;
@@ -443,7 +451,7 @@ export const dropdownService = {
   getSupplierOffersDropdown: async (): Promise<any> => {
     return cachedFetch('dropdown_supplier_offers', async () => {
       try {
-        const response: any = await apiClient.get('/api/agencyapp/tbloffersmaster/additional/');
+        const response: any = await apiClient.get('/api/tradingapp/tbloffersmastertrading/additional/');
         const list = response?.results || response?.data || (Array.isArray(response) ? response : []);
         return list.map((item: any) => {
           const supplierName = item.com_id?.com_displayname || item.com_id?.com_name || 'Supplier';
@@ -473,7 +481,10 @@ export const dropdownService = {
           params.customer_id = customerId;
           params.company_id = customerId;
         }
-        const response: any = await apiClient.get('/api/agencyapp/dropdown/enquiries/', { params });
+        const endpoint = moduleType === 'Store'
+          ? '/api/storeapp/dropdown/customer-enquiries/'
+          : '/api/tradingapp/tblenquiryheadertrading/list/';
+        const response: any = await apiClient.get(endpoint, { params });
         const list = Array.isArray(response) ? response : (response?.results || response?.data?.results || (Array.isArray(response?.data) ? response.data : []));
         return list.map((item: any) => {
           const code = item.e_code || item.enquiry_code || item.code || item.label || item.eh_enq_no || `ENQ-${item.id || item.value}`;
@@ -522,13 +533,9 @@ export const dropdownService = {
   getEnquiriesDropdown: async (customerId?: string | number): Promise<any> => {
     try {
       if (customerId) {
-        return await dropdownService.getAgencyEnquiriesDropdown(customerId, 'Agency');
+        return await dropdownService.getAgencyEnquiriesDropdown(customerId, 'Trading');
       }
-      const response: any = await apiClient.get('/api/agencyapp/dropdown/enquiries/', {
-        params: { module_type: 'Agency' }
-      }).catch(async () => {
-        return await apiClient.get('/api/agencyapp/tblenquiryheader/list/');
-      });
+      const response: any = await apiClient.get('/api/tradingapp/tblenquiryheadertrading/list/');
       const list = Array.isArray(response) ? response : (response?.results || response?.data?.results || (Array.isArray(response?.data) ? response.data : []));
       return list.map((item: any) => {
         const code = item.e_code || item.enquiry_code || item.code || item.label || item.eh_enq_no || `ENQ-${item.id || item.value}`;
@@ -577,7 +584,7 @@ export const dropdownService = {
       if (supplierId && String(supplierId).trim() !== '') {
         params.supplier_id = supplierId;
       }
-      const response: any = await apiClient.get('/api/agencyapp/tblrfqagency/filter/', { params });
+      const response: any = await apiClient.get('/api/tradingapp/tblrfqtrading/filter/', { params });
       const rawList = Array.isArray(response) ? response : (response?.data || response?.results || []);
       return rawList.map((item: any) => {
         const rfqCode = item.rfq_code || `RFQ-${item.id}`;

@@ -36,8 +36,12 @@ export interface PaginatedTradingEnquiryResponse {
   results: RawTradingEnquiry[];
 }
 
-const getCurrentUserId = (): number => {
+const getCurrentUserId = (): number | undefined => {
   try {
+    const authUser = useAuthStore.getState().user;
+    const storeId = parseInt(String(authUser?.id || authUser?.user_id || '0'), 10);
+    if (!isNaN(storeId) && storeId > 0) return storeId;
+
     const userIdStr = localStorage.getItem('userId') || localStorage.getItem('user_id');
     if (userIdStr) {
       const parsed = parseInt(userIdStr, 10);
@@ -49,11 +53,18 @@ const getCurrentUserId = (): number => {
       const parsed = parseInt(userObj?.id || userObj?.user_id || userObj?.userId || '0', 10);
       if (!isNaN(parsed) && parsed > 0) return parsed;
     }
+    const authStorageStr = localStorage.getItem('auth-storage');
+    if (authStorageStr) {
+      const authStorage = JSON.parse(authStorageStr);
+      const u = authStorage?.state?.user;
+      const parsed = parseInt(u?.id || u?.user_id || '0', 10);
+      if (!isNaN(parsed) && parsed > 0) return parsed;
+    }
   } catch {}
-  return 1;
+  return undefined;
 };
 
-const enrichDetailsWithTracking = (payload: any, userId: number, nowIso: string) => {
+const enrichDetailsWithTracking = (payload: any, userId: number | undefined, nowIso: string) => {
   if (!payload || typeof payload !== 'object') return;
   Object.keys(payload).forEach(key => {
     if (Array.isArray(payload[key])) {
@@ -61,7 +72,7 @@ const enrichDetailsWithTracking = (payload: any, userId: number, nowIso: string)
         if (item && typeof item === 'object' && !Array.isArray(item)) {
           return {
             ...item,
-            last_updated_by: item.last_updated_by || userId,
+            ...(item.last_updated_by || userId ? { last_updated_by: item.last_updated_by || userId } : {}),
             last_updated_date: item.last_updated_date || nowIso
           };
         }
@@ -143,8 +154,8 @@ export const tradingEnquiryService = {
     const data = { ...payload };
     const userId = getCurrentUserId();
     const nowIso = new Date().toISOString();
-    if (!data.created_by) data.created_by = userId;
-    data.last_updated_by = data.last_updated_by || userId;
+    if (!data.created_by && userId) data.created_by = userId;
+    if (!data.last_updated_by && userId) data.last_updated_by = userId;
     data.last_updated_date = data.last_updated_date || nowIso;
     enrichDetailsWithTracking(data, userId, nowIso);
 
@@ -171,7 +182,7 @@ export const tradingEnquiryService = {
 
     delete data.created_by;
 
-    data.last_updated_by = data.last_updated_by || userId;
+    if (!data.last_updated_by && userId) data.last_updated_by = userId;
     data.last_updated_date = data.last_updated_date || nowIso;
     enrichDetailsWithTracking(data, userId, nowIso);
 

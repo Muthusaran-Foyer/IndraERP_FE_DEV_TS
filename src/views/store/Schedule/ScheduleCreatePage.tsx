@@ -170,12 +170,12 @@ export default function StoreScheduleCreatePage() {
     }).filter((sp: any) => Boolean(sp.value));
   }, [salesPersonsData]);
 
-  // Fetch Customer / Consignee dropdown via /api/agencyapp/company/customer-dropdown/
+  // Fetch Customer / Consignee dropdown via /api/configapp/company/customer-dropdown/
   const { data: customerDropdownRes } = useQuery<any>({
     queryKey: ['agencyCustomerDropdown'],
     queryFn: async () => {
       try {
-        const res: any = await apiClient.get('/api/agencyapp/company/customer-dropdown/');
+        const res: any = await apiClient.get('/api/configapp/company/customer-dropdown/');
         return res?.data || res;
       } catch (err) {
         console.error('Failed to fetch customer dropdown via apiClient, trying dropdownService', err);

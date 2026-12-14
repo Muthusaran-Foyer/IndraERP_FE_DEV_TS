@@ -116,10 +116,10 @@ export const productCatalogService = {
     return await apiClient.get<any>('/api/configapp/tblmasteruom/additional/', { params: { page } });
   },
   getProductDropdown: async (p_subcategory_id: string | number) => {
-    return await apiClient.get<any>('/api/agencyapp/dropdown/products/', { params: { p_subcategory_id } });
+    return await apiClient.get<any>('/api/configapp/dropdown/products/', { params: { p_subcategory_id } });
   },
   getProductGroupDropdown: async (pg_parent_id: string | number) => {
-    return await apiClient.get<any>('/api/agencyapp/dropdown/product-group/', { params: { pg_parent_id } });
+    return await apiClient.get<any>('/api/configapp/dropdown/product-group/', { params: { pg_parent_id } });
   },
   getLookupValuesByGroup: async (group_identifier: string) => {
     return await apiClient.get<any>(`/api/work-management/lookup-values/by-group/${group_identifier}/`);

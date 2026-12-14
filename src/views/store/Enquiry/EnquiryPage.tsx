@@ -165,7 +165,7 @@ export default function StoreEnquiryPage() {
     to_date: filters.to_date,
   });
 
-  // 1. Companies / Customers Dropdown (/api/agencyapp/dropdown/company/)
+  // 1. Companies / Customers Dropdown (/api/configapp/dropdown/company/)
   const { data: companiesRes } = useQuery({
     queryKey: ['filterCompaniesDropdown'],
     queryFn: () => dropdownService.getCompanies(),
@@ -202,7 +202,7 @@ export default function StoreEnquiryPage() {
     return [{ label: 'All Customers', value: '' }, ...unique];
   }, [companiesRes]);
 
-  // 2. Sales Persons / Users Dropdown (/api/agencyapp/dropdown/users/)
+  // 2. Sales Persons / Users Dropdown (/api/configapp/dropdown/users/)
   const { data: salesPersonsRes } = useQuery({
     queryKey: ['filterSalesPersonsDropdown'],
     queryFn: () => dropdownService.getSalesPersons(),

@@ -65,15 +65,15 @@ export default function StorePackingListCreatePage() {
 
   const [products, setProducts] = useState<any[]>([]);
 
-  // Fetch Customer Dropdown from API: /api/agencyapp/company/customer-dropdown/
+  // Fetch Customer Dropdown from API: /api/configapp/company/customer-dropdown/
   const { data: customerDropdownRes, isLoading: isLoadingCustomers } = useQuery<any>({
     queryKey: ['agencyCustomerDropdown'],
     queryFn: async () => {
       try {
-        const res: any = await apiClient.get('/api/agencyapp/company/customer-dropdown/');
+        const res: any = await apiClient.get('/api/configapp/company/customer-dropdown/');
         return res?.data || res;
       } catch (err) {
-        console.error('Failed to fetch /api/agencyapp/company/customer-dropdown/, falling back to dropdownService', err);
+        console.error('Failed to fetch /api/configapp/company/customer-dropdown/, falling back to dropdownService', err);
         return await dropdownService.getCustomerDropdown();
       }
     },

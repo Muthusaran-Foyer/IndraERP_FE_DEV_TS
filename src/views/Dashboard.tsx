@@ -17,8 +17,6 @@ import ExceptionMonitoring from './dashboard-components/sections/ExceptionMonito
 import './dashboard-components/sections/sections.css';
 import { useDashboardData } from './dashboard-components/hooks/useDashboardData';
 
-const DEFAULT_EUR_TO_INR = 90;
-
 const typeConfig: Record<string, { label: string; subtitle: string }> = {
   All: {
     label: 'Consolidated Enterprise Dashboard',
@@ -65,9 +63,11 @@ export default function Dashboard() {
   });
 
   // Live Exchange Rate State (EUR ⇄ INR)
-  const [eurToInrRate, setEurToInrRate] = useState<number>(() => {
+  const [eurToInrRate, setEurToInrRate] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null;
     const saved = localStorage.getItem('indra_executive_eur_rate');
-    return saved ? Number(saved) || DEFAULT_EUR_TO_INR : DEFAULT_EUR_TO_INR;
+    const parsed = saved ? Number(saved) : NaN;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   });
   const [isFetchingRate, setIsFetchingRate] = useState(false);
 
@@ -212,15 +212,23 @@ export default function Dashboard() {
           >
             <ArrowLeftRight className="h-3.5 w-3.5 text-primary shrink-0" style={{ color: primaryColor }} />
             <span className="font-extrabold text-[11px] text-slate-900 dark:text-white shrink-0">
-              1 € = ₹{eurToInrRate.toFixed(2)}
+              {eurToInrRate !== null
+                ? `1 € = ₹${eurToInrRate.toFixed(2)}`
+                : isFetchingRate
+                  ? 'Fetching EUR/INR...'
+                  : '1 € = --'}
             </span>
-            <span className="text-[10px] text-slate-400 dark:text-slate-500 hidden sm:inline">
-              (1 ₹ = €{(1 / eurToInrRate).toFixed(3)})
-            </span>
-            <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-400 border border-emerald-300/50 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Live
-            </span>
+            {eurToInrRate !== null && (
+              <>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500 hidden sm:inline">
+                  (1 ₹ = €{(1 / eurToInrRate).toFixed(3)})
+                </span>
+                <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-400 border border-emerald-300/50 shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Live
+                </span>
+              </>
+            )}
             <button
               type="button"
               onClick={() => fetchLiveRate(true)}

@@ -272,10 +272,10 @@ export default function StoreOrderCreatePage() {
     queryKey: ['agencyCustomerDropdown'],
     queryFn: async () => {
       try {
-        const res: any = await apiClient.get('/api/agencyapp/company/customer-dropdown/');
+        const res: any = await apiClient.get('/api/configapp/company/customer-dropdown/');
         return res?.data || res;
       } catch (err) {
-        console.error('Failed to fetch /api/agencyapp/company/customer-dropdown/, falling back to dropdownService', err);
+        console.error('Failed to fetch /api/configapp/company/customer-dropdown/, falling back to dropdownService', err);
         return await dropdownService.getCustomerDropdown();
       }
     },

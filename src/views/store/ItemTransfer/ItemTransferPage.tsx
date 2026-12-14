@@ -146,11 +146,11 @@ export default function ItemTransferPage() {
     });
   }, [storeDropdownRes]);
 
-  // Users options from /api/agencyapp/dropdown/users/
+  // Users options from /api/configapp/dropdown/users/
   const { data: usersDropdownRes } = useQuery({
     queryKey: ['usersDropdownFilter'],
     queryFn: async () => {
-      const res: any = await apiClient.get('/api/agencyapp/dropdown/users/');
+      const res: any = await apiClient.get('/api/configapp/dropdown/users/');
       return res?.data || res || [];
     }
   });

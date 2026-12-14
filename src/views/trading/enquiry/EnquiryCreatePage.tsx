@@ -316,8 +316,9 @@ export default function TradingEnquiryCreatePage() {
   const onSubmit = async (data: FormValues) => {
     setIsSubmitting(true);
     try {
-      const currentUserId = parseInt(localStorage.getItem('userId') || localStorage.getItem('user_id') || '0', 10);
-      const payload = {
+      const rawUserId = localStorage.getItem('userId') || localStorage.getItem('user_id');
+      const currentUserId = rawUserId ? parseInt(rawUserId, 10) : undefined;
+      const payload: Record<string, any> = {
         TblEnquiryheaderindetailsTrading: data.items.map(item => ({
           ed_product_id: parseInt(item.articleNo),
           ed_quantity: item.quantity.toString(),
@@ -333,8 +334,10 @@ export default function TradingEnquiryCreatePage() {
         e_customer_id: parseInt(data.customerName),
         e_contact_id: parseInt(data.contactPerson),
         e_sales_person: parseInt(data.salesPerson),
-        created_by: currentUserId,
-        last_updated_by: currentUserId,
+        ...(currentUserId && !isNaN(currentUserId) && currentUserId > 0 ? {
+          created_by: currentUserId,
+          last_updated_by: currentUserId,
+        } : {}),
         deleted_by: null
       };
 

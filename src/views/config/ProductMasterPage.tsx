@@ -39,7 +39,7 @@ export default function ProductMasterPage() {
 
   const [uomOptions, setUomOptions] = useState<{ label: string; value: string; }[]>([]);
 
-  // Fetch UOM dropdown specifically from /api/agencyapp/dropdown/uom/ for the UOM field
+  // Fetch UOM dropdown specifically from /api/configapp/dropdown/uom/ for the UOM field
   useEffect(() => {
     const fetchUomDropdown = async () => {
       try {

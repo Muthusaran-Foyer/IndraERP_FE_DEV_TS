@@ -189,7 +189,7 @@ export default function StorePaymentCreatePage() {
     return options;
   }, [invoicesData, invoiceId, existingInvoiceObj]);
 
-  // Fetch Sales Persons / Users for dropdown (/api/agencyapp/dropdown/users/)
+  // Fetch Sales Persons / Users for dropdown (/api/configapp/dropdown/users/)
   const { data: spData } = useQuery({
     queryKey: ['salesPersonsDropdown'],
     queryFn: () => dropdownService.getSalesPersons()

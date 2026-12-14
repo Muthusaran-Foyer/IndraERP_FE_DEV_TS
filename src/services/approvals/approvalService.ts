@@ -73,10 +73,18 @@ export const approvalService = {
         params,
         forceRefresh: options?.forceRefresh,
       });
-      const results = response?.results || response?.data || (Array.isArray(response) ? response : []);
+      const results =
+        response?.data?.results ||
+        response?.results ||
+        (Array.isArray(response?.data) ? response.data : null) ||
+        (Array.isArray(response) ? response : []);
+      const count =
+        response?.data?.count ??
+        response?.count ??
+        (Array.isArray(results) ? results.length : 0);
       return {
         results: Array.isArray(results) ? results : [],
-        count: response?.count !== undefined ? response.count : (Array.isArray(results) ? results.length : 0),
+        count,
       };
     } catch (err) {
       console.warn('getApprovalRequests background fetch error:', err);
@@ -95,10 +103,18 @@ export const approvalService = {
         params: searchParams,
         forceRefresh: options?.forceRefresh,
       });
-      const results = response?.results || response?.data || (Array.isArray(response) ? response : []);
+      const results =
+        response?.data?.results ||
+        response?.results ||
+        (Array.isArray(response?.data) ? response.data : null) ||
+        (Array.isArray(response) ? response : []);
+      const count =
+        response?.data?.count ??
+        response?.count ??
+        (Array.isArray(results) ? results.length : 0);
       return {
         results: Array.isArray(results) ? results : [],
-        count: response?.count !== undefined ? response.count : (Array.isArray(results) ? results.length : 0),
+        count,
       };
     } catch (err) {
       console.warn('searchApprovalRequests endpoint fallback:', err);
@@ -114,6 +130,7 @@ export const approvalService = {
       params: { id },
       forceRefresh: options?.forceRefresh,
     });
+    if (response?.data?.results && Array.isArray(response.data.results)) return response.data.results[0];
     if (response && response.data && !Array.isArray(response.data)) return response.data;
     if (response && typeof response === 'object' && !Array.isArray(response) && !response.results && !response.data) return response;
     if (Array.isArray(response)) return response[0];

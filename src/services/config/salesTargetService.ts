@@ -46,7 +46,7 @@ export const salesTargetService = {
     return response?.results?.[0] || response?.data?.[0] || response?.[0] || response?.results || response?.data || response;
   },
   getSalesOrganizationsDropdown: async () => {
-    return await apiClient.get<any>('/api/agencyapp/dropdown/sales-organization/');
+    return await apiClient.get<any>('/api/configapp/dropdown/sales-organization/');
   },
   exportSalesTargets: async (params?: { search?: string; financial_year?: string }) => {
     return await apiClient.get<Blob>('/api/configapp/tblsalestarget/export/', {

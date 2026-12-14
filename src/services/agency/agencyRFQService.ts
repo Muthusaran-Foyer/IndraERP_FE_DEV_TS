@@ -57,7 +57,7 @@ export const agencyRFQService = {
       }
 
       const params: any = { page, paginate: 'true', ...filters };
-      const response = await apiClient.get<any>('/api/agencyapp/tblrfqagency/filter/', { params });
+      const response = await apiClient.get<any>('/api/tradingapp/tblrfqtrading/filter/', { params });
       return response;
     } catch (error) {
       console.error('Failed to fetch agency RFQs', error);
@@ -67,7 +67,7 @@ export const agencyRFQService = {
 
   search: async (searchTerm: string, page = 1): Promise<any> => {
     try {
-      const response = await apiClient.get<any>('/api/agencyapp/tblrfqagency/search/', {
+      const response = await apiClient.get<any>('/api/tradingapp/tblrfqtrading/search/', {
         params: { page, search: searchTerm, paginate: true }
       });
       return response;
@@ -84,7 +84,7 @@ export const agencyRFQService = {
         paginate: true,
         ...payload
       };
-      const response = await apiClient.get<any>('/api/agencyapp/tblrfqagency/filter/', { params });
+      const response = await apiClient.get<any>('/api/tradingapp/tblrfqtrading/filter/', { params });
       return response;
     } catch (error) {
       console.error('Failed to filter agency RFQs', error);
@@ -94,24 +94,19 @@ export const agencyRFQService = {
 
   getKPI: async (params: { from_date?: string; to_date?: string; com_key?: string } = {}): Promise<any> => {
     try {
-      try {
-        const response = await apiClient.get<any>('/api/agencyapp/tblrfqagency/kpi/', { params });
-        return (response as any)?.data || response;
-      } catch {
-        const response = await apiClient.get<any>('/api/kpi/store-rfq/', {
-          params: { business_type: 'agency', ...params }
-        });
-        return (response as any)?.data || response;
-      }
+      const response = await apiClient.get<any>('/api/kpi/store-rfq/', {
+        params: { business_type: 'trading', ...params }
+      });
+      return (response as any)?.data || response;
     } catch (error) {
-      console.error('Failed to fetch agency RFQ KPI', error);
+      console.error('Failed to fetch RFQ KPI', error);
       return null;
     }
   },
 
   getById: async (id: number | string): Promise<any> => {
     try {
-      const response = await apiClient.get<any>(`/api/agencyapp/tblrfqagency/`, { params: { id } });
+      const response = await apiClient.get<any>(`/api/tradingapp/tblrfqtrading/`, { params: { id } });
       return response;
     } catch (error) {
       console.error(`Failed to fetch agency RFQ ${id}`, error);
@@ -121,7 +116,7 @@ export const agencyRFQService = {
 
   create: async (data: any): Promise<any> => {
     try {
-      const response = await apiClient.post<any>('/api/agencyapp/tblrfqagency/', data);
+      const response = await apiClient.post<any>('/api/tradingapp/tblrfqtrading/', data);
       return response;
     } catch (error) {
       console.error('Failed to create agency RFQ', error);
@@ -131,7 +126,7 @@ export const agencyRFQService = {
 
   update: async (id: number | string, data: any): Promise<any> => {
     try {
-      const response = await apiClient.put<any>('/api/agencyapp/tblrfqagency/', { id, ...data });
+      const response = await apiClient.put<any>('/api/tradingapp/tblrfqtrading/', { id, ...data });
       return response;
     } catch (error) {
       console.error(`Failed to update agency RFQ ${id}`, error);
@@ -141,7 +136,7 @@ export const agencyRFQService = {
 
   delete: async (id: number | string): Promise<any> => {
     try {
-      const response = await apiClient.delete<any>('/api/agencyapp/tblrfqagency/', { params: { id } });
+      const response = await apiClient.delete<any>('/api/tradingapp/tblrfqtrading/', { params: { id } });
       return response;
     } catch (error) {
       console.error(`Failed to delete agency RFQ ${id}`, error);
@@ -151,7 +146,7 @@ export const agencyRFQService = {
 
   generateRFQ: async (payload: GenerateRFQPayload): Promise<any> => {
     try {
-      const response = await apiClient.post<any>('/api/agencyapp/tblrfqagency/generate-rfq/', payload);
+      const response = await apiClient.post<any>('/api/tradingapp/tblrfqtrading/generate-rfq/', payload);
       return response;
     } catch (error) {
       console.error('Failed to generate agency RFQs', error);
@@ -161,7 +156,7 @@ export const agencyRFQService = {
 
   exportCSV: async (filters: any = {}): Promise<Blob> => {
     try {
-      const response = await apiClient.get('/api/agencyapp/tblrfqagency/export/', {
+      const response = await apiClient.get('/api/tradingapp/tblrfqtrading/export/', {
         params: filters,
         responseType: 'blob'
       });

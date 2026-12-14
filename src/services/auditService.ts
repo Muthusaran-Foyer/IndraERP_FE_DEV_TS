@@ -20,25 +20,7 @@ export const auditService = {
     const transRef = params?.search || params?.object_id || params?.object_repr;
     const mod = (params?.module_name || '').toLowerCase();
     
-    if (transRef && (mod === 'agencyapp' || mod === 'agency')) {
-      try {
-        const auditRes: any = await apiClient.get(`/api/agencyapp/audit-history/${encodeURIComponent(String(transRef))}/`);
-        const data = auditRes?.data !== undefined ? auditRes.data : auditRes;
-        const results = Array.isArray(data?.results) ? data.results : (Array.isArray(data) ? data : []);
-        if (results.length > 0) {
-          return {
-            data: {
-              results,
-              count: typeof data?.count === 'number' ? data.count : results.length,
-              page: params?.page || 1,
-              page_size: params?.page_size || 50,
-            }
-          };
-        }
-      } catch (e) {
-        // Fallback to central audit log API
-      }
-    } else if (transRef && (mod === 'tradingapp' || mod === 'trading')) {
+    if (transRef && (mod === 'agencyapp' || mod === 'agency' || mod === 'tradingapp' || mod === 'trading')) {
       try {
         const auditRes: any = await apiClient.get(`/api/tradingapp/audit-history/${encodeURIComponent(String(transRef))}/`);
         const data = auditRes?.data !== undefined ? auditRes.data : auditRes;

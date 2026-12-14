@@ -190,15 +190,20 @@ export function useDashboardData(payload: DashboardPayload) {
                 revenueFormatted: p.revenue_formatted,
                 share: p.share_pct
               }))
-            : (prodCountry.product_revenue_trend_monthly?.products || []).map((p: any, idx: number) => {
-                const total = (p.data || []).reduce((a: number, b: number) => a + b, 0);
-                return {
-                  name: p.product_name,
-                  revenueRaw: total,
-                  revenueFormatted: '€' + Number(total || 0).toFixed(2) + 'M',
-                  share: Math.max(10, Math.round(total * 1.5))
-                };
-              })
+            : (() => {
+                const products = prodCountry.product_revenue_trend_monthly?.products || [];
+                const totals = products.map((p: any) => (p.data || []).reduce((a: number, b: number) => a + Number(b || 0), 0));
+                const grandTotal = totals.reduce((a: number, b: number) => a + b, 0);
+                return products.map((p: any, idx: number) => {
+                  const total = totals[idx];
+                  return {
+                    name: p.product_name,
+                    revenueRaw: total,
+                    revenueFormatted: '€' + Number(total || 0).toFixed(2) + 'M',
+                    share: grandTotal > 0 ? Math.round((total / grandTotal) * 100) : 0
+                  };
+                });
+              })()
         };
         const mappedCountryRevenue = (prodCountry.revenue_by_country || []).map((c: any) => ({
           country: c.country,

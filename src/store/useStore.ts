@@ -150,16 +150,16 @@ export const useStore = create<ThemeState>()(
       isSidebarOpen: true,
       isRightPanelOpen: false,
       user: {
-        name: 'Rani javaji',
-        email: 'rani.javaji@indra.erp',
-        avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80',
-        jobTitle: 'Inventory Manager',
-        role: 'Operations Admin',
-        phone: '+49 170 9876543',
-        location: 'Frankfurt, DE',
-        workspace: 'igrid-muthu/indra_erp_fe',
-        workspaceRole: 'Workspace Owner',
-        bio: 'Lead Inventory Manager at Indra ERP. Passionate about supply chain optimization, analytics, and operational efficiency.',
+        name: '',
+        email: '',
+        avatarUrl: '',
+        jobTitle: '',
+        role: '',
+        phone: '',
+        location: '',
+        workspace: '',
+        workspaceRole: '',
+        bio: '',
       },
       setMode: (mode) => {
         if (typeof window !== 'undefined') {
@@ -193,13 +193,18 @@ export const useStore = create<ThemeState>()(
     }),
     {
       name: 'app-theme-store',
+      version: 2,
+      migrate: (persistedState: any) => {
+        if (!persistedState || typeof persistedState !== 'object') return persistedState;
+        const { user: _removedUser, ...rest } = persistedState;
+        return rest;
+      },
       partialize: (state) => ({
         mode: state.mode,
         primaryColor: state.primaryColor,
         density: state.density,
         sidebarStyle: state.sidebarStyle,
         isSidebarOpen: state.isSidebarOpen,
-        user: state.user,
       }),
     }
   )

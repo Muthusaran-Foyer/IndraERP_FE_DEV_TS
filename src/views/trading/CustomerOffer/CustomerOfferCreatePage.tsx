@@ -404,7 +404,7 @@ export default function TradingCustomerOfferCreatePage() {
       const existingDetails = data?.details || data?.TblEnquiryheaderindetailsTrading || data?.TblEnquiryheaderindetails || data?.tbl_enquiry_details;
       if (!data || !existingDetails || existingDetails.length === 0) {
         try {
-          const res = await apiClient.get<any>(`/api/agencyapp/tblenquiryheader/?id=${val}`);
+          const res = await apiClient.get<any>(`/api/tradingapp/tblenquiryheadertrading/?id=${val}`);
           const fetched = res?.results?.[0] || res?.data?.results?.[0] || res?.data || (Array.isArray(res) ? res[0] : res);
           if (fetched) data = { ...data, ...fetched };
         } catch {

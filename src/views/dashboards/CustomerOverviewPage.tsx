@@ -1328,8 +1328,8 @@ export default function CustomerOverviewPage() {
 
               <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="space-y-2 bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
-                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">GST No</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedCustomer.gst}</span></div>
-                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">PAN No</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedCustomer.pan}</span></div>
+                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">UstId</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedCustomer.gst}</span></div>
+                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">Tax No</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedCustomer.pan}</span></div>
                 </div>
                 <div className="space-y-2 bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
                   <div className="grid grid-cols-[100px_1fr] gap-1"><span className="text-slate-500">Primary Contact</span><span className="font-semibold text-slate-800 dark:text-slate-200">: {selectedCustomer.contactName}</span></div>

@@ -53,7 +53,7 @@ export const storeMasterService = {
     });
   },
   getStoreItems: async (store_id: string | number) => {
-    return await apiClient.get<any>('/api/agencyapp/dropdown/store-details/', { params: { store_id } });
+    return await apiClient.get<any>('/api/configapp/dropdown/store-details/', { params: { store_id } });
   },
   createStoreItem: async (data: any) => {
     return await apiClient.post<any>('/api/configapp/tblstoredetails/', data);

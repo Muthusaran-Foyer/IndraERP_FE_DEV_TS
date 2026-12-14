@@ -783,7 +783,7 @@ export default function TradingShipmentDetailsCreatePage() {
         console.warn('dropdownService.getOrderSchedulesDropdown failed', err);
       }
       try {
-        const agyRes: any = await apiClient.get('/api/agencyapp/tblschedule/', {
+        const agyRes: any = await apiClient.get('/api/tradingapp/tblscheduletrading/', {
           params: { order_id: selectedOrder }
         });
         const list = agyRes?.data?.results || agyRes?.results || agyRes?.data || (Array.isArray(agyRes) ? agyRes : []);

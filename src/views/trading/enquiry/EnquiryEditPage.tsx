@@ -277,11 +277,12 @@ export default function TradingEnquiryEditPage() {
   const onSubmit = async (data: FormValues) => {
     setIsSubmitting(true);
     try {
-      const currentUserId = parseInt(localStorage.getItem('userId') || localStorage.getItem('user_id') || '0', 10);
+      const rawUserId = localStorage.getItem('userId') || localStorage.getItem('user_id');
+      const currentUserId = rawUserId ? parseInt(rawUserId, 10) : undefined;
       const initial = initialValuesRef.current;
       const payload: any = {
         last_updated_date: new Date().toISOString(),
-        last_updated_by: currentUserId,
+        ...(currentUserId && !isNaN(currentUserId) && currentUserId > 0 ? { last_updated_by: currentUserId } : {}),
         approvalstatus: 'PENDING',
       };
 

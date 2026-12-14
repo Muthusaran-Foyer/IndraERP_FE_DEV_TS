@@ -203,7 +203,7 @@ export default function BookingDetailsPage() {
     placeholderData: (previousData) => previousData,
   });
 
-  // Sales Persons Query (Direct query to /api/agencyapp/dropdown/users/)
+  // Sales Persons Query (Direct query to /api/configapp/dropdown/users/)
   const { data: salesPersonsRes } = useQuery({
     queryKey: ['dropdowns', 'salesPersons'],
     queryFn: dropdownService.getSalesPersons,

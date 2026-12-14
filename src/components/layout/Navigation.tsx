@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ChevronDown, LayoutDashboard, Layers, Briefcase, Store as StoreIcon, UsersIcon, ShoppingCart, Calendar, BarChart3, TrendingUp, ShieldCheck, Settings, Mail, Pin, ListCheck, Search, Megaphone, ClipboardList, AlertTriangle, Bell, ClipboardCheck } from 'lucide-react';
+import { ChevronDown, LayoutDashboard, Briefcase, Store as StoreIcon, UsersIcon, ShoppingCart, Calendar, BarChart3, TrendingUp, ShieldCheck, Settings, Mail, Pin, ListCheck, Search, Megaphone, ClipboardList, AlertTriangle, Bell, ClipboardCheck } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
@@ -10,7 +10,6 @@ import type { MenuItem } from '@/hooks/useFilteredNavigation';
 
 export const menuItems: MenuItem[] = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
-  { icon: Layers, label: 'Store & Trading Dashboard', path: '/store-trading-dashboard' },
   { icon: UsersIcon, label: 'Customer Overview', path: '/customer-overview' },
   { icon: Briefcase, label: 'Supplier Overview', path: '/supplier-overview' },
   {

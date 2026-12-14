@@ -8,7 +8,11 @@ import {
 } from "recharts";
 import ChartCard from '../components/ChartCard';
 
-export default function CYvsLY({ departmentData = [] }) {
+export default function CYvsLY({ departmentData = [], activeFilter }) {
+  const parsedYear = activeFilter?.startDate ? Number(activeFilter.startDate.split('-')[0]) : NaN;
+  const currentYear = Number.isFinite(parsedYear) && parsedYear > 1900 ? parsedYear : new Date().getFullYear();
+  const lastYear = currentYear - 1;
+
   return (
     <ChartCard title="Category Performance">
       <div className="h-[280px] w-full min-w-0 overflow-hidden flex flex-col justify-between pt-4 pb-2">
@@ -34,13 +38,13 @@ export default function CYvsLY({ departmentData = [] }) {
               />
               <Bar
                 dataKey="current"
-                name="Current Year (2026)"
+                name={`Current Year (${currentYear})`}
                 fill="#3b82f6"
                 radius={[4, 4, 0, 0]}
               />
               <Bar
                 dataKey="last"
-                name="Last Year (2025)"
+                name={`Last Year (${lastYear})`}
                 fill="#94a3b8"
                 radius={[4, 4, 0, 0]}
               />
@@ -52,11 +56,11 @@ export default function CYvsLY({ departmentData = [] }) {
         <div className="flex items-center justify-center gap-6 mt-2 text-[10px] font-bold text-slate-500">
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[#3b82f6]" />
-            <span>CURRENT YEAR (2026)</span>
+            <span>CURRENT YEAR ({currentYear})</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[#94a3b8]" />
-            <span>LAST YEAR (2025)</span>
+            <span>LAST YEAR ({lastYear})</span>
           </div>
         </div>
       </div>

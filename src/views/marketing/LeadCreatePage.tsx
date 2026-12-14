@@ -390,7 +390,7 @@ export default function LeadCreatePage() {
   const fetchUsers = useCallback(async () => {
     setUsersLoading(true);
     try {
-      // Primary: user dropdown endpoint (/api/agencyapp/dropdown/users/)
+      // Primary: user dropdown endpoint (/api/configapp/dropdown/users/)
       const res: any = await dropdownService.getSalesPersons();
       const list = Array.isArray(res) ? res : (res?.data || res?.results || []);
       if (Array.isArray(list) && list.length > 0) {

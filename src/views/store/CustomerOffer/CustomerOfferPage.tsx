@@ -104,18 +104,14 @@ export default function StoreCustomerOfferPage() {
     return Array.isArray(curRes) ? curRes : curRes?.data?.results || curRes?.data || curRes?.results || [];
   }, [curRes]);
 
-  // Fetch Customer Dropdown: /api/agencyapp/dropdown/company/customer-dropdown/
+  // Fetch Customer Dropdown: /api/configapp/company/customer-dropdown/
   const { data: customerDropdownRes } = useQuery({
     queryKey: ['storeCustomerOfferCustomerDropdown'],
     queryFn: async () => {
       try {
-        return await apiClient.get('/api/agencyapp/dropdown/company/customer-dropdown/');
-      } catch (e) {
-        try {
-          return await apiClient.get('/api/agencyapp/company/customer-dropdown/');
-        } catch {
-          return await dropdownService.getCustomerDropdown();
-        }
+        return await apiClient.get('/api/configapp/company/customer-dropdown/');
+      } catch {
+        return await dropdownService.getCustomerDropdown();
       }
     },
     staleTime: 1000 * 60 * 5,
@@ -147,12 +143,12 @@ export default function StoreCustomerOfferPage() {
       .filter((opt) => Boolean(opt.value && opt.label && opt.value !== 'undefined'));
   }, [customerDropdownRes]);
 
-  // Fetch Sales Persons Dropdown: /api/agencyapp/dropdown/users/
+  // Fetch Sales Persons Dropdown: /api/configapp/dropdown/users/
   const { data: salesPersonsRes } = useQuery({
     queryKey: ['storeCustomerOfferSalesPersonsDropdown'],
     queryFn: async () => {
       try {
-        return await apiClient.get('/api/agencyapp/dropdown/users/');
+        return await apiClient.get('/api/configapp/dropdown/users/');
       } catch {
         return await dropdownService.getSalesPersons();
       }

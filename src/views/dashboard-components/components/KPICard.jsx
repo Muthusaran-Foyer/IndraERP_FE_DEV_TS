@@ -12,29 +12,27 @@ const IconMap = {
   salesman: { icon: UserCheck, color: '#10b981', bg: 'bg-emerald-50/50 border-emerald-100 dark:bg-emerald-950/20 dark:border-emerald-900/30', stroke: '#10b981', grad: 'colorSalesman' },
 };
 
-// Generates custom sparklines depending on the type of metric to look authentic
-const getSparklineData = (icon) => {
-  switch (icon) {
-    case 'revenue':
-      return [{ val: 30 }, { val: 45 }, { val: 35 }, { val: 50 }, { val: 40 }, { val: 60 }, { val: 55 }, { val: 70 }];
-    case 'debit':
-      return [{ val: 50 }, { val: 45 }, { val: 48 }, { val: 38 }, { val: 40 }, { val: 32 }, { val: 35 }, { val: 30 }];
-    case 'invoice':
-      return [{ val: 30 }, { val: 35 }, { val: 32 }, { val: 45 }, { val: 38 }, { val: 48 }, { val: 42 }, { val: 52 }];
-    case 'shipments':
-      return [{ val: 45 }, { val: 52 }, { val: 48 }, { val: 60 }, { val: 52 }, { val: 65 }, { val: 58 }, { val: 64 }];
-    case 'customer':
-      return [{ val: 20 }, { val: 35 }, { val: 25 }, { val: 45 }, { val: 30 }, { val: 50 }, { val: 45 }, { val: 55 }];
-    default:
-      return [{ val: 25 }, { val: 30 }, { val: 28 }, { val: 35 }, { val: 32 }, { val: 40 }, { val: 36 }, { val: 44 }];
-  }
+// Normalizes API-provided sparkline data into { val: number }[]
+const normalizeSparklineData = (trend) => {
+  if (!Array.isArray(trend) || trend.length === 0) return [];
+  return trend
+    .map((point) => {
+      if (typeof point === 'number') return { val: point };
+      if (point && typeof point === 'object') {
+        const raw = point.val ?? point.value ?? point.y;
+        const num = Number(raw);
+        return Number.isFinite(num) ? { val: num } : null;
+      }
+      return null;
+    })
+    .filter(Boolean);
 };
 
-export default function KPICard({ title, value, growth, comparison, pending, shipments, subValue, icon }) {
+export default function KPICard({ title, value, growth, comparison, pending, shipments, subValue, icon, trend }) {
   const isPositive = growth >= 0;
   const iconData = IconMap[icon] || IconMap.revenue;
   const IconComponent = iconData.icon;
-  const sparklineData = getSparklineData(icon);
+  const sparklineData = normalizeSparklineData(trend);
 
   return (
     <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 rounded-xl overflow-hidden shadow-xs hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 flex flex-col justify-between min-h-[135px] p-4 pb-0 text-left min-w-0">
@@ -50,11 +48,13 @@ export default function KPICard({ title, value, growth, comparison, pending, shi
       </div>
 
       {/* Growth/Meta Row */}
-      <div className="flex items-center justify-between mt-2 text-[10px] font-bold gap-1 min-w-0">
+      <div className="flex items-center justify-between mt-2 text-[10px] font-bold gap-1 min-w-0 min-h-[16px]">
         {growth !== undefined ? (
           <span className={`${isPositive ? 'text-emerald-500' : 'text-red-500'} flex items-center gap-0.5 shrink-0`}>
-            {isPositive ? '↗' : '↘'} {Math.abs(growth)}% 
-            <span className="text-slate-400 dark:text-slate-500 font-medium ml-1 hidden xs:inline">{comparison}</span>
+            {isPositive ? '↗' : '↘'} {Math.abs(growth)}%
+            {comparison && (
+              <span className="text-slate-400 dark:text-slate-500 font-medium ml-1 hidden xs:inline">{comparison}</span>
+            )}
           </span>
         ) : pending ? (
           <span className="text-red-500 truncate">{pending}</span>
@@ -62,35 +62,34 @@ export default function KPICard({ title, value, growth, comparison, pending, shi
           <span className="text-amber-500 truncate">{shipments}</span>
         ) : subValue ? (
           <span className="text-slate-500 dark:text-slate-400 truncate">{subValue}</span>
-        ) : (
-          <span className="text-slate-400 font-medium truncate">Metric Update</span>
-        )}
-        <span className="text-slate-400 dark:text-slate-500 font-medium shrink-0">vs last month</span>
+        ) : null}
       </div>
 
-      {/* Sparkline Wave */}
+      {/* Sparkline Wave (only rendered when API provides trend data) */}
       <div className="-mx-4 mt-2 h-12 overflow-hidden relative">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart 
-            data={sparklineData} 
-            margin={{ top: 5, right: 0, left: 0, bottom: 0 }}
-          >
-            <defs>
-              <linearGradient id={iconData.grad} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={iconData.color} stopOpacity={0.2}/>
-                <stop offset="95%" stopColor={iconData.color} stopOpacity={0.0}/>
-              </linearGradient>
-            </defs>
-            <Area 
-              type="monotone" 
-              dataKey="val" 
-              stroke={iconData.color} 
-              strokeWidth={2}
-              fillOpacity={1} 
-              fill={`url(#${iconData.grad})`} 
-            />
-          </AreaChart>
-        </ResponsiveContainer>
+        {sparklineData.length > 0 && (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart
+              data={sparklineData}
+              margin={{ top: 5, right: 0, left: 0, bottom: 0 }}
+            >
+              <defs>
+                <linearGradient id={iconData.grad} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor={iconData.color} stopOpacity={0.2}/>
+                  <stop offset="95%" stopColor={iconData.color} stopOpacity={0.0}/>
+                </linearGradient>
+              </defs>
+              <Area
+                type="monotone"
+                dataKey="val"
+                stroke={iconData.color}
+                strokeWidth={2}
+                fillOpacity={1}
+                fill={`url(#${iconData.grad})`}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        )}
       </div>
     </div>
   );

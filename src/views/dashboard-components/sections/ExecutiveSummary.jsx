@@ -60,19 +60,24 @@ function barLabel(item, context) {
 export default function ExecutiveSummary({ data, activeFilter }) {
   const { startDate, endDate } = activeFilter || {};
 
-  const getFinancialYearText = (startStr, endStr) => {
-    if (!startStr) return 'Financial Year: 2024 - 2025';
+  const getFinancialYearText = (startStr) => {
+    const now = new Date();
+    const defaultFyStart = now.getMonth() + 1 >= 4 ? now.getFullYear() : now.getFullYear() - 1;
+    if (!startStr) return `Financial Year: ${defaultFyStart} - ${defaultFyStart + 1}`;
     try {
       const [sY, sM] = startStr.split('-').map(Number);
+      if (!Number.isFinite(sY) || !Number.isFinite(sM)) {
+        return `Financial Year: ${defaultFyStart} - ${defaultFyStart + 1}`;
+      }
       const fyStart = sM >= 4 ? sY : sY - 1;
       const fyEnd = fyStart + 1;
       return `Financial Year: ${fyStart} - ${fyEnd}`;
     } catch {
-      return 'Financial Year: 2024 - 2025';
+      return `Financial Year: ${defaultFyStart} - ${defaultFyStart + 1}`;
     }
   };
 
-  const financialYearText = getFinancialYearText(startDate, endDate);
+  const financialYearText = getFinancialYearText(startDate);
 
   const {
     kpiData = [],
@@ -334,6 +339,7 @@ export default function ExecutiveSummary({ data, activeFilter }) {
             shipments={kpi.shipments}
             subValue={kpi.subValue}
             icon={kpi.icon}
+            trend={kpi.trend}
           />
         ))}
       </div>
@@ -347,7 +353,7 @@ export default function ExecutiveSummary({ data, activeFilter }) {
             <Chart options={revenueTrendOpts} series={seriesToDisplay} type="line" height={300} />
           </div>
         </ChartCard>
-        <CYvsLY departmentData={departmentPerformance} />
+        <CYvsLY departmentData={departmentPerformance} activeFilter={activeFilter} />
         <ChartCard title="Revenue By Currency" actions={<MoreHorizontal size={20} className="text-muted" />}>
           <div className="currency-donut-wrapper">
             <div className="currency-donut-chart">
@@ -385,17 +391,25 @@ export default function ExecutiveSummary({ data, activeFilter }) {
               <span>Salesman</span>
               <span>Revenue (EUR)</span>
             </div>
-            {topSalesmen.map((item) => (
-              <div key={item.name} className="top-list-item">
-                <span className="top-list-name">{item.name}</span>
-                <div className="top-list-bar-group">
-                  <div className="top-list-bar-bg">
-                    <div className="top-list-bar blue" style={{ width: `${item.share || ((item.revenueRaw / 1750000) * 100)}%` }}></div>
+            {(() => {
+              const maxSalesmanRev = Math.max(...topSalesmen.map((s) => Number(s.revenueRaw || 0)), 0);
+              return topSalesmen.map((item) => {
+                const widthPct = item.share != null
+                  ? Math.min(100, Math.max(0, Number(item.share) || 0))
+                  : (maxSalesmanRev > 0 ? Math.min(100, (Number(item.revenueRaw || 0) / maxSalesmanRev) * 100) : 0);
+                return (
+                  <div key={item.name} className="top-list-item">
+                    <span className="top-list-name">{item.name}</span>
+                    <div className="top-list-bar-group">
+                      <div className="top-list-bar-bg">
+                        <div className="top-list-bar blue" style={{ width: `${widthPct}%` }}></div>
+                      </div>
+                      <span className="top-list-value">{item.revenueFormatted}</span>
+                    </div>
                   </div>
-                  <span className="top-list-value">{item.revenueFormatted}</span>
-                </div>
-              </div>
-            ))}
+                );
+              });
+            })()}
           </div>
         </ChartCard>
 
@@ -405,17 +419,25 @@ export default function ExecutiveSummary({ data, activeFilter }) {
               <span>Customer</span>
               <span>Revenue (EUR)</span>
             </div>
-            {topCustomers.map((item) => (
-              <div key={item.name} className="top-list-item">
-                <span className="top-list-name">{item.name}</span>
-                <div className="top-list-bar-group">
-                  <div className="top-list-bar-bg">
-                    <div className="top-list-bar green" style={{ width: `${(item.revenueRaw / 1250000) * 100}%` }}></div>
+            {(() => {
+              const maxCustomerRev = Math.max(...topCustomers.map((c) => Number(c.revenueRaw || 0)), 0);
+              return topCustomers.map((item) => {
+                const widthPct = item.share != null
+                  ? Math.min(100, Math.max(0, Number(item.share) || 0))
+                  : (maxCustomerRev > 0 ? Math.min(100, (Number(item.revenueRaw || 0) / maxCustomerRev) * 100) : 0);
+                return (
+                  <div key={item.name} className="top-list-item">
+                    <span className="top-list-name">{item.name}</span>
+                    <div className="top-list-bar-group">
+                      <div className="top-list-bar-bg">
+                        <div className="top-list-bar green" style={{ width: `${widthPct}%` }}></div>
+                      </div>
+                      <span className="top-list-value">{item.revenueFormatted}</span>
+                    </div>
                   </div>
-                  <span className="top-list-value">{item.revenueFormatted}</span>
-                </div>
-              </div>
-            ))}
+                );
+              });
+            })()}
           </div>
         </ChartCard>
 

@@ -349,22 +349,14 @@ export default function StoreShipmentCreatePage() {
   const { data: agencyCustomerDropdown } = useQuery({
     queryKey: ['agencyCustomerDropdown'],
     queryFn: async () => {
-      try {
-        return await apiClient.get('/api/agencyapp/agency/company/customer-dropdown/');
-      } catch {
-        return await apiClient.get('/api/agencyapp/company/customer-dropdown/');
-      }
+      return await apiClient.get('/api/configapp/company/customer-dropdown/');
     }
   });
 
   const { data: agencySupplierDropdown } = useQuery({
     queryKey: ['agencySupplierDropdown'],
     queryFn: async () => {
-      try {
-        return await apiClient.get('/api/agencyapp/agency/company/supplier-dropdown/');
-      } catch {
-        return await apiClient.get('/api/agencyapp/company/supplier-dropdown/');
-      }
+      return await apiClient.get('/api/configapp/company/supplier-dropdown/');
     }
   });
 

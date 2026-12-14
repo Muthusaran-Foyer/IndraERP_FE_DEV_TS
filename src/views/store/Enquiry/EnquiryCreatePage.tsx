@@ -285,7 +285,7 @@ export default function StoreEnquiryCreatePage() {
 
   const watchCustomerName = watch('customerName');
 
-  // Contacts Dropdown (/api/agencyapp/dropdown/contacts/?company_id=)
+  // Contacts Dropdown (/api/configapp/dropdown/contacts/?company_id=)
   const { data: contactsRes, isLoading: isLoadingContacts } = useQuery({
     queryKey: ['contacts', watchCustomerName],
     queryFn: () => dropdownService.getContactsByCompany(watchCustomerName as string),

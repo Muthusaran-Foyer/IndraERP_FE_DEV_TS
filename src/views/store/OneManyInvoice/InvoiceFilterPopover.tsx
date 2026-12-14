@@ -95,7 +95,7 @@ export function InvoiceFilterPopover({
     queryKey: ['storeUsersListInvoiceFilter'],
     queryFn: async () => {
       try {
-        const res: any = await apiClient.get('/api/agencyapp/dropdown/users/');
+        const res: any = await apiClient.get('/api/configapp/dropdown/users/');
         return res?.data || res || [];
       } catch {
         return dropdownService.getSalesPersons();

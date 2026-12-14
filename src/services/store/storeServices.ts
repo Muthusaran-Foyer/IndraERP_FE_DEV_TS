@@ -2345,7 +2345,7 @@ export const storeShipmentService = {
     } catch { }
 
     try {
-      const res: any = await apiClient.get('/api/agencyapp/dropdown/shipments/', {
+      const res: any = await apiClient.get('/api/storeapp/dropdown/shipments/', {
         params: { customer_id: customerId, module_type: 'Store' }
       });
       const list = Array.isArray(res) ? res : (res?.data?.results || res?.data || res?.results || []);

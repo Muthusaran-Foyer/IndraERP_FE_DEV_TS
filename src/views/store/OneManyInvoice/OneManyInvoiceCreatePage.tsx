@@ -368,7 +368,7 @@ export default function OneManyInvoiceCreatePage() {
         } catch { }
 
         try {
-          const res: any = await apiClient.get('/api/agencyapp/dropdown/shipments/', {
+          const res: any = await apiClient.get('/api/storeapp/dropdown/shipments/', {
             params: { module_type: 'Store', customer_id: formData.customerName }
           }).catch(() => null);
           const storeDropdownList = Array.isArray(res) ? res : (res?.results || res?.data?.results || res?.data || []);

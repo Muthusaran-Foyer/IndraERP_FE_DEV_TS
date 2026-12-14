@@ -59,11 +59,17 @@ export function Header() {
           : '');
 
       if (!user || user.name !== name || user.email !== (authUser.email || '')) {
+        const authLocation = [authUser.user_city, authUser.user_state].filter(Boolean).join(', ') || authUser.user_street || '';
         updateUserProfile({
           name: name,
           email: authUser.email || '',
-          role: authUser.designation || 'Staff',
-          jobTitle: authUser.designation || 'Team Member',
+          role: authUser.role_detail?.name || authUser.designation || '',
+          jobTitle: authUser.designation || '',
+          phone: authUser.user_phone || authUser.user_mobile || '',
+          location: authLocation,
+          workspace: authUser.user_module || authUser.machine_name || '',
+          workspaceRole: authUser.role_detail?.name || authUser.designation || '',
+          bio: authUser.user_remarks || '',
         });
       }
 
@@ -171,7 +177,7 @@ export function Header() {
       setIsEditing(false);
       setIsCustomAvatarOpen(false);
 
-      const userId = authUser?.id || authUser?.user_id;
+      const userId = authUser?.id || authUser?.user_id || (typeof window !== 'undefined' ? localStorage.getItem('userId') : null);
       if (userId) {
         try {
           const apiUserData = await userService.getUserById(userId);
@@ -193,22 +199,32 @@ export function Header() {
               useAuthStore.getState().updateUser({ user_notification_tone: apiUserData.user_notification_tone });
             }
 
+            const dynamicLocation = [apiUserData.user_city, apiUserData.user_state].filter(Boolean).join(', ') || apiUserData.user_street || '';
+            const dynamicRole = apiUserData.role_detail?.name || apiUserData.designation || '';
+            const dynamicJobTitle = apiUserData.designation || '';
+            const dynamicPhone = apiUserData.user_phone || apiUserData.user_mobile || '';
+            const dynamicWorkspace = apiUserData.user_module || apiUserData.machine_name || '';
+            const dynamicBio = apiUserData.user_remarks || '';
+
             updateUserProfile({
-              name: dynamicName || user.name,
-              email: apiUserData.email || user.email,
-              role: apiUserData.designation || user.role,
-              jobTitle: apiUserData.designation || user.jobTitle,
-              phone: apiUserData.user_phone || user.phone,
-              bio: apiUserData.user_remarks || user.bio,
+              name: dynamicName,
+              email: apiUserData.email || '',
+              role: dynamicRole,
+              jobTitle: dynamicJobTitle,
+              phone: dynamicPhone,
+              location: dynamicLocation,
+              workspace: dynamicWorkspace,
+              workspaceRole: dynamicRole,
+              bio: dynamicBio,
             });
 
-            setFormName(dynamicName || user.name);
-            setFormEmail(apiUserData.email || user.email);
-            setFormJobTitle(apiUserData.designation || user.jobTitle);
-            setFormRole(apiUserData.designation || user.role);
-            setFormPhone(apiUserData.user_phone || user.phone);
-            setFormLocation(user.location);
-            setFormBio(apiUserData.user_remarks || user.bio);
+            setFormName(dynamicName);
+            setFormEmail(apiUserData.email || '');
+            setFormJobTitle(dynamicJobTitle);
+            setFormRole(dynamicRole);
+            setFormPhone(dynamicPhone);
+            setFormLocation(dynamicLocation);
+            setFormBio(dynamicBio);
             setFormAvatarUrl(user.avatarUrl);
           }
         } catch (e) {
@@ -253,6 +269,7 @@ export function Header() {
       const firstName = parts[0] || '';
       const lastName = parts.slice(1).join(' ') || '';
 
+      const locationParts = formLocation.split(',').map((p: string) => p.trim()).filter(Boolean);
       const patchPayload: Record<string, any> = {
         username: formName.trim(),
         first_name: firstName,
@@ -260,13 +277,15 @@ export function Header() {
         email: formEmail.trim(),
         designation: formJobTitle.trim(),
         user_phone: formPhone.trim(),
+        user_city: locationParts[0] || '',
+        user_state: locationParts.slice(1).join(', ') || '',
         user_remarks: formBio.trim(),
         user_appmode: mode,
         user_theme: primaryColor,
         user_notification_tone: formNotificationTone,
       };
 
-      const userId = authUser?.id || authUser?.user_id;
+      const userId = authUser?.id || authUser?.user_id || (typeof window !== 'undefined' ? localStorage.getItem('userId') : null);
       if (userId) {
         patchPayload.id = userId;
       }
@@ -777,27 +796,25 @@ export function Header() {
               <DialogTitle className="sr-only">User Profile</DialogTitle>
               <DialogDescription className="sr-only">View and manage your personal profile settings and notification preferences</DialogDescription>
 
-              {/* Profile Background Banner */}
-              <div
-                className="h-24 sm:h-32 w-full relative shrink-0 transition-all duration-300"
-                style={{
-                  background: `linear-gradient(135deg, ${primaryColor}dd, ${primaryColor})`
-                }}
-              >
-                {/* Decorative particles */}
-                <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]" />
-              </div>
-
-              {/* Profile Content Container (Scrollable on mobile) */}
-              <div className="flex-1 overflow-y-auto px-4 sm:px-6 pb-4 sm:pb-6 relative text-left overscroll-contain">
+              {/* Profile Background Banner + Overlapping Avatar */}
+              <div className="relative shrink-0">
+                <div
+                  className="h-24 sm:h-32 w-full relative transition-all duration-300"
+                  style={{
+                    background: `linear-gradient(135deg, ${primaryColor}dd, ${primaryColor})`
+                  }}
+                >
+                  {/* Decorative particles */}
+                  <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]" />
+                </div>
 
                 {/* Profile Picture Overlap */}
-                <div className="absolute -top-10 sm:-top-12 left-4 sm:left-6">
+                <div className="absolute -bottom-10 sm:-bottom-12 left-4 sm:left-6 z-10">
                   <div className="relative group">
                     <Avatar className="!h-20 !w-20 sm:!h-24 sm:!w-24 rounded-full border-3 sm:border-4 border-white dark:border-slate-900 shadow-md bg-white">
                       <AvatarImage src={isEditing ? formAvatarUrl : user.avatarUrl} alt={formName} />
                       <AvatarFallback className="bg-pink-100 dark:bg-pink-950/40 text-pink-700 dark:text-pink-300 font-bold text-xl sm:text-2xl">
-                        {(isEditing ? formName : user.name).split(' ').map(n => n[0]).join('').toUpperCase() || 'RJ'}
+                        {(isEditing ? formName : user.name).split(' ').map(n => n[0]).join('').toUpperCase() || 'US'}
                       </AvatarFallback>
                     </Avatar>
 
@@ -817,6 +834,10 @@ export function Header() {
                     )}
                   </div>
                 </div>
+              </div>
+
+              {/* Profile Content Container (Scrollable on mobile) */}
+              <div className="flex-1 overflow-y-auto px-4 sm:px-6 pb-4 sm:pb-6 relative text-left overscroll-contain">
 
                 {/* Identity header */}
                 <div className="pt-12 sm:pt-14">
@@ -1183,7 +1204,7 @@ export function Header() {
                         <Briefcase className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
                         <div className="min-w-0 flex-1">
                           <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Job Title</span>
-                          <span className="font-bold text-slate-700 dark:text-slate-300 break-words">{user.jobTitle}</span>
+                          <span className="font-bold text-slate-700 dark:text-slate-300 break-words">{user.jobTitle || 'N/A'}</span>
                         </div>
                       </div>
 
@@ -1191,7 +1212,7 @@ export function Header() {
                         <ShieldCheck className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
                         <div className="min-w-0 flex-1">
                           <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Department Role</span>
-                          <span className="font-bold text-slate-700 dark:text-slate-300 break-words">{user.role}</span>
+                          <span className="font-bold text-slate-700 dark:text-slate-300 break-words">{user.role || 'N/A'}</span>
                         </div>
                       </div>
 
@@ -1242,13 +1263,15 @@ export function Header() {
                       <div className="p-2.5 sm:p-3 border dark:border-slate-800 rounded-xl flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-900/30 transition-colors">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <div className="h-5 w-5 rounded bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-extrabold flex items-center justify-center text-[9px] font-mono shrink-0">
-                            IG
+                            {(user.workspace || user.name || 'US').slice(0, 2).toUpperCase()}
                           </div>
-                          <span className="font-bold text-slate-700 dark:text-slate-350 truncate">{user.workspace}</span>
+                          <span className="font-bold text-slate-700 dark:text-slate-350 truncate">{user.workspace || 'N/A'}</span>
                         </div>
-                        <Badge className="bg-slate-100 text-slate-650 dark:bg-slate-800 dark:text-slate-400 text-[8px] font-bold uppercase rounded shrink-0">
-                          {user.workspaceRole}
-                        </Badge>
+                        {user.workspaceRole && (
+                          <Badge className="bg-slate-100 text-slate-650 dark:bg-slate-800 dark:text-slate-400 text-[8px] font-bold uppercase rounded shrink-0">
+                            {user.workspaceRole}
+                          </Badge>
+                        )}
                       </div>
                     </div>
 

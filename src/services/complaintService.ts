@@ -383,14 +383,17 @@ export const complaintService = {
     }
   },
 
-  // Dropdowns for Order, Schedule, Shipment based on module type and customer ID (all via /api/agencyapp/)
+  // Dropdowns for Order, Schedule, Shipment based on module type and customer ID
   getDropdownOrders: async (type: 'Agency' | 'Trading' | 'Store', customerId?: string | number): Promise<any[]> => {
     try {
+      const endpoint = type === 'Store'
+        ? '/api/storeapp/dropdown/orders/'
+        : '/api/tradingapp/dropdown/customer-trading-orders/';
       const params: Record<string, any> = {
         module_type: type,
       };
       if (customerId) params.customer_id = customerId;
-      const res: any = await apiClient.get('/api/agencyapp/dropdown/orders/', { params });
+      const res: any = await apiClient.get(endpoint, { params });
       return res?.data || res?.results || (Array.isArray(res) ? res : []);
     } catch (error) {
       console.warn(`Failed to fetch ${type} orders dropdown`, error);
@@ -400,11 +403,14 @@ export const complaintService = {
 
   getDropdownSchedules: async (type: 'Agency' | 'Trading' | 'Store', customerId?: string | number): Promise<any[]> => {
     try {
+      const endpoint = type === 'Store'
+        ? '/api/storeapp/dropdown/schedules/'
+        : '/api/tradingapp/dropdown/order-schedules/';
       const params: Record<string, any> = {
         module_type: type,
       };
       if (customerId) params.customer_id = customerId;
-      const res: any = await apiClient.get('/api/agencyapp/dropdown/schedules/', { params });
+      const res: any = await apiClient.get(endpoint, { params });
       return res?.data || res?.results || (Array.isArray(res) ? res : []);
     } catch (error) {
       console.warn(`Failed to fetch ${type} schedules dropdown`, error);
@@ -415,7 +421,10 @@ export const complaintService = {
   getDropdownShipments: async (type: 'Agency' | 'Trading' | 'Store', customerId?: string | number): Promise<any[]> => {
     if (!customerId) return [];
     try {
-      const res: any = await apiClient.get('/api/agencyapp/dropdown/shipments/', {
+      const endpoint = type === 'Store'
+        ? '/api/storeapp/dropdown/shipments/'
+        : '/api/tradingapp/dropdown/order-shipments/';
+      const res: any = await apiClient.get(endpoint, {
         params: {
           customer_id: customerId,
           module_type: type,
@@ -430,10 +439,14 @@ export const complaintService = {
 
   getShipmentDetail: async (type: 'Agency' | 'Trading' | 'Store', shipmentId: string | number): Promise<any> => {
     try {
-      const response: any = await apiClient.get('/api/agencyapp/dropdown/shipments/detail/', {
+      const endpoint = type === 'Store'
+        ? '/api/storeapp/tbldespatchheaderstore/'
+        : '/api/tradingapp/tblshipmentheadertrading/';
+      const response: any = await apiClient.get(endpoint, {
         params: {
           module_type: type,
           shipment_id: shipmentId,
+          id: shipmentId,
         },
       });
       return response?.data || response;
