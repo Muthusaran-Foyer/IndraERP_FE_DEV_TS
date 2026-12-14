@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ChevronDown, LayoutDashboard, Layers, Briefcase, Store as StoreIcon, UsersIcon, ShoppingCart, Calendar, BarChart3, FileText, TrendingUp, ShieldCheck, Settings, Mail, Pin, ListCheck, Search, Megaphone, ClipboardList, AlertTriangle, Bell, ClipboardCheck } from 'lucide-react';
+import { ChevronDown, LayoutDashboard, Layers, Briefcase, Store as StoreIcon, UsersIcon, ShoppingCart, Calendar, BarChart3, TrendingUp, ShieldCheck, Settings, Mail, Pin, ListCheck, Search, Megaphone, ClipboardList, AlertTriangle, Bell, ClipboardCheck } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
@@ -24,14 +24,6 @@ export const menuItems: MenuItem[] = [
       { label: 'Contacts', path: '/marketing/contacts' },
       { label: 'Opportunities', path: '/marketing/opportunities' },
       // { label: 'Campaign Management', path: '/marketing/campaigns' },
-    ]
-  },
-  {
-    icon: FileText,
-    label: 'DATEV',
-    path: '/datev',
-    subItems: [
-      { label: 'Invoice', path: '/datev/enquiry' },
     ]
   },
   {

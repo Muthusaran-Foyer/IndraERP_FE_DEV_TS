@@ -23,10 +23,6 @@ const PERMISSION_MAP: Record<string, string> = {
   '/marketing/opportunities': 'marketing.opportunities',
   '/marketing/campaigns': 'marketing.campaignmanagement',
 
-  // DATEV
-  '/datev': 'datev',
-  '/datev/enquiry': 'datev.enquiry',
-
   // Trading
   '/trading': 'trading',
   '/trading/enquiry': 'trading.enquiry',

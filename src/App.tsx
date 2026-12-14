@@ -29,12 +29,6 @@ const OpportunitiesPage = lazyWithRetry(() => import('@/views/marketing/Opportun
 const OpportunityCreatePage = lazyWithRetry(() => import('@/views/marketing/OpportunityCreatePage'));
 const CampaignManagementPage = lazyWithRetry(() => import('@/views/marketing/CampaignManagementPage'));
 
-// DATEV Module Imports
-const DatevEnquiryPage = lazyWithRetry(() => import('@/views/datev/DatevEnquiryPage'));
-const DatevEnquiryCreatePage = lazyWithRetry(() => import('@/views/datev/DatevEnquiryCreatePage'));
-const DatevEnquiryEditPage = lazyWithRetry(() => import('@/views/datev/DatevEnquiryEditPage'));
-const DatevEnquiryOverviewPage = lazyWithRetry(() => import('@/views/datev/DatevEnquiryOverviewPage'));
-
 const TradingEnquiryPage = lazyWithRetry(() => import('@/views/trading/enquiry/EnquiryPage'));
 const TradingRFQPage = lazyWithRetry(() => import('@/views/trading/RFQ/TradingRFQPage'));
 const TradingEnquiryCreatePage = lazyWithRetry(() => import('@/views/trading/enquiry/EnquiryCreatePage'));
@@ -313,16 +307,6 @@ export default function App() {
               <Route path="deals/overview/:id" element={<OpportunityOverviewPage />} />
               <Route path="campaigns" element={<CampaignManagementPage />} />
               <Route path="" element={<Navigate to="/marketing/dashboard" replace />} />
-            </Route>
-
-            {/* DATEV Routes */}
-            <Route path="datev">
-              <Route path="enquiry" element={<DatevEnquiryPage />} />
-              <Route path="enquiry/create" element={<DatevEnquiryCreatePage />} />
-              <Route path="enquiry/edit/:id" element={<DatevEnquiryEditPage />} />
-              <Route path="enquiry/overview/:id" element={<DatevEnquiryOverviewPage />} />
-              <Route path="" element={<Navigate to="/datev/enquiry" replace />} />
-              <Route path="*" element={<PlaceholderPage title="DATEV Module" />} />
             </Route>
 
             {/* Trading Routes */}
