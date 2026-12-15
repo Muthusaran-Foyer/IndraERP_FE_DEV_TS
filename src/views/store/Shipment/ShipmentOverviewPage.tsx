@@ -237,102 +237,102 @@ export default function StoreShipmentOverviewPage() {
   }
 
   return (
-    <div className="p-6 space-y-6 max-w-[1600px] mx-auto animate-in fade-in duration-500 text-left">
+    <div className="p-3 sm:p-6 space-y-4 sm:space-y-6 max-w-[1600px] mx-auto animate-in fade-in duration-500 text-left">
       {/* Navigation Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-          <span className="hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer" onClick={() => navigate('/store/shipment')}>Shipments</span>
-          <ChevronRight className="h-3 w-3" />
-          <span className="text-slate-900 dark:text-white font-medium">{shipment.shipmentCode}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400 min-w-0">
+          <span className="hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer shrink-0" onClick={() => navigate('/store/shipment')}>Shipments</span>
+          <ChevronRight className="h-3 w-3 shrink-0" />
+          <span className="text-slate-900 dark:text-white font-medium truncate">{shipment.shipmentCode}</span>
         </div>
         <Button
           variant="ghost"
           size="sm"
           onClick={() => navigate('/store/shipment')}
-          className="text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+          className="text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 h-8 px-2.5 text-xs sm:text-sm"
         >
-          <ArrowLeft className="h-4 w-4 mr-2" /> Back to list
+          <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to list
         </Button>
       </div>
 
       {/* Main Container Card */}
       <Card className="overflow-hidden bg-background/60 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 shadow-xl rounded-2xl">
         {/* Hero Header Section */}
-        <div className="p-8 border-b border-slate-100 dark:border-slate-800 relative bg-gradient-to-r from-slate-50/30 via-transparent to-slate-50/10 dark:from-slate-900/30">
+        <div className="p-4 sm:p-6 md:p-8 border-b border-slate-100 dark:border-slate-800 relative bg-gradient-to-r from-slate-50/30 via-transparent to-slate-50/10 dark:from-slate-900/30">
           <button
             onClick={() => navigate('/store/shipment')}
-            className="absolute top-6 right-6 p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100 transition-all shadow-sm"
+            className="absolute top-3 right-3 sm:top-6 sm:right-6 p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100 transition-all shadow-sm"
           >
             <X className="h-5 w-5" />
           </button>
 
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pr-10">
-            <div className="text-left">
-              <div className="flex items-center gap-2 mb-2">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6 pr-8 sm:pr-10">
+            <div className="text-left min-w-0">
+              <div className="flex flex-wrap items-center gap-2 mb-2">
                 <span className="text-xs uppercase tracking-wider font-semibold px-2 py-0.5 bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 rounded">
                   Store Shipment
                 </span>
                 <span className="text-xs text-slate-400 font-medium">Created on {shipment.shipmentDate}</span>
               </div>
-              <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-3 break-all">
                 {shipment.shipmentCode}
               </h1>
-              <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm font-semibold">
+              <p className="text-slate-500 dark:text-slate-400 mt-1 text-xs sm:text-sm font-semibold break-words">
                 Customer: <span className="font-semibold text-slate-700 dark:text-slate-300">{shipment.customerName}</span>
               </p>
             </div>
 
-            <div className="flex items-center gap-6">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
               <StatusStamp status={shipment.status} size="md" />
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => navigate(`/store/shipment/edit/${id}`)}
-                  className="gap-1.5 rounded-full px-5 text-sm font-bold shadow-sm border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="gap-1.5 rounded-full px-3.5 sm:px-5 text-xs sm:text-sm font-bold shadow-sm border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
-                  <Edit className="h-4 w-4 text-emerald-600" /> Edit Shipment
+                  <Edit className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-600" /> Edit Shipment
                 </Button>
 
                 <Button
                   size="sm"
                   onClick={handleTrackContainer}
-                  className="gap-1.5 rounded-full px-4 text-sm font-bold shadow-sm bg-primary hover:bg-primary/90 text-white cursor-pointer"
+                  className="gap-1.5 rounded-full px-3.5 sm:px-4 text-xs sm:text-sm font-bold shadow-sm bg-primary hover:bg-primary/90 text-white cursor-pointer"
                   style={{ backgroundColor: primaryColor }}
                 >
-                  <Ship className="h-4 w-4" /> Track container
+                  <Ship className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Track container
                 </Button>
 
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => navigate(`/store/shipment/print/${id}`)}
-                  className="gap-1.5 rounded-full px-4 text-sm font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="gap-1.5 rounded-full px-3.5 sm:px-4 text-xs sm:text-sm font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
-                  <Printer className="h-4 w-4 text-indigo-600" /> Print
+                  <Printer className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-indigo-600" /> Print
                 </Button>
 
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setEmailModalOpen(true)}
-                  className="gap-1.5 rounded-full px-4 text-sm font-bold border-slate-200 dark:border-slate-700 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                  className="gap-1.5 rounded-full px-3.5 sm:px-4 text-xs sm:text-sm font-bold border-slate-200 dark:border-slate-700 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40"
                 >
-                  <Mail className="h-4 w-4" /> Email Customer
+                  <Mail className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Email Customer
                 </Button>
               </div>
             </div>
           </div>
 
           {/* Tab Navigation */}
-          <div className="flex gap-6 mt-8 border-t border-slate-100 dark:border-slate-800/80 pt-6">
+          <div className="flex gap-4 sm:gap-6 mt-5 sm:mt-8 border-t border-slate-100 dark:border-slate-800/80 pt-4 sm:pt-6 overflow-x-auto no-scrollbar">
             {(['OVERVIEW', 'TRANSACTION', 'HISTORY', ...(hasApprovalTab ? (['APPROVAL_STATUS'] as const) : [])] as const).map((tab) => {
               const isActive = activeTab === tab;
               const labels: Record<string, string> = {
-                OVERVIEW: 'Shipment Overview & Articles',
-                TRANSACTION: 'Workflow Lifecycle',
-                HISTORY: 'Audit Log',
+                OVERVIEW: 'Overview',
+                TRANSACTION: 'Transaction',
+                HISTORY: 'History',
                 APPROVAL_STATUS: 'APPROVAL STATUS',
               };
               return (
@@ -340,13 +340,11 @@ export default function StoreShipmentOverviewPage() {
                   key={tab}
                   onClick={() => setActiveTab(tab)}
                   className={cn(
-                    "pb-2 text-sm font-bold tracking-wider relative transition-colors duration-200 cursor-pointer uppercase",
-                    "pb-2 text-sm font-bold tracking-wider relative transition-colors duration-200 cursor-pointer flex items-center gap-2",
+                    "pb-2 text-xs sm:text-sm font-bold tracking-wider relative transition-colors duration-200 cursor-pointer uppercase flex items-center gap-2 whitespace-nowrap shrink-0",
                     isActive ? "text-primary border-b-2 border-primary" : "text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                   )}
                   style={isActive ? { color: primaryColor, borderColor: primaryColor } : {}}
                 >
-                  {tab}
                   {labels[tab]}
                   {tab === 'APPROVAL_STATUS' && approvalData?.current_status === 'PENDING' && (
                     <span className={cn("h-2 w-2 rounded-full", approvalData?.can_approve ? "bg-blue-500 animate-pulse" : "bg-amber-500")} />
@@ -358,7 +356,7 @@ export default function StoreShipmentOverviewPage() {
         </div>
 
         {/* Tab Body */}
-        <div className="p-8">
+        <div className="p-4 sm:p-6 md:p-8">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -425,7 +423,7 @@ export default function StoreShipmentOverviewPage() {
                   </div>
 
                   {/* Main Grid: Left Metadata & Right Articles */}
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-8">
                     {/* Left Column: Metadata (1 col) */}
                     <div className="lg:col-span-1 space-y-6">
                       <div className="bg-slate-50/60 dark:bg-slate-900/40 rounded-xl p-5 border border-slate-200/70 dark:border-slate-800 space-y-4">
@@ -513,7 +511,42 @@ export default function StoreShipmentOverviewPage() {
                           </span>
                         </div>
 
-                        <div className="overflow-x-auto">
+                        {/* Mobile Card View for Shipped Articles */}
+                        <div className="block md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+                          {shipmentItems.length === 0 ? (
+                            <div className="text-center text-xs text-slate-400 py-8 italic">
+                              No shipped articles recorded for this shipment.
+                            </div>
+                          ) : (
+                            shipmentItems.map((item, idx) => (
+                              <div key={item.id || idx} className="p-3.5 space-y-2 text-xs">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-slate-900 dark:text-white font-mono">
+                                    #{idx + 1} · {item.articleNo}
+                                  </span>
+                                  <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                    {item.orderCode}
+                                  </span>
+                                </div>
+                                <p className="font-medium text-slate-700 dark:text-slate-300 leading-snug">
+                                  {item.productName}
+                                </p>
+                                <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                  <span>Order: <strong className="font-mono text-slate-700 dark:text-slate-200">{item.orderQty.toLocaleString()}</strong></span>
+                                  <span>Despatch: <strong className="font-mono text-emerald-700 dark:text-emerald-400">{item.shipmentQty.toLocaleString()} {item.uom}</strong></span>
+                                </div>
+                              </div>
+                            ))
+                          )}
+                          {shipmentItems.length > 0 && (
+                            <div className="p-3.5 bg-slate-100/80 dark:bg-slate-900/80 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+                              <span className="uppercase tracking-wider">Total Despatched</span>
+                              <span className="font-mono text-emerald-700 dark:text-emerald-400">{totalDespatchQty.toLocaleString()}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="hidden md:block overflow-x-auto">
                           <Table>
                             <TableHeader className="bg-slate-50/50 dark:bg-slate-900/50">
                               <TableRow className="text-[11px] font-bold text-slate-500 dark:text-slate-400 dark:border-slate-800">

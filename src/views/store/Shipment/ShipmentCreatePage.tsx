@@ -63,6 +63,7 @@ import { motion } from 'motion/react';
 import { storeShipmentService, storeScheduleService, storeSupplierScheduleService, storeOrderService } from '@/services/store/storeServices';
 import { storeMasterService } from '@/services/config/storeMasterService';
 import { dropdownService } from '@/services/dropdownService';
+import { lookupService } from '@/services/lookupService';
 import { useDropdownsQuery } from '@/hooks/useDropdownsQuery';
 import { apiClient } from '@/lib/api-client';
 import { blockNegativeKey, handlePastePositiveOnly } from '@/utils/formValidationUtils';
@@ -574,7 +575,7 @@ export default function StoreShipmentCreatePage() {
       orderCode: '',
       scheduleCode: '',
       salesPerson: '',
-      modeOfTransport: 'Road',
+      modeOfTransport: '',
       motherVessel: '',
       items: []
     }
@@ -582,6 +583,30 @@ export default function StoreShipmentCreatePage() {
 
   const { register, control, handleSubmit, setValue, watch, formState: { errors } } = form;
   const { fields, append, remove, replace } = useFieldArray({ control, name: "items" });
+
+  const { data: transportModesRaw } = useQuery({
+    queryKey: ['lookupValues', 'MODE_OF_TRANSPORT'],
+    queryFn: () => lookupService.getLookupValuesByGroup('MODE_OF_TRANSPORT'),
+    staleTime: 1000 * 60 * 5,
+  });
+
+  const transportModeOptions = React.useMemo(() => {
+    const raw = (transportModesRaw as any)?.data?.results
+      || (transportModesRaw as any)?.results
+      || (transportModesRaw as any)?.data
+      || transportModesRaw;
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((item: any) => {
+        const val = item?.id ?? item?.value ?? item?.code ?? item?.lookup_value ?? item?.display_value ?? item?.name;
+        const lbl = item?.display_value || item?.label || item?.name || item?.lookup_value || item?.code || String(val || '');
+        return {
+          label: String(lbl),
+          value: String(val ?? ''),
+        };
+      })
+      .filter((o) => o.value && o.value !== 'undefined' && o.value !== 'null');
+  }, [transportModesRaw]);
 
   const [selectedMotherVesselObj, setSelectedMotherVesselObj] = useState<any>(null);
 
@@ -1397,7 +1422,11 @@ useEffect(() => {
       const spVal = typeof rawSh.d_sales_person === 'object' ? (rawSh.d_sales_person?.id || rawSh.d_sales_person?.sp_id) : (rawSh.d_sales_person || rawSh.salesPerson);
       if (spVal) setValue('salesPerson', String(spVal));
 
-      setValue('modeOfTransport', toShortTransport(rawSh.d_mode_of_transport || rawSh.modeOfTransport || 'Road'));
+      const rawMode = rawSh.d_mode_of_transport ?? rawSh.modeOfTransport;
+      const modeVal = typeof rawMode === 'object' && rawMode !== null
+        ? String(rawMode.id ?? rawMode.value ?? rawMode.code ?? '')
+        : (rawMode !== undefined && rawMode !== null ? String(rawMode) : '');
+      setValue('modeOfTransport', modeVal);
       setValue('vehicleNo', rawSh.d_vechile_no || rawSh.vehicleNo || '');
       setValue('transporterName', rawSh.d_transporter_name || rawSh.transporterName || '');
       setValue('deliveryFrom', rawSh.d_delivery_from || rawSh.deliveryFrom || '');
@@ -1635,7 +1664,7 @@ const onSubmit = async (data: FormValues) => {
         d_order_id: orderIdVal,
         d_supplier_schedule_id: null,
         d_sales_person: salesPersonVal,
-        d_mode_of_transport: toShortTransport(data.modeOfTransport || initial.d_mode_of_transport || 'Road'),
+        d_mode_of_transport: data.modeOfTransport || initial.d_mode_of_transport || '',
         d_vechile_no: data.vehicleNo || initial.d_vechile_no || '',
         d_transporter_name: data.transporterName || initial.d_transporter_name || '',
         d_delivery_from: data.deliveryFrom || initial.d_delivery_from || '',
@@ -1691,7 +1720,7 @@ const onSubmit = async (data: FormValues) => {
       d_order_id: orderIdVal,
       d_supplier_schedule_id: null,
       d_sales_person: salesPersonVal,
-      d_mode_of_transport: toShortTransport(data.modeOfTransport || 'Road'),
+      d_mode_of_transport: data.modeOfTransport || '',
       d_vechile_no: data.vehicleNo || '',
       d_transporter_name: data.transporterName || '',
       d_delivery_from: data.deliveryFrom || '',
@@ -1945,14 +1974,9 @@ return (
             <div className="space-y-1.5 text-left">
               <Label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Mode of Transport <span className="text-rose-500">*</span></Label>
               <CustomSearchSelect
-                options={[
-                  { label: 'Road', value: 'Road' },
-                  { label: 'Rail', value: 'Rail' },
-                  { label: 'Air', value: 'Air' },
-                  { label: 'Sea', value: 'Sea' }
-                ]}
-                value={toShortTransport(watch('modeOfTransport'))}
-                onChange={(val) => setValue('modeOfTransport' as any, toShortTransport(val))}
+                options={transportModeOptions}
+                value={String(watch('modeOfTransport') || '')}
+                onChange={(val) => setValue('modeOfTransport' as any, val)}
                 placeholder="Select Transport Mode"
               />
             </div>

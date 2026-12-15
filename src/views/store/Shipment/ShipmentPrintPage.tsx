@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
@@ -100,10 +100,10 @@ function InfoRow({
   value: string;
 }) {
   return (
-    <div className="grid grid-cols-[145px_15px_1fr] sm:grid-cols-[165px_15px_1fr] leading-[19px] py-[1.5px] text-[12px] break-words text-[rgb(97,111,119)]">
-      <span className="font-bold text-[rgb(97,111,119)]">{label}</span>
-      <span className="text-center font-bold">:</span>
-      <span className="break-words font-semibold text-[rgb(97,111,119)] pl-1">{value || "-"}</span>
+    <div className="grid grid-cols-[145px_15px_1fr] sm:grid-cols-[165px_15px_1fr] leading-[18px] py-[1px] text-[12px] break-words text-black font-normal">
+      <span className="font-normal text-black">{label}</span>
+      <span className="text-center font-normal text-black">:</span>
+      <span className="break-words font-normal text-black pl-1">{value || "-"}</span>
     </div>
   );
 }
@@ -179,7 +179,6 @@ export default function StoreShipmentPrintPage() {
   );
 
   const customerName =
-    customerObj?.com_displayname ||
     customerObj?.com_name ||
     shipmentObj?.customerName ||
     "";
@@ -239,28 +238,39 @@ export default function StoreShipmentPrintPage() {
   }, [rawDetails, shipmentObj]);
 
   const confirmationNo = useMemo(() => {
+    if (shipmentObj?.d_order_id?.so_cus_pono) return shipmentObj.d_order_id.so_cus_pono;
     if (shipmentObj?.d_confirmation_no) return shipmentObj.d_confirmation_no;
     if (shipmentObj?.confirmation_no) return shipmentObj.confirmation_no;
     if (shipmentObj?.d_order_id?.confirmation_no) return shipmentObj.d_order_id.confirmation_no;
     if (Array.isArray(rawDetails) && rawDetails.length > 0) {
       for (const item of rawDetails) {
         if (item.confirmation_no) return item.confirmation_no;
-        if (item.dd_order_detail_id) {
-          // If available or structured
-        }
       }
     }
-    return "1094972 01 03R";
+    return "-";
   }, [shipmentObj, rawDetails]);
 
   const shipmentNo = shipmentObj?.d_code || shipmentObj?.shipmentCode || shipmentObj?.d_shipment_no || "DES0052494";
 
+  useEffect(() => {
+    const originalTitle = document.title;
+    if (shipmentNo) {
+      document.title = String(shipmentNo);
+    }
+    return () => {
+      document.title = originalTitle;
+    };
+  }, [shipmentNo]);
+
   const products = useMemo(() => {
     if (Array.isArray(rawDetails) && rawDetails.length > 0) {
-      return rawDetails.map((item: any, idx: number) => {
+      const dispatchedItems = rawDetails.filter((item: any) => {
+        const despatchQtyNum = parseFloat(item.dd_despatch_quantity ?? "0") || 0;
+        return despatchQtyNum > 0;
+      });
+      return dispatchedItems.map((item: any, idx: number) => {
         const despatchQtyNum = parseFloat(item.dd_despatch_quantity || "0") || 0;
-        const orderQtyNum = parseFloat(item.dd_order_quantity || item.quantity || "0") || 0;
-        const qtyNum = despatchQtyNum > 0 ? despatchQtyNum : orderQtyNum;
+        const qtyNum = despatchQtyNum;
 
         let uomVal = item.dd_uom || item.uom || "Pcs";
         if (language === "de" && (uomVal.toLowerCase() === "pcs" || uomVal.toLowerCase() === "stk" || uomVal.toLowerCase() === "piece")) {
@@ -327,7 +337,7 @@ export default function StoreShipmentPrintPage() {
   };
 
   const defaultFooterHtml = `
-<table style="width:100%; border-collapse:collapse; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; border-top:1px solid #9da6ad; padding-top:6px; margin-top:8px;">
+<table style="width:100%; border-collapse:collapse; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; border-top:1px solid #000000; padding-top:6px; margin-top:8px;">
   <tr>
     <td style="width:33%; vertical-align:top; padding:4px 8px 0 0; line-height:1.35;">
       <strong>EUROTEXTILES GmbH &amp; Co. KG</strong><br>
@@ -365,7 +375,7 @@ export default function StoreShipmentPrintPage() {
   }, [printTemplate, defaultFooterHtml]);
 
   return (
-    <div className="min-h-screen bg-white font-[Arial,Helvetica,sans-serif] text-[12px] text-[rgb(97,111,119)]">
+    <div className="min-h-screen print:min-h-0 print:h-auto bg-white font-[Arial,Helvetica,sans-serif] text-[12px] text-black">
 
       {/* SCREEN PREVIEW CONTAINER */}
       <div className="invoice-preview-container">
@@ -467,18 +477,18 @@ export default function StoreShipmentPrintPage() {
             </aside>
 
             {/* MAIN PREVIEW CONTENT */}
-            <main className="min-w-0 flex-1 px-[14px] sm:px-[20px] pt-[16px] pb-[30px] text-[rgb(97,111,119)]">
+            <main className="min-w-0 flex-1 px-[14px] sm:px-[20px] pt-[16px] pb-[30px] text-black">
               <div>
 
                 {/* COMPANY HEADER & LOGO/CUSTOMER INFO ROW */}
                 <section className="invoice-header relative flex flex-row items-start justify-between gap-4 pb-2">
                   {/* LEFT: COMPANY ADDRESS & CUSTOMER */}
-                  <div className="invoice-company-header max-w-[55%] text-[12px] leading-[17px] font-medium text-[rgb(97,111,119)]">
-                    <div className="underline text-[rgb(97,111,119)] mb-0.5">
+                  <div className="invoice-company-header max-w-[55%] text-[12px] leading-[17px] font-normal text-black">
+                    <div className="underline text-black mb-0.5">
                       Eurotextiles GmbH &amp; Co. KG, Frankfurter straße 63-69, 65760
                     </div>
-                    {customerName && <div className="text-[rgb(97,111,119)] mt-0.5">{customerName}</div>}
-                    <div className="whitespace-pre-line font-normal text-[11.5px] mt-0.5 text-[rgb(97,111,119)]">
+                    {customerName && <div className="text-black mt-0.5">{customerName}</div>}
+                    <div className="whitespace-pre-line font-normal text-[11.5px] mt-0.5 text-black">
                       {customerStreet && <div>{customerStreet}</div>}
                       {(customerCity || customerZip || customerCountry) ? (
                         <div>
@@ -500,7 +510,7 @@ export default function StoreShipmentPrintPage() {
                       />
                     </div>
 
-                    <div className="w-full text-[12px] space-y-[1px] text-[rgb(97,111,119)]">
+                    <div className="w-full text-[12px] space-y-[1px] text-black">
                       <InfoRow label={t.customerCode} value={customerCode} />
                       <InfoRow label={t.vatId} value={vatId} />
                       <InfoRow label={t.date} value={shipmentDate} />
@@ -511,27 +521,27 @@ export default function StoreShipmentPrintPage() {
                 </section>
 
                 {/* INVOICE TITLE */}
-                <h1 className="my-[20px] mb-[12px] text-center text-[16px] font-bold text-[rgb(97,111,119)] tracking-wide">
+                <h1 className="my-[20px] mb-[12px] text-center text-[16px] font-bold text-black tracking-wide">
                   {t.title}
                 </h1>
 
                 {/* SHIPMENT NO SUBHEADER */}
-                <div className="text-[12px] font-medium text-[rgb(97,111,119)] mb-1">
+                <div className="text-[12px] font-normal text-black mb-1">
                   {t.shipmentNoPrefix}: {shipmentNo}
                 </div>
 
                 {/* TABLE */}
                 <div className="w-full my-1">
-                  <table className="w-full table-fixed border-collapse text-[11px] text-[rgb(97,111,119)] border border-[#9da6ad]">
+                  <table className="w-full table-fixed border-collapse text-[11px] text-black border border-black">
                     <thead>
-                      <tr className="bg-[#f7fafc]">
-                        <th className="w-[50px] border border-[#9da6ad] p-[6px] text-center font-bold text-[rgb(97,111,119)]">
+                      <tr>
+                        <th className="w-[50px] border border-black p-[4px] px-[6px] text-center font-bold text-black">
                           {t.sNo}
                         </th>
-                        <th className="w-[140px] border border-[#9da6ad] p-[6px] text-center font-bold text-[rgb(97,111,119)]">
+                        <th colSpan={2} className="w-[140px] border border-black p-[4px] px-[6px] text-center font-bold text-black">
                           {t.quantity}
                         </th>
-                        <th className="border border-[#9da6ad] p-[6px] text-center font-bold text-[rgb(97,111,119)]">
+                        <th className="border border-black p-[4px] px-[6px] text-center font-bold text-black">
                           {t.productDescription}
                         </th>
                       </tr>
@@ -540,26 +550,26 @@ export default function StoreShipmentPrintPage() {
                     <tbody>
                       {products.map((product) => (
                         <tr key={product.no}>
-                          <td className="border border-[#9da6ad] p-[6px] text-center align-top leading-[16px] whitespace-nowrap text-[rgb(97,111,119)]">
+                          <td className="border border-black p-[4px] px-[6px] text-left align-top leading-[16px] whitespace-nowrap text-black font-normal">
                             {product.no}
                           </td>
-                          <td className="border border-[#9da6ad] p-[6px] px-[12px] align-top leading-[16px] whitespace-nowrap text-[rgb(97,111,119)]">
-                            <div className="flex justify-between items-center w-full">
-                              <span className="text-right flex-1 pr-2">{product.quantity}</span>
-                              <span className="w-[28px] text-left">{product.uom}</span>
-                            </div>
+                          <td className="w-[95px] border border-black p-[4px] px-[6px] align-top text-right leading-[16px] whitespace-nowrap text-black font-normal">
+                            {product.quantity}
                           </td>
-                          <td className="border border-[#9da6ad] p-[6px] px-[10px] align-top text-left leading-[16px] break-words whitespace-normal overflow-hidden text-[rgb(97,111,119)]">
-                            <div className="text-[rgb(97,111,119)] leading-[17px] break-words">
+                          <td className="w-[45px] border border-black p-[4px] px-[6px] align-top text-left leading-[16px] whitespace-nowrap text-black font-normal">
+                            {product.uom}
+                          </td>
+                          <td className="border border-black p-[4px] px-[6px] align-top text-left leading-[16px] break-words whitespace-normal overflow-hidden text-black font-normal">
+                            <div className="text-black leading-[16px] break-words">
                               {product.title}
                             </div>
                             {product.material && (
-                              <div className="text-[11px] text-[rgb(97,111,119)] leading-[16px] break-words mt-0.5">
+                              <div className="text-[11px] text-black leading-[16px] break-words">
                                 {product.material}
                               </div>
                             )}
                             {product.packageInfo && (
-                              <div className="text-[11px] text-[rgb(97,111,119)] leading-[16px] break-words mt-1">
+                              <div className="text-[11px] text-black leading-[16px] break-words mt-2">
                                 {product.packageInfo}
                               </div>
                             )}
@@ -571,7 +581,7 @@ export default function StoreShipmentPrintPage() {
                 </div>
 
                 {/* TERMS & REMARKS SECTION */}
-                <section className="mt-4 mb-6 text-[10px] leading-[15px] text-[rgb(97,111,119)] space-y-2">
+                <section className="mt-4 mb-6 print:mb-0 text-[10px] leading-[15px] text-black font-normal space-y-2">
                   <p className="my-[6px] whitespace-pre-line">
                     {t.terms1}
                   </p>
@@ -581,7 +591,7 @@ export default function StoreShipmentPrintPage() {
                 </section>
 
                 {/* DIVIDER LINE */}
-                <div className="border-t border-[#9da6ad] my-4 print:hidden" />
+                <div className="border-t border-black my-4 print:hidden" />
 
                 {/* SCREEN FOOTER */}
                 <div
@@ -621,6 +631,8 @@ export default function StoreShipmentPrintPage() {
 
           html, body {
             width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
             margin: 0 !important;
             padding: 0 !important;
             background: #ffffff !important;
@@ -692,7 +704,7 @@ export default function StoreShipmentPrintPage() {
           }
 
           table, th, td {
-            border-color: #9da6ad !important;
+            border-color: #000000 !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
@@ -717,7 +729,7 @@ export default function StoreShipmentPrintPage() {
             width: calc(100% - 35mm) !important;
             background: #ffffff !important;
             padding-top: 3mm !important;
-            border-top: 1px solid #9da6ad !important;
+            border-top: 1px solid #000000 !important;
             font-family: Arial, Helvetica, sans-serif !important;
             font-size: 9px !important;
             line-height: 1.25 !important;

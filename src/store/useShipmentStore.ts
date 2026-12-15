@@ -161,7 +161,7 @@ export const useShipmentStore = create<ShipmentState>((set, get) => ({
         const storeNameVal = getNameStr(storeObj) !== '-' ? getNameStr(storeObj) : (typeof item.storeName === 'string' && item.storeName ? item.storeName : '-');
 
         const transporterVal = item.d_transporter_name || item.transporterName || '-';
-        const customerPoVal = orderObj?.customer_po || orderObj?.po_no || item.customerPo || '-';
+        const customerPoVal = orderObj?.so_cus_pono || orderObj?.customer_po || orderObj?.po_no || item.customerPo || '-';
 
         const rawDetails = item.TblMasterProductinTblDespatchdetailsStore || item.items || item.TblDespatchdetailsStore || [];
         const itemsList = rawDetails.map((det: any, idx: number) => {
