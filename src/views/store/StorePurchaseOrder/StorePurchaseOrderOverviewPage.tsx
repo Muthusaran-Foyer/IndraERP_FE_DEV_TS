@@ -56,8 +56,12 @@ export default function StorePurchaseOrderOverviewPage() {
   }, [amendHistoryRes]);
 
   useEffect(() => {
-    dropdownService.getProducts().then(setProducts).catch(console.error);
-    dropdownService.getUomDropdown().then(setUoms).catch(console.error);
+    const unwrapList = (res: any) => {
+      const list = Array.isArray(res) ? res : (res?.data || res?.results || []);
+      return Array.isArray(list) ? list : [];
+    };
+    dropdownService.getProducts().then((res) => setProducts(unwrapList(res))).catch(console.error);
+    dropdownService.getUomDropdown().then((res) => setUoms(unwrapList(res))).catch(console.error);
   }, []);
 
   const { data: rawOrderData, isLoading: isOrderLoading } = useQuery({
@@ -149,7 +153,9 @@ export default function StorePurchaseOrderOverviewPage() {
 
   const getProductInfo = (prodId: any) => {
     const targetId = typeof prodId === 'object' ? prodId?.id : prodId;
-    const prod = products.find(p => String(p.id) === String(targetId || ''));
+    const prod = Array.isArray(products)
+      ? products.find(p => String(p.id) === String(targetId || ''))
+      : undefined;
     return {
       p_code: prod?.p_article_no || prodId?.p_article_no || (targetId ? String(targetId) : '-'),
       p_description: prod?.p_description || prodId?.p_description || ''
@@ -158,7 +164,9 @@ export default function StorePurchaseOrderOverviewPage() {
 
   const getUomInfo = (uomId: any) => {
     const targetId = typeof uomId === 'object' ? uomId?.id : uomId;
-    const uom = uoms.find(u => String(u.id) === String(targetId || ''));
+    const uom = Array.isArray(uoms)
+      ? uoms.find(u => String(u.id) === String(targetId || ''))
+      : undefined;
     return uom?.uom_name || uomId?.uom_name || '-';
   };
 

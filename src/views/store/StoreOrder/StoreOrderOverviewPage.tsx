@@ -51,7 +51,13 @@ export default function StoreOrderOverviewPage() {
   const [emailModalOpen, setEmailModalOpen] = useState(false);
 
   useEffect(() => {
-    dropdownService.getProducts().then(setProducts).catch(console.error);
+    dropdownService
+      .getProducts()
+      .then((res: any) => {
+        const list = Array.isArray(res) ? res : (res?.data || res?.results || []);
+        setProducts(Array.isArray(list) ? list : []);
+      })
+      .catch(console.error);
   }, []);
 
   const { data: rawOrderData, isLoading: isOrderLoading } = useQuery({
@@ -220,7 +226,9 @@ export default function StoreOrderOverviewPage() {
   const getProductInfo = (prodId: any) => {
     const isObj = typeof prodId === 'object' && prodId !== null;
     const targetId = isObj ? prodId?.id : prodId;
-    const prod = products.find(p => String(p.id) === String(targetId || ''));
+    const prod = Array.isArray(products)
+      ? products.find(p => String(p.id) === String(targetId || ''))
+      : undefined;
     return {
       p_article_no: isObj ? (prodId.p_article_no || prodId.p_code) : (prod?.p_article_no || '-'),
       p_code: isObj ? (prodId.p_code || prodId.p_article_no || String(targetId || '-')) : (prod?.p_code || prod?.p_article_no || String(targetId || '-')),

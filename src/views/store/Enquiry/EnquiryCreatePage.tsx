@@ -58,6 +58,7 @@ import { useStore } from '@/store/useStore';
 import { useStoreEnquiryStore } from '@/store/useStoreEnquiryStore';
 import { toast } from 'sonner';
 import { resolveApprovalStatus } from '@/utils/approvalStatusUtils';
+import { productCatalogService } from '@/services/config/productCatalogService';
 import { motion } from 'motion/react';
 import { storeEnquiryService } from '@/services/store/storeServices';
 import { dropdownService } from '@/services/dropdownService';
@@ -204,6 +205,83 @@ export default function StoreEnquiryCreatePage() {
     const prodRes = dropdownsData?.prodRes;
     return Array.isArray(prodRes) ? prodRes : prodRes?.data || [];
   }, [dropdownsData?.prodRes]);
+
+  const uomLookup = React.useMemo(() => {
+    const rawList = dropdownsData?.uomRes;
+    const list = Array.isArray(rawList)
+      ? rawList
+      : (rawList?.data || rawList?.results || []);
+    const map = new Map<string, string>();
+    list.forEach((u: any) => {
+      const id = String(u.id ?? u.value ?? u.uom_id ?? '').trim();
+      const name = String(u.uom_name || u.name || u.uom_code || u.code || u.label || '').trim();
+      if (id && name) {
+        map.set(id, name);
+      }
+    });
+    return map;
+  }, [dropdownsData?.uomRes]);
+
+  const resolveUomValue = React.useCallback((rawVal: any): string => {
+    if (rawVal === undefined || rawVal === null || rawVal === '') return '';
+    if (typeof rawVal === 'object') {
+      const name = rawVal.uom_name || rawVal.name || rawVal.uom_code || rawVal.code || rawVal.label;
+      if (name) return String(name).trim();
+      if (rawVal.id !== undefined && rawVal.id !== null) {
+        return uomLookup.get(String(rawVal.id).trim()) || '';
+      }
+      return '';
+    }
+    const str = String(rawVal).trim();
+    if (!str) return '';
+    const mapped = uomLookup.get(str);
+    if (mapped) return mapped;
+    return isNaN(Number(str)) ? str : '';
+  }, [uomLookup]);
+
+  const resolveProductUom = React.useCallback((prod: any, fallbackProd?: any): string => {
+    const candidates = [
+      prod?.p_uom,
+      prod?.uom,
+      prod?.p_uom_id,
+      prod?.uom_id,
+      prod?.uom_name,
+      fallbackProd?.p_uom,
+      fallbackProd?.uom,
+      fallbackProd?.p_uom_id,
+      fallbackProd?.uom_id,
+      fallbackProd?.uom_name,
+      prod?.p_packing_quantity_uom,
+      fallbackProd?.p_packing_quantity_uom,
+    ];
+    for (const candidate of candidates) {
+      const resolved = resolveUomValue(candidate);
+      if (resolved) return resolved;
+    }
+    return '';
+  }, [resolveUomValue]);
+
+  const resolveProductPackage = React.useCallback((prod: any, fallbackProd?: any): string => {
+    const extractPkg = (source: any): string => {
+      if (!source) return '';
+      const qtyVal = source.p_packing_quantity ?? source.packing_quantity ?? source.p_packing_qty ?? source.packingQuantity;
+      if (qtyVal !== undefined && qtyVal !== null && String(qtyVal).trim() !== '') {
+        return String(qtyVal).trim();
+      }
+      if (typeof source.p_packing_type === 'object' && source.p_packing_type !== null) {
+        const typeName = source.p_packing_type.name || source.p_packing_type.label;
+        if (typeName) return String(typeName).trim();
+      } else if (typeof source.p_packing_type === 'string' && source.p_packing_type.trim() !== '') {
+        return source.p_packing_type.trim();
+      }
+      const uomOrPkg = source.p_packing_quantity_uom ?? source.p_packing_qty_uom ?? source.packingQuantityUom ?? source.package ?? source.p_package;
+      if (uomOrPkg !== undefined && uomOrPkg !== null && String(uomOrPkg).trim() !== '') {
+        return String(uomOrPkg).trim();
+      }
+      return '';
+    };
+    return extractPkg(prod) || extractPkg(fallbackProd) || '';
+  }, []);
 
   const products = React.useMemo(() => {
     return fullProducts.map((item: any) => {
@@ -373,24 +451,11 @@ export default function StoreEnquiryCreatePage() {
             const matchedProd = fullProducts.find((p: any) => String(p.id) === prodId);
             const prodObj = typeof det.ed_product_id === 'object' && det.ed_product_id !== null ? det.ed_product_id : matchedProd;
             const uomName =
-              (typeof prodObj?.p_uom === 'object' && prodObj?.p_uom !== null
-                ? prodObj.p_uom.uom_name || prodObj.p_uom.name
-                : typeof prodObj?.p_uom === 'string'
-                  ? prodObj.p_uom
-                  : '') ||
-              prodObj?.uom_name ||
-              prodObj?.p_packing_quantity_uom ||
-              matchedProd?.uom_name ||
-              matchedProd?.p_packing_quantity_uom ||
-              '';
+              resolveProductUom(prodObj, matchedProd) ||
+              resolveUomValue(det.ed_uom || det.uom);
             const pkgVal =
-              prodObj?.p_packing_quantity !== undefined && prodObj?.p_packing_quantity !== null
-                ? String(prodObj.p_packing_quantity)
-                : (matchedProd?.p_packing_quantity !== undefined && matchedProd?.p_packing_quantity !== null
-                  ? String(matchedProd.p_packing_quantity)
-                  : (matchedProd?.packing_quantity !== undefined && matchedProd?.packing_quantity !== null
-                    ? String(matchedProd.packing_quantity)
-                    : (prodObj?.p_packing_quantity != null ? String(prodObj.p_packing_quantity) : '')));
+              resolveProductPackage(prodObj, matchedProd) ||
+              (det.ed_packaging || det.package ? String(det.ed_packaging || det.package) : '');
             return {
               id: det.id,
               articleNo: prodId,
@@ -401,10 +466,31 @@ export default function StoreEnquiryCreatePage() {
             };
           });
           setValue('items', mappedItems);
+
+          // Fetch full product details for any item still missing UOM or Package
+          mappedItems.forEach((mappedItem: any, idx: number) => {
+            if (mappedItem.articleNo && (!mappedItem.uom || !mappedItem.package)) {
+              productCatalogService.getProductById(mappedItem.articleNo)
+                .then((res: any) => {
+                  const raw = res?.data?.results?.[0] || res?.data?.[0] || res?.data || res;
+                  const fetchedProd = Array.isArray(raw) ? raw[0] : raw;
+                  if (!fetchedProd) return;
+                  if (!mappedItem.uom) {
+                    const fetchedUom = resolveProductUom(fetchedProd);
+                    if (fetchedUom) setValue(`items.${idx}.uom` as any, fetchedUom);
+                  }
+                  if (!mappedItem.package) {
+                    const fetchedPkg = resolveProductPackage(fetchedProd);
+                    if (fetchedPkg) setValue(`items.${idx}.package` as any, fetchedPkg);
+                  }
+                })
+                .catch(() => {});
+            }
+          });
         }
       }
     }
-  }, [enquiryRes, isEdit, setValue, fullProducts, id, navigate]);
+  }, [enquiryRes, isEdit, setValue, fullProducts, id, navigate, resolveProductUom, resolveProductPackage, resolveUomValue]);
 
   const updateMutation = useMutation({
     mutationFn: (payload: any) => storeEnquiryService.update(id!, payload),
@@ -834,32 +920,50 @@ export default function StoreEnquiryCreatePage() {
                             }
                             const article = fullProducts.find(a => String(a.id) === String(val));
                             if (article) {
-                              setValue(`items.${index}.articleNo` as any, String(article.id), { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                              const selectedId = String(article.id);
+                              setValue(`items.${index}.articleNo` as any, selectedId, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
 
-                              // UOM: show uom_name from p_uom key
-                              const uomName =
-                                (typeof article.p_uom === 'object' && article.p_uom !== null
-                                  ? article.p_uom.uom_name || article.p_uom.name
-                                  : typeof article.p_uom === 'string'
-                                    ? article.p_uom
-                                    : '') ||
-                                article.uom_name ||
-                                article.p_packing_quantity_uom ||
-                                '';
+                              const uomName = resolveProductUom(article);
                               setValue(`items.${index}.uom` as any, uomName, { shouldValidate: true, shouldDirty: true });
 
-                              // Package: map p_packing_quantity
-                              const pkgVal =
-                                article.p_packing_quantity !== undefined && article.p_packing_quantity !== null
-                                  ? String(article.p_packing_quantity)
-                                  : (article.packing_quantity !== undefined && article.packing_quantity !== null
-                                    ? String(article.packing_quantity)
-                                    : '');
+                              const pkgVal = resolveProductPackage(article);
                               setValue(`items.${index}.package` as any, pkgVal, { shouldValidate: true, shouldDirty: true });
 
-                              // Specifications: show p_description
                               const specVal = article.p_description || article.description || '';
                               setValue(`items.${index}.description` as any, specVal, { shouldValidate: true, shouldDirty: true });
+
+                              // If dropdown product payload lacks UOM, Package, or Specifications, fetch full product record
+                              if (!uomName || !pkgVal || !specVal) {
+                                productCatalogService.getProductById(article.id)
+                                  .then((res: any) => {
+                                    if (String(watch(`items.${index}.articleNo`)) !== selectedId) return;
+                                    const raw = res?.data?.results?.[0] || res?.data?.[0] || res?.data || res;
+                                    const fetchedProd = Array.isArray(raw) ? raw[0] : raw;
+                                    if (!fetchedProd) return;
+
+                                    if (!uomName) {
+                                      const resolvedUom = resolveProductUom(fetchedProd, article);
+                                      if (resolvedUom) {
+                                        setValue(`items.${index}.uom` as any, resolvedUom, { shouldValidate: true, shouldDirty: true });
+                                      }
+                                    }
+                                    if (!pkgVal) {
+                                      const resolvedPkg = resolveProductPackage(fetchedProd, article);
+                                      if (resolvedPkg) {
+                                        setValue(`items.${index}.package` as any, resolvedPkg, { shouldValidate: true, shouldDirty: true });
+                                      }
+                                    }
+                                    if (!specVal) {
+                                      const resolvedSpec = fetchedProd.p_description || fetchedProd.description || '';
+                                      if (resolvedSpec) {
+                                        setValue(`items.${index}.description` as any, resolvedSpec, { shouldValidate: true, shouldDirty: true });
+                                      }
+                                    }
+                                  })
+                                  .catch((err) => {
+                                    console.error('Failed to fetch full product details', err);
+                                  });
+                              }
 
                               // In the first the quantity is 0.0, keep existing user entered quantity if already set
                               const currentQty = watch(`items.${index}.quantity`);

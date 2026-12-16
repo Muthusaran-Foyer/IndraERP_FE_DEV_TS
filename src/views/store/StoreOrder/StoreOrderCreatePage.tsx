@@ -1950,7 +1950,7 @@ export default function StoreOrderCreatePage() {
 
       {/* Specifications Modal */}
       <Dialog open={specModalOpen} onOpenChange={setSpecModalOpen}>
-        <DialogContent className="max-w-3xl bg-white dark:bg-slate-900 p-0 overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl">
+        <DialogContent showCloseButton={false} className="max-w-3xl bg-white dark:bg-slate-900 p-0 overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl">
           <div className="bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center">
