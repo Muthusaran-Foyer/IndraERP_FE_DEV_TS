@@ -199,6 +199,7 @@ export const resolveApprovalStatus = (item: any): ApprovalStatusDisplay => {
   // 2. If approvalflow is true -> evaluate approvalstatus
   if (typeof rawStatus === 'string' && rawStatus.trim()) {
     const s = rawStatus.toUpperCase().trim();
+    if (AUTO_OR_DEFAULT_APPROVAL_RE.test(s)) return 'Auto Approved';
     if (s === 'APPROVAL' || s === 'APPROVED' || s.includes('APPROV')) return 'Approved';
     if (s === 'REJECTED' || s.includes('REJECT')) return 'Rejected';
     if (s.includes('CANCEL')) return 'Cancelled';
@@ -486,9 +487,20 @@ export const getApprovalFlowState = (item: any): ApprovalFlowState => {
   const rawStatus = String(extractedRawStatus || '').toUpperCase().trim();
   const isCancelled = isDeleted || rawStatus === 'CANCELLED' || rawStatus === 'CANCELED' || rawStatus.includes('CANCEL');
   const isRejected = !isCancelled && (rawStatus === 'REJECTED' || rawStatus.includes('REJECT'));
+  if (!isCancelled && !isRejected && AUTO_OR_DEFAULT_APPROVAL_RE.test(rawStatus)) {
+    return {
+      isApprovalFlow: false,
+      approvalStatus: 'Auto Approved',
+      isApproved: true,
+      isPending: false,
+      isRejected: false,
+      isCancelled: false,
+      isEditAllowed: true,
+      canCancel: false,
+    };
+  }
   const isApproved = !isCancelled && !isRejected && (
     rawStatus === 'APPROVED' || rawStatus === 'APPROVAL' ||
-    rawStatus === 'AUTO APPROVED' || rawStatus === 'AUTO APPROVAL' || rawStatus === 'AUTOAPPROVAL' ||
     rawStatus.includes('APPROV')
   );
   const isNullStatus = !rawStatus;

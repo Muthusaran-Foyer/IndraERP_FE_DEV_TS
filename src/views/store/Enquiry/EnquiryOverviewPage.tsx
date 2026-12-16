@@ -40,7 +40,7 @@ import { storeEnquiryService } from '@/services/store/storeServices';
 import { StoreTransactionWorkflowTimeline } from '@/components/store/StoreTransactionWorkflowTimeline';
 import { GenerateRFQModal } from '@/components/store/GenerateRFQModal';
 import { EmailCustomerModal } from '@/components/store/EmailCustomerModal';
-import { resolveApprovalStatus, getApprovalStampStyle, StatusStamp } from '@/utils/approvalStatusUtils';
+import { resolveApprovalStatus, getApprovalStampStyle, StatusStamp, getStoreApprovalFlowState } from '@/utils/approvalStatusUtils';
 import { DocumentApprovalStatusTab, useDocumentApprovalStatus } from '@/components/approvals/DocumentApprovalStatusTab';
 import { resolveDocumentTransactionCode } from '@/utils/agencyTransactionUtils';
 
@@ -228,12 +228,8 @@ export default function StoreEnquiryOverviewPage() {
     );
   }
 
-  const rawFlow = rawEnq?.approvalflow ?? rawEnq?.approval_flow ?? rawEnq?.e_approvalflow;
-  const isApprovalFlow = rawFlow === true || rawFlow === 'true' || rawFlow === 1 || rawFlow === '1';
-  const rawStatus = String(rawEnq?.approvalstatus ?? rawEnq?.approvalStatus ?? rawEnq?.status ?? '').toUpperCase().trim();
-  const isCancelled = enquiry.status === 'Cancelled' || rawStatus === 'CANCELLED' || rawStatus.includes('CANCEL');
-  const isEditDisabled = !isCancelled;
-  const canCancel = isApprovalFlow && (enquiry.status === 'Pending' || enquiry.status === 'Approved' || enquiry.status === 'Approval' || rawStatus === 'PENDING' || rawStatus === 'APPROVED' || rawStatus === 'APPROVAL');
+  const { isEditAllowed, canCancel, isPending } = getStoreApprovalFlowState(rawEnq || enquiry);
+  const isEditDisabled = !isEditAllowed;
 
   return (
     <div className="p-2 sm:p-4 md:p-6 space-y-4 sm:space-y-6 max-w-[1600px] mx-auto animate-in fade-in duration-500">
@@ -296,10 +292,10 @@ export default function StoreEnquiryOverviewPage() {
                   disabled={isEditDisabled}
                   onClick={() => {
                     if (isEditDisabled) {
-                      if (enquiry.status === 'Auto Approved' || !isApprovalFlow) {
-                        toast.error("Enquiry is auto approved. Editing is disabled.");
+                      if (isPending) {
+                        toast.error("Editing is restricted while enquiry is pending approval. Cancel the enquiry to make edits.");
                       } else {
-                        toast.error("Editing is restricted while enquiry is under approval. Cancel the enquiry to make edits.");
+                        toast.error("Enquiry is approved. Cancel the enquiry to make edits.");
                       }
                       return;
                     }

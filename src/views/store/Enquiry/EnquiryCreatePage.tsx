@@ -57,7 +57,7 @@ import {
 import { useStore } from '@/store/useStore';
 import { useStoreEnquiryStore } from '@/store/useStoreEnquiryStore';
 import { toast } from 'sonner';
-import { resolveApprovalStatus } from '@/utils/approvalStatusUtils';
+import { getStoreApprovalFlowState } from '@/utils/approvalStatusUtils';
 import { productCatalogService } from '@/services/config/productCatalogService';
 import { motion } from 'motion/react';
 import { storeEnquiryService } from '@/services/store/storeServices';
@@ -419,22 +419,16 @@ export default function StoreEnquiryCreatePage() {
         : (enquiryRes?.data?.results?.[0] || enquiryRes?.results?.[0] || enquiryRes?.data || enquiryRes);
 
       if (enq && typeof enq === 'object') {
-        const approval = resolveApprovalStatus(enq);
-        const rawStatus = String(enq?.approvalstatus ?? enq?.approvalStatus ?? enq?.approval_status ?? enq?.e_approvalstatus ?? enq?.status ?? '').toUpperCase().trim();
-        const isCancelled = approval === 'Cancelled' || rawStatus === 'CANCELLED' || rawStatus.includes('CANCEL');
+        const { isEditAllowed, isPending } = getStoreApprovalFlowState(enq);
 
-        // Only restrict if NOT cancelled
-        if (!isCancelled) {
-          if (approval === 'Approved' || approval === 'Approval' || approval === 'Auto Approved' || approval === 'Autoapproval') {
-            toast.error("Enquiry is approved. Editing is disabled.");
-            navigate(`/store/enquiry/overview/${id}`);
-            return;
-          }
-          if (approval === 'Pending') {
+        if (!isEditAllowed) {
+          if (isPending) {
             toast.error("Editing is restricted while enquiry is pending approval. Please cancel the enquiry to make edits.");
-            navigate(`/store/enquiry/overview/${id}`);
-            return;
+          } else {
+            toast.error("Enquiry is approved. Editing is disabled.");
           }
+          navigate(`/store/enquiry/overview/${id}`);
+          return;
         }
 
         setValue('enquiryCode', enq.e_code || enq.enquiry_code || enq.enquiryCode || '');

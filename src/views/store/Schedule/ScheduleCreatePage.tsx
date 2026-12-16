@@ -859,7 +859,10 @@ export default function StoreScheduleCreatePage() {
   }, [isEdit, storeOrders, companies, watchOrderNo, watchCustomer, setValue]);
 
   const updateMutation = useMutation({
-    mutationFn: (payload: any) => storeScheduleService.update(id!, payload),
+    mutationFn: (payload: any) => {
+      const targetId = rawSchRef.current?.id ?? id!;
+      return storeScheduleService.update(targetId, payload);
+    },
     onSuccess: () => {
       toast.success('Store Delivery Schedule updated successfully!');
       queryClient.invalidateQueries({ queryKey: ['storeSchedules'] });

@@ -48,7 +48,7 @@ const translations: Record<Language, TranslationSchema> = {
     vatId: "Customer Vat-ID.",
     date: "Date",
     confirmationNo: "Confirmation No",
-    orderNo: "Order No",
+    orderNo: "Orderno",
     invoice: "Invoice",
     invoiceNoPrefix: "Invoice No",
     sNo: "S.No",
@@ -789,7 +789,7 @@ export default function StoreOneManyInvoicePrintPage() {
                         >
                           <span>
                             {taxPercent > 0
-                              ? `${taxPercent}% ${language === "de" ? "USt." : "Vat"}`
+                              ? `${Number(taxPercent)}% ${language === "de" ? "USt." : "Vat"}`
                               : language === "de"
                                 ? "0% USt."
                                 : "0% Vat"}

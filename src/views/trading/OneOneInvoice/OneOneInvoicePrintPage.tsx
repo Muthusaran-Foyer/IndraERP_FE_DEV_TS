@@ -20,6 +20,7 @@ type TranslationSchema = {
   customerCode: string;
   shipmentNo: string;
   vatId: string;
+  processedBy: string;
   date: string;
   confirmationNo: string;
   orderNo: string;
@@ -48,9 +49,10 @@ const translations: Record<Language, TranslationSchema> = {
     customerCode: "Customer Code",
     shipmentNo: "Shipment No",
     vatId: "Customer Vat-ID.",
+    processedBy: "Processed by",
     date: "Date",
-    confirmationNo: "Confirmation No",
-    orderNo: "Order No",
+    confirmationNo: "Orderconfirmation No",
+    orderNo: "Customer OrderNo",
     invoice: "Invoice",
     invoiceNoPrefix: "Invoice No",
     sNo: "S.No",
@@ -79,6 +81,7 @@ const translations: Record<Language, TranslationSchema> = {
     customerCode: "Kunden Nr",
     shipmentNo: "Versand Nr",
     vatId: "KD. USt-IdNr.",
+    processedBy: "Bearbeitet von",
     date: "Datum",
     confirmationNo: "Auftragsbestätigung Nr",
     orderNo: "Kunden Bestellung Nr",
@@ -252,9 +255,22 @@ export default function OneOneInvoicePrintPage() {
   const customerStreet = customerObj?.com_street || "";
   const customerCity = customerObj?.com_city || "";
   const customerZip = customerObj?.com_zip || "";
-  const customerCountry = typeof customerObj?.com_country === 'object' && customerObj?.com_country !== null
-    ? (customerObj.com_country.name || customerObj.com_country.country_name || customerObj.com_country.code || '')
-    : (customerObj?.com_country ? String(customerObj.com_country) : "");
+  const customerCountry = useMemo(() => {
+    const raw = customerObj?.com_country;
+    const val = typeof raw === 'object' && raw !== null
+      ? (raw.name || raw.country_name || raw.code || '')
+      : (raw ? String(raw).trim() : '');
+    if (!val) return '';
+    if (/^[A-Za-z]{2}$/.test(val)) {
+      try {
+        const displayNames = new Intl.DisplayNames(['en'], { type: 'region' });
+        return displayNames.of(val.toUpperCase()) || val;
+      } catch {
+        return val;
+      }
+    }
+    return val;
+  }, [customerObj]);
   const customerAddress = customerObj?.com_address || invoiceObj?.otoi_customer_address || shipmentObj?.s_customer_address || "";
 
   const vatId = customerObj?.com_vat_id || customerObj?.vat_id || customerObj?.com_ustid || invoiceObj?.otoi_vat_id || shipmentObj?.s_vat_id || "-";
@@ -299,19 +315,19 @@ export default function OneOneInvoicePrintPage() {
     );
   }, [shipmentObj, invoiceObj]);
 
-  const confirmationNo =
+  const orderNo =
     invoiceObj?.order_id?.so_code ||
-    invoiceObj?.order_id?.so_sup_scno ||
     orderObj?.so_code ||
-    invoiceObj?.otoi_order_confirmation_no ||
+    invoiceObj?.otoi_order_no ||
     shipmentObj?.s_order_code ||
     "-";
 
-  const orderNo =
+  const confirmationNo =
     invoiceObj?.order_id?.customer_po_no ||
     invoiceObj?.order_id?.so_cus_pono ||
     orderObj?.customer_po_no ||
     orderObj?.so_cus_pono ||
+    invoiceObj?.otoi_order_confirmation_no ||
     invoiceObj?.otoi_customer_po_no ||
     invoiceObj?.otoi_customer_po ||
     shipmentObj?.s_customer_po_no ||
@@ -475,52 +491,54 @@ export default function OneOneInvoicePrintPage() {
               ? Number(matchedOD.total)
               : calculatedTotal));
 
+        const cleanDescVal = (v: any) => {
+          const s = v !== undefined && v !== null ? String(v).trim() : '';
+          return !s || s === '0' || s === '-' ? '' : s;
+        };
+
         const productName =
-          item.product_id?.p_name ||
-          item.product_name ||
-          item.otoid_description ||
-          item.sd_product_id_details?.p_name ||
-          matchedOD?.product_id?.p_name ||
-          matchedOD?.od_article_name ||
-          item.description ||
+          cleanDescVal(item.product_id?.p_description) ||
+          cleanDescVal(item.sd_product_id_details?.p_description) ||
+          cleanDescVal(matchedOD?.product_id?.p_description) ||
+          cleanDescVal(item.product_id?.p_name) ||
+          cleanDescVal(item.product_name) ||
+          cleanDescVal(item.otoid_description) ||
+          cleanDescVal(item.sd_product_id_details?.p_name) ||
+          cleanDescVal(matchedOD?.product_id?.p_name) ||
+          cleanDescVal(matchedOD?.od_article_name) ||
+          cleanDescVal(item.description) ||
           "-";
 
         const materialStr =
-          item.design_detail ||
-          item.material ||
-          item.otoid_material ||
-          item.sd_order_detail_id_details?.design_detail ||
-          matchedOD?.design_detail ||
-          item.sd_product_id_details?.p_description ||
-          matchedOD?.order_description ||
-          item.order_description ||
-          item.sd_design_no ||
-          item.design_no ||
+          cleanDescVal(item.design_detail) ||
+          cleanDescVal(item.material) ||
+          cleanDescVal(item.otoid_material) ||
+          cleanDescVal(item.sd_order_detail_id_details?.design_detail) ||
+          cleanDescVal(matchedOD?.design_detail) ||
+          cleanDescVal(item.sd_design_no) ||
+          cleanDescVal(item.design_no) ||
           "-";
 
         const remarksStr =
-          item.remarks ||
-          item.customer_des ||
-          item.warp ||
-          item.otoid_remarks ||
-          item.otoid_warp ||
-          item.sd_remarks ||
-          item.sh_remarks ||
-          item.sd_schedule_id_details?.sh_remarks ||
-          item.sd_order_detail_id_details?.customer_des ||
-          item.sd_order_detail_id_details?.order_description ||
-          matchedOD?.customer_des ||
-          matchedOD?.order_description ||
-          matchedOD?.remarks ||
-          matchedOD?.warp ||
-          item.order_description ||
-          item.sd_product_id_details?.p_description ||
-          item.design_detail ||
+          cleanDescVal(item.remarks) ||
+          cleanDescVal(item.customer_des) ||
+          cleanDescVal(item.warp) ||
+          cleanDescVal(item.otoid_remarks) ||
+          cleanDescVal(item.otoid_warp) ||
+          cleanDescVal(item.sd_remarks) ||
+          cleanDescVal(item.sd_order_detail_id_details?.customer_des) ||
+          cleanDescVal(matchedOD?.customer_des) ||
+          cleanDescVal(matchedOD?.remarks) ||
+          cleanDescVal(matchedOD?.warp) ||
           "-";
 
         const uomStr =
           item.product_id?.p_uom?.uom_name ||
+          item.product_id?.p_uom?.name ||
+          item.sd_product_id_details?.p_uom?.uom_name ||
+          matchedOD?.product_id?.p_uom?.uom_name ||
           item.uom ||
+          item.uom_name ||
           item.sd_uom ||
           item.otoid_uom ||
           item.sd_order_detail_id_details?.uom ||
@@ -654,9 +672,67 @@ export default function OneOneInvoicePrintPage() {
   </tr>
 </table>`;
 
+  const printTimestamp = useMemo(() => {
+    const now = new Date();
+    return now.toLocaleString('en-US', {
+      month: 'numeric',
+      day: 'numeric',
+      year: '2-digit',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  }, []);
+
+  const logoSrc = useMemo(() => {
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      return `${window.location.origin}/textiles.png`;
+    }
+    return '/textiles.png';
+  }, []);
+
+  const escapedPrintTimestamp = printTimestamp.replace(/"/g, '\\"');
+  const escapedInvoiceNo = String(invoiceNo || '').replace(/"/g, '\\"');
+
+  const paginatedProducts = useMemo(() => {
+    if (!products || products.length === 0) return [[]];
+    const pages: any[][] = [];
+    let currentPage: any[] = [];
+    let usedLines = 0;
+
+    const estimateLines = (p: any) => {
+      const fullText = [
+        p.description,
+        p.material && p.material !== '-' && p.material !== p.description ? p.material : '',
+        p.warp && p.warp !== '-' && p.warp !== p.material && p.warp !== p.description ? p.warp : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return Math.max(2, Math.ceil(fullText.length / 55) + 1);
+    };
+
+    products.forEach((prod) => {
+      const rowLines = estimateLines(prod);
+      const maxLines = pages.length === 0 ? 22 : 40;
+      if (currentPage.length > 0 && usedLines + rowLines > maxLines) {
+        pages.push(currentPage);
+        currentPage = [prod];
+        usedLines = rowLines;
+      } else {
+        currentPage.push(prod);
+        usedLines += rowLines;
+      }
+    });
+
+    if (currentPage.length > 0) {
+      pages.push(currentPage);
+    }
+    return pages;
+  }, [products]);
+
   const footerHtml = useMemo(() => {
     const rawFooter = printTemplate?.footer_template;
-    if (rawFooter && rawFooter.replace(/<[^>]*>/g, '').trim().length > 0) {
+    if (rawFooter && rawFooter.replace(/<[^>]*>/g, '').trim().length > 0 && !rawFooter.includes('61462')) {
       return rawFooter;
     }
     return defaultFooterHtml;
@@ -735,9 +811,224 @@ export default function OneOneInvoicePrintPage() {
             </button>
           </div>
 
-          {/* INVOICE PAPER */}
-          <div className="invoice-paper bg-white relative border-0 shadow-none flex flex-row">
+          {/* SCREEN PREVIEW (Paginated A4 pages with footer on every page) */}
+          <div className="print:hidden space-y-6">
+            {paginatedProducts.map((pageRows, pageIdx) => {
+              const isFirstPage = pageIdx === 0;
+              const isLastPage = pageIdx === paginatedProducts.length - 1;
+              return (
+                <div
+                  key={`preview-page-${pageIdx}`}
+                  className="bg-white border border-slate-200 shadow-sm flex flex-col min-h-[1060px]"
+                >
+                  {/* TOP HEADER (Date/Time left, Doc No center) */}
+                  <div className="flex items-center justify-between px-[14px] pt-2 pb-1 text-[10px] text-black">
+                    <span>{printTimestamp}</span>
+                    <span className="font-medium">{invoiceNo}</span>
+                    <span className="w-[90px]" />
+                  </div>
 
+                  <div className="flex flex-row flex-1">
+                    {/* LEFT SIDEBAR */}
+                    <aside
+                      className="my-[10px] ml-[10px] flex w-[82px] min-w-[60px] items-center justify-center bg-[#e7f0f6] text-[28px] font-bold tracking-[4px] text-[#0876b8] select-none"
+                      style={{
+                        writingMode: "vertical-rl",
+                        transform: "rotate(180deg)",
+                      }}
+                    >
+                      <span>EUROTEXTILES</span>
+                    </aside>
+
+                    {/* MAIN PAGE CONTENT */}
+                    <main className="min-w-0 flex-1 flex flex-col px-[14px] sm:px-[20px] pt-[14px] pb-[12px] text-black">
+                      {isFirstPage && (
+                        <>
+                          <section className="relative flex flex-row items-start justify-between gap-4 pb-2">
+                            <div className="max-w-[55%] text-[12px] leading-[17px] font-semibold text-black">
+                              <div className="underline text-[12.5px] font-bold mb-0.5">
+                                Eurotextiles GmbH &amp; Co. KG, Frankfurter straße 63-69, 65760
+                              </div>
+                              {customerName && <div className="font-bold">{customerName}</div>}
+                              <div className="whitespace-pre-line font-normal text-[12px] mt-0.5 leading-[17px]">
+                                {customerStreet && <div>{customerStreet},</div>}
+                                {(customerZip || customerCity) ? (
+                                  <div>
+                                    {[customerZip, customerCity].filter(Boolean).join("  ")},
+                                  </div>
+                                ) : customerAddress ? (
+                                  <div>{customerAddress}</div>
+                                ) : null}
+                                {customerCountry && <div>{customerCountry}.</div>}
+                              </div>
+                            </div>
+
+                            <div className="flex flex-col items-end w-full sm:w-[420px]">
+                              <div className="shrink-0 mb-3 justify-end flex">
+                                <img
+                                  src={logoSrc}
+                                  alt="Eurotextiles Logo"
+                                  loading="eager"
+                                  className="h-[55px] max-w-[220px] object-contain"
+                                />
+                              </div>
+                              <div className="w-full text-[12px] space-y-[1px] text-black">
+                                <InfoRow label={t.customerCode} value={customerCode} />
+                                <InfoRow label={t.vatId} value={vatId} />
+                                <InfoRow label={t.date} value={invoiceDate} />
+                                <InfoRow label={t.orderNo} value={orderNo} />
+                                <InfoRow label={t.confirmationNo} value={confirmationNo} />
+                              </div>
+                            </div>
+                          </section>
+
+                          <h1 className="my-[16px] mb-[8px] text-center text-[24px] sm:text-[26px] font-bold text-black tracking-normal">
+                            {t.invoice}
+                          </h1>
+
+                          <div className="text-[12px] mb-[10px] font-bold text-black">
+                            {t.invoiceNoPrefix}: <b className="font-bold text-black">{invoiceNo}</b>
+                          </div>
+                        </>
+                      )}
+
+                      {/* TABLE */}
+                      <div className="w-full my-1">
+                        <table className="w-full table-fixed border-collapse text-[12px] text-black border border-black">
+                          <thead>
+                            <tr className="bg-white">
+                              <th className="w-[45px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
+                                {t.sNo}
+                              </th>
+                              <th colSpan={2} className="w-[110px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
+                                {t.quantity}
+                              </th>
+                              <th className="border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
+                                {t.productDescription}
+                              </th>
+                              <th className="w-[85px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
+                                {t.price}
+                              </th>
+                              <th className="w-[105px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
+                                {t.total}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pageRows.length > 0 ? (
+                              pageRows.map((product) => (
+                                <tr key={product.no}>
+                                  <td className="border border-black p-[5px] text-left align-top leading-[17px] whitespace-nowrap font-normal text-black">
+                                    {product.no}
+                                  </td>
+                                  <td className="w-[68px] border border-black p-[5px] text-right align-top leading-[17px] whitespace-nowrap font-normal text-black">
+                                    {product.quantity}
+                                  </td>
+                                  <td className="w-[42px] border border-black p-[5px] text-center align-top leading-[17px] whitespace-nowrap font-normal text-black">
+                                    {product.uom || "Mtrs"}
+                                  </td>
+                                  <td className="border border-black p-[5px] px-[8px] align-top text-left leading-[17px] break-words whitespace-normal overflow-hidden text-black">
+                                    <div className="font-normal text-[12px] text-black leading-[17px] break-words">
+                                      {product.description}
+                                      {product.material && product.material !== "-" && product.material !== product.description
+                                        ? ` ${product.material}`
+                                        : ""}
+                                    </div>
+                                    {product.warp && product.warp !== "-" && product.warp !== product.material && product.warp !== product.description && (
+                                      <div className="text-[12px] font-normal text-black leading-[17px] break-words mt-[2px]">
+                                        {product.warp}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="border border-black p-[5px] text-right align-top leading-[17px] whitespace-nowrap font-normal text-black">
+                                    {product.price}
+                                  </td>
+                                  <td className="border border-black p-[5px] text-right align-top leading-[17px] whitespace-nowrap font-normal text-black">
+                                    {product.total}
+                                  </td>
+                                </tr>
+                              ))
+                            ) : (
+                              <tr>
+                                <td colSpan={6} className="border border-black p-[12px] text-center text-slate-500 font-medium">
+                                  No products found in invoice.
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                          {isLastPage && (
+                            <tfoot>
+                              <tr>
+                                <td colSpan={5} className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] font-bold text-left text-black">
+                                  {t.netValue}
+                                </td>
+                                <td className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] text-right font-bold text-black whitespace-nowrap">
+                                  {netValueStr}
+                                </td>
+                              </tr>
+                              <tr>
+                                <td colSpan={5} className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] font-bold text-left text-black">
+                                  <span>
+                                    {taxAmountNum > 0
+                                      ? `${invoiceObj?.otoi_tax_per || 19}% ${language === 'de' ? 'USt.' : 'Vat'}`
+                                      : (language === 'de' ? '0% USt.' : '0% Vat')}
+                                  </span>
+                                  {(!taxAmountNum || taxAmountNum === 0) && (
+                                    <span className="font-normal text-[11px] ml-2 sm:ml-4">
+                                      {t.taxFree}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] text-right font-bold text-black whitespace-nowrap">
+                                  {taxStr}
+                                </td>
+                              </tr>
+                              <tr>
+                                <td colSpan={5} className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] font-bold text-left text-black">
+                                  {t.totalSum}
+                                </td>
+                                <td className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] text-right font-bold text-black whitespace-nowrap">
+                                  {totalValueStr}
+                                </td>
+                              </tr>
+                            </tfoot>
+                          )}
+                        </table>
+                      </div>
+
+                      {isLastPage && (
+                        <section className="mt-4 mb-4 text-[10px] leading-[15px] font-normal text-black space-y-1.5">
+                          {paymentTerms && (
+                            <p className="my-[3px] text-[11px] leading-[16px]"><b className="font-bold">{t.paymentTerms} :</b> {paymentTerms}</p>
+                          )}
+                          {deliveryTerms && (
+                            <p className="my-[3px] text-[11px] leading-[16px]"><b className="font-bold">{t.deliveryTerms}:</b> {deliveryTerms}</p>
+                          )}
+                          <p className="my-[4px]">{t.terms0}</p>
+                          <p className="my-[4px]">{t.terms1}</p>
+                          <p className="my-[4px]">{t.terms2}</p>
+                          <p className="my-[4px]">{t.terms3}</p>
+                        </section>
+                      )}
+
+                      {/* FOOTER ON EVERY PREVIEW PAGE */}
+                      <div className="mt-auto pt-4">
+                        <div dangerouslySetInnerHTML={{ __html: footerHtml }} />
+                        <div className="text-right text-[10px] text-black mt-2">
+                          {pageIdx + 1}/{paginatedProducts.length}
+                        </div>
+                      </div>
+                    </main>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* INVOICE PAPER (Print layout) */}
+          <div className="invoice-paper hidden print:flex bg-white relative border-0 shadow-none flex-col">
+
+            <div className="flex flex-row flex-1">
             {/* LEFT SIDEBAR */}
             <aside
               className="
@@ -775,15 +1066,16 @@ export default function OneOneInvoicePrintPage() {
                       Eurotextiles GmbH &amp; Co. KG, Frankfurter straße 63-69, 65760
                     </div>
                     {customerName && <div className="font-bold">{customerName}</div>}
-                    <div className="whitespace-pre-line font-normal text-[11.5px] mt-0.5">
-                      {customerStreet && <div>{customerStreet}</div>}
-                      {(customerCity || customerZip || customerCountry) ? (
+                    <div className="whitespace-pre-line font-normal text-[12px] mt-0.5 leading-[17px]">
+                      {customerStreet && <div>{customerStreet},</div>}
+                      {(customerZip || customerCity) ? (
                         <div>
-                          {[customerCity, customerZip, customerCountry].filter(Boolean).join(", ")}
+                          {[customerZip, customerCity].filter(Boolean).join("  ")},
                         </div>
                       ) : customerAddress ? (
                         <div>{customerAddress}</div>
                       ) : null}
+                      {customerCountry && <div>{customerCountry}.</div>}
                     </div>
                   </div>
 
@@ -791,18 +1083,18 @@ export default function OneOneInvoicePrintPage() {
                   <div className="flex flex-col items-end w-full sm:w-[420px]">
                     <div className="invoice-logo shrink-0 mb-3 justify-end flex">
                       <img
-                        src="/textiles.png"
+                        src={logoSrc}
                         alt="Eurotextiles Logo"
+                        loading="eager"
                         className="h-[55px] max-w-[220px] object-contain"
                       />
                     </div>
                     <div className="w-full text-[12px] space-y-[1px] text-black">
                       <InfoRow label={t.customerCode} value={customerCode} />
-                      <InfoRow label={t.shipmentNo} value={shipmentNo} />
                       <InfoRow label={t.vatId} value={vatId} />
                       <InfoRow label={t.date} value={invoiceDate} />
-                      <InfoRow label={t.confirmationNo} value={confirmationNo} />
                       <InfoRow label={t.orderNo} value={orderNo} />
+                      <InfoRow label={t.confirmationNo} value={confirmationNo} />
                     </div>
                   </div>
                 </section>
@@ -822,19 +1114,19 @@ export default function OneOneInvoicePrintPage() {
                   <table className="invoice-table w-full table-fixed border-collapse text-[12px] text-black border border-black">
                     <thead>
                       <tr className="bg-white">
-                        <th className="w-[50px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
+                        <th className="w-[45px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
                           {t.sNo}
                         </th>
-                        <th className="w-[95px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
+                        <th colSpan={2} className="w-[110px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
                           {t.quantity}
                         </th>
                         <th className="border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
                           {t.productDescription}
                         </th>
-                        <th className="w-[90px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
+                        <th className="w-[85px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
                           {t.price}
                         </th>
-                        <th className="w-[115px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
+                        <th className="w-[105px] border border-black p-[5px] text-center font-bold text-[12px] leading-[17px] text-black">
                           {t.total}
                         </th>
                       </tr>
@@ -844,23 +1136,24 @@ export default function OneOneInvoicePrintPage() {
                       {products.length > 0 ? (
                         products.map((product) => (
                           <tr key={product.no}>
-                            <td className="border border-black p-[5px] text-center align-top leading-[17px] whitespace-nowrap font-normal text-black">
+                            <td className="border border-black p-[5px] text-left align-top leading-[17px] whitespace-nowrap font-normal text-black">
                               {product.no}
                             </td>
-                            <td className="border border-black p-[5px] text-center align-top leading-[17px] whitespace-nowrap font-normal text-black">
-                              {product.quantity} {product.uom || "Pcs"}
+                            <td className="w-[68px] border border-black p-[5px] text-right align-top leading-[17px] whitespace-nowrap font-normal text-black">
+                              {product.quantity}
+                            </td>
+                            <td className="w-[42px] border border-black p-[5px] text-center align-top leading-[17px] whitespace-nowrap font-normal text-black">
+                              {product.uom || "Mtrs"}
                             </td>
                             <td className="border border-black p-[5px] px-[8px] align-top text-left leading-[17px] break-words whitespace-normal overflow-hidden text-black">
-                              <div className="font-normal text-[12px] text-black mb-[2px] leading-[17px] break-words">
+                              <div className="font-normal text-[12px] text-black leading-[17px] break-words">
                                 {product.description}
+                                {product.material && product.material !== "-" && product.material !== product.description
+                                  ? ` ${product.material}`
+                                  : ""}
                               </div>
-                              {product.material && product.material !== "-" && product.material !== product.description && (
-                                <div className="text-[12px] font-normal text-black mb-[2px] leading-[17px] break-words whitespace-pre-line">
-                                  {product.material}
-                                </div>
-                              )}
                               {product.warp && product.warp !== "-" && product.warp !== product.material && product.warp !== product.description && (
-                                <div className="text-[12px] font-normal text-black leading-[17px] break-words">
+                                <div className="text-[12px] font-normal text-black leading-[17px] break-words mt-[2px]">
                                   {product.warp}
                                 </div>
                               )}
@@ -875,7 +1168,7 @@ export default function OneOneInvoicePrintPage() {
                         ))
                       ) : (
                         <tr>
-                          <td colSpan={5} className="border border-black p-[12px] text-center text-slate-500 font-medium">
+                          <td colSpan={6} className="border border-black p-[12px] text-center text-slate-500 font-medium">
                             No products found in invoice.
                           </td>
                         </tr>
@@ -885,7 +1178,7 @@ export default function OneOneInvoicePrintPage() {
                     <tfoot>
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] font-bold text-left text-black"
                         >
                           {t.netValue}
@@ -896,7 +1189,7 @@ export default function OneOneInvoicePrintPage() {
                       </tr>
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] font-bold text-left text-black"
                         >
                           <span>
@@ -916,7 +1209,7 @@ export default function OneOneInvoicePrintPage() {
                       </tr>
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] font-bold text-left text-black"
                         >
                           {t.totalSum}
@@ -950,8 +1243,9 @@ export default function OneOneInvoicePrintPage() {
                 />
               </div>
             </main>
+            </div>
 
-            {/* PRINT FOOTER (Repeated in PDF print) */}
+            {/* PRINT FOOTER (Repeated on every printed page) */}
             <div
               className="invoice-footer hidden print:block"
               dangerouslySetInnerHTML={{ __html: footerHtml }}
@@ -997,7 +1291,31 @@ export default function OneOneInvoicePrintPage() {
         @media print {
           @page {
             size: A4 portrait;
-            margin: 10mm 8mm 10mm 12mm;
+            margin: 14mm 8mm 14mm 12mm;
+            @top-left {
+              content: "${escapedPrintTimestamp}";
+              font-family: Arial, Helvetica, sans-serif;
+              font-size: 9px;
+              color: #000000;
+              vertical-align: bottom;
+              padding-bottom: 2mm;
+            }
+            @top-center {
+              content: "${escapedInvoiceNo}";
+              font-family: Arial, Helvetica, sans-serif;
+              font-size: 9px;
+              color: #000000;
+              vertical-align: bottom;
+              padding-bottom: 2mm;
+            }
+            @bottom-right {
+              content: counter(page) "/" counter(pages);
+              font-family: Arial, Helvetica, sans-serif;
+              font-size: 9px;
+              color: #000000;
+              vertical-align: top;
+              padding-top: 2mm;
+            }
           }
 
           html, body {
@@ -1072,9 +1390,9 @@ export default function OneOneInvoicePrintPage() {
 
           .invoice-paper main {
             padding-left: 20mm !important;
-            padding-right: 15mm !important;
+            padding-right: 10mm !important;
             padding-top: 2mm !important;
-            padding-bottom: 0 !important;
+            padding-bottom: 32mm !important;
             width: 100% !important;
           }
 
@@ -1102,6 +1420,8 @@ export default function OneOneInvoicePrintPage() {
 
           .invoice-logo img {
             display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
             width: auto !important;
             height: 14mm !important;
             max-width: 55mm !important;
@@ -1129,16 +1449,22 @@ export default function OneOneInvoicePrintPage() {
 
           /* FOOTER */
           .invoice-footer {
+            position: fixed !important;
+            bottom: 0 !important;
+            left: 20mm !important;
+            right: 10mm !important;
             display: block !important;
-            width: 100% !important;
-            margin-top: 6mm !important;
-            border-top: 1px solid #9da6ad !important;
+            width: auto !important;
+            margin-top: 0 !important;
+            border-top: 1px solid #000000 !important;
             padding-top: 2mm !important;
+            background: #ffffff !important;
             font-family: Arial, Helvetica, sans-serif !important;
             font-size: 8px !important;
             line-height: 1.25 !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
+            z-index: 9998 !important;
           }
 
           .invoice-footer table {
