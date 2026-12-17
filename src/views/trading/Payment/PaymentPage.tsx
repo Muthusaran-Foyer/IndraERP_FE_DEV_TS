@@ -49,6 +49,11 @@ import { dropdownService } from '@/services/dropdownService';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useKPICards } from '@/hooks/useKPICards';
 import { KPICardGrid } from '@/components/common/KPICardGrid';
+import {
+  filterKpiCardsByCurrency,
+  getDynamicKpiCurrencyOptions,
+  isKpiValueCard,
+} from '@/utils/kpiCurrencyUtils';
 
 export default function TradingPaymentPage() {
   const navigate = useNavigate();
@@ -61,7 +66,7 @@ export default function TradingPaymentPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [filters, setFilters] = useState<PaymentFilters>({});
-  const [kpiCurrency, setKpiCurrency] = useState<string>('INR');
+  const [kpiCurrency, setKpiCurrency] = useState<string>('ALL');
 
   // Fetch currencies for KPI and lookup
   const { data: curData } = useQuery({
@@ -241,39 +246,34 @@ export default function TradingPaymentPage() {
     });
   }, [rawList, currentPage, pageSize]);
 
-  const { cards: kpiCards, isLoading: isLoadingKpi } = useKPICards('payment', {
+  const { cards: kpiCards, metrics: kpiMetrics, isLoading: isLoadingKpi } = useKPICards('payment', {
     business_type: 'trading',
-    currency: kpiCurrency,
     from_date: filters.from,
     to_date: filters.to,
   });
 
-  const renderKpiHeaderRight = (card: any) => {
-    const titleLower = (card.title || '').toLowerCase();
-    const keyLower = (card.key || '').toLowerCase();
-    const isAmountReceived =
-      titleLower.includes('amount received') ||
-      titleLower.includes('total amount received') ||
-      titleLower.includes('received amount') ||
-      titleLower.includes('total received') ||
-      titleLower.includes('amount') ||
-      keyLower.includes('amount_received') ||
-      keyLower.includes('total_amount_received') ||
-      keyLower.includes('received_amount') ||
-      keyLower.includes('total_received') ||
-      keyLower.includes('amount');
+  const dynamicKpiCurrencyOptions = useMemo(
+    () => getDynamicKpiCurrencyOptions(kpiCards, kpiMetrics),
+    [kpiCards, kpiMetrics]
+  );
 
-    if (!isAmountReceived) return null;
+  const displayKpiCards = useMemo(
+    () => filterKpiCardsByCurrency(kpiCards, kpiCurrency),
+    [kpiCards, kpiCurrency]
+  );
+
+  const renderKpiHeaderRight = (card: any) => {
+    if (!isKpiValueCard(card)) return null;
 
     return (
-      <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'INR')}>
+      <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'ALL')}>
         <SelectTrigger className="h-6 text-[10px] px-2 py-0 font-bold border rounded-md bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:ring-0 focus:ring-offset-0 min-w-[70px] max-w-[100px] shadow-none cursor-pointer">
-          <SelectValue placeholder="INR" />
+          <SelectValue placeholder="ALL" />
         </SelectTrigger>
         <SelectContent className="text-xs min-w-[130px]">
-          {currencyOptions.map((c) => (
+          {dynamicKpiCurrencyOptions.map((c) => (
             <SelectItem key={c.code} value={c.code} className="text-xs cursor-pointer">
-              {c.code} {c.symbol ? `(${c.symbol})` : ''}
+              {c.label}
             </SelectItem>
           ))}
         </SelectContent>
@@ -531,7 +531,7 @@ export default function TradingPaymentPage() {
 
       {/* Summary Cards */}
       <KPICardGrid
-        cards={kpiCards}
+        cards={displayKpiCards}
         isLoading={isLoadingKpi}
         renderCardHeaderRight={renderKpiHeaderRight}
         className="mb-2"

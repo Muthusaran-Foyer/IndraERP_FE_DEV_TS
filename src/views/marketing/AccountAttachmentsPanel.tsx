@@ -21,6 +21,12 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { mediaService } from '@/services/mediaService';
 import { companyMasterService } from '@/services/config/companyMasterService';
@@ -33,6 +39,7 @@ interface AttachmentItem {
   file_name?: string;
   name?: string;
   url?: string;
+  thumbnail?: string;
   file?: string;
   size?: number;
   file_size?: number;
@@ -92,6 +99,14 @@ export default function AccountAttachmentsPanel({
   const [filterType, setFilterType] = useState<string>('all');
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [previewImage, setPreviewImage] = useState<{ url: string; name: string } | null>(null);
+
+  const isImageAttachment = (item: AttachmentItem) => {
+    const name = item.original_name || item.file_name || item.name || '';
+    const ext = name.split('.').pop()?.toLowerCase() || '';
+    const type = (item.media_type || item.file_type || '').toLowerCase();
+    return ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'].includes(ext) || type.includes('image');
+  };
 
   // Fetch attachments for this account
   const { data: attachmentsRes, isLoading, refetch } = useQuery({
@@ -203,6 +218,11 @@ export default function AccountAttachmentsPanel({
       return;
     }
     const fullUrl = mediaService.getMediaUrl(rawUrl);
+    if (isImageAttachment(item)) {
+      const fileName = item.original_name || item.file_name || item.name || 'Image Preview';
+      setPreviewImage({ url: fullUrl, name: fileName });
+      return;
+    }
     window.open(fullUrl, '_blank');
   };
 
@@ -368,11 +388,27 @@ export default function AccountAttachmentsPanel({
                 year: 'numeric'
               }) : 'N/A';
 
+              const isImg = isImageAttachment(file);
+              const thumbSrc = mediaService.getMediaUrl(file.thumbnail || file.url || file.file || '');
+
               return (
                 <div
                   key={file.id}
                   className="group relative bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-xl p-3 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col justify-between hover:border-blue-300 dark:hover:border-blue-800"
                 >
+                  {isImg && thumbSrc && (
+                    <div
+                      onClick={() => handleView(file)}
+                      className="mb-2.5 h-32 w-full rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 cursor-pointer relative"
+                    >
+                      <img
+                        src={thumbSrc}
+                        alt={fileName}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                        loading="lazy"
+                      />
+                    </div>
+                  )}
                   <div className="flex items-start gap-3">
                     <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 shrink-0 group-hover:scale-105 transition-transform">
                       {getFileIcon(fileName, file.media_type || file.file_type)}
@@ -440,6 +476,36 @@ export default function AccountAttachmentsPanel({
           </div>
         )}
       </div>
+
+      {/* Image Preview Lightbox */}
+      <Dialog open={!!previewImage} onOpenChange={(open) => { if (!open) setPreviewImage(null); }}>
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold truncate pr-6">{previewImage?.name}</DialogTitle>
+          </DialogHeader>
+          {previewImage && (
+            <div className="space-y-3">
+              <div className="rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center max-h-[65vh]">
+                <img
+                  src={previewImage.url}
+                  alt={previewImage.name}
+                  className="max-h-[65vh] w-auto object-contain"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.open(previewImage.url, '_blank')}
+                  className="gap-1.5 text-xs"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" /> Open in New Tab
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

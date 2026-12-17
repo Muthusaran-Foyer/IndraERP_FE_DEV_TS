@@ -225,9 +225,30 @@ export const useStoreInvoiceStore = create<StoreInvoiceState>((set, get) => ({
         const rawAmount = item.otmi_invoice_amount ?? item.otmi_order_amount ?? item.ip_amount ?? item.invoice_amount ?? item.amount ?? 0;
         const rawDate = item.otmi_invoice_date || item.ip_payment_date || item.invoice_date || item.created_date || item.created_at || '';
 
-        const customerPoNo = item.otmi_customer_po_no || item.otmi_po_no || item.customer_po_no || item.po_no || (typeof item.otmi_order_id === 'object' ? item.otmi_order_id?.co_po_no : null) || (typeof item.order_id === 'object' ? item.order_id?.co_po_no : null) || '-';
+        const customerPoNo =
+          item.order_id?.so_cus_pono ||
+          item.order_id?.customer_po_no ||
+          item.order_id?.co_po_no ||
+          item.otmi_order_id?.so_cus_pono ||
+          item.otmi_order_id?.co_po_no ||
+          item.otmi_customer_po_no ||
+          item.otmi_po_no ||
+          item.customer_po_no ||
+          item.po_no ||
+          '-';
 
-        const orderCode = (typeof item.otmi_order_code === 'object' && item.otmi_order_code !== null ? item.otmi_order_code?.co_code : null) || (typeof item.otmi_order_id === 'object' && item.otmi_order_id !== null ? item.otmi_order_id?.co_code : null) || (typeof item.order_id === 'object' && item.order_id !== null ? item.order_id?.co_code : null) || item.otmi_order_code || item.order_code || item.order_no || '-';
+        const orderCode =
+          item.order_id?.so_code ||
+          item.order_id?.co_code ||
+          item.otmi_order_id?.so_code ||
+          item.otmi_order_id?.co_code ||
+          (typeof item.otmi_order_code === 'object' && item.otmi_order_code !== null
+            ? (item.otmi_order_code?.so_code || item.otmi_order_code?.co_code)
+            : item.otmi_order_code) ||
+          item.order_code ||
+          item.order_no ||
+          item.otmi_despatch_i_ds?.d_order_code ||
+          '-';
 
         const discount = Number(item.otmi_discount_amt || item.discount_amount || item.discount || 0);
         const dueDate = item.otmi_delivery_date || item.otmi_due_date || item.due_date || '';

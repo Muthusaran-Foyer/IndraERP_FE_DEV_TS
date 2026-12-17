@@ -332,8 +332,24 @@ export default function StoreShipmentPrintPage() {
     }
   };
 
+  useEffect(() => {
+    if (!shipmentNo || shipmentNo === "-") return;
+    const prevTitle = document.title;
+    document.title = shipmentNo;
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [shipmentNo]);
+
   const handlePrint = () => {
+    const prevTitle = document.title;
+    if (shipmentNo && shipmentNo !== "-") {
+      document.title = shipmentNo;
+    }
     window.print();
+    setTimeout(() => {
+      document.title = prevTitle;
+    }, 500);
   };
 
   const defaultFooterHtml = `

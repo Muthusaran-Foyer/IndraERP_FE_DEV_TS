@@ -51,6 +51,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useQuery } from '@tanstack/react-query';
 import { dropdownService } from '@/services/dropdownService';
 import { getCurrencySymbol } from '@/utils/currencyUtils';
+import { getDynamicKpiCurrencyOptions } from '@/utils/kpiCurrencyUtils';
 import { resolveApprovalStatus, approvalStatusBadgeStyles, handleDeleteResponseToast, getStoreApprovalFlowState } from '@/utils/approvalStatusUtils';
 
 export default function OneManyInvoicePage() {
@@ -76,54 +77,40 @@ export default function OneManyInvoicePage() {
     queryFn: () => dropdownService.getCurrencies()
   });
 
-  const [kpiCurrency, setKpiCurrency] = useState<string>('INR');
+  const [kpiCurrency, setKpiCurrency] = useState<string>('ALL');
 
   const currenciesList = useMemo(() => {
     return Array.isArray(curData) ? curData : curData?.data || curData?.results || [];
   }, [curData]);
 
-  const currencyOptions = useMemo(() => {
-    const list = currenciesList.map((c: any) => ({
-      code: (c.currency_code || c.code || c.name || String(c.id)).toUpperCase(),
-      name: c.currency_name || c.name || c.currency_code || String(c.id),
-      symbol: c.symbol || c.currency_symbol || '',
-    }));
-
-    const defaultCurrencies = [
-      { code: 'INR', name: 'Indian Rupee', symbol: '₹' },
-      { code: 'USD', name: 'US Dollar', symbol: '$' },
-      { code: 'EUR', name: 'Euro', symbol: '€' },
-      { code: 'GBP', name: 'British Pound', symbol: '£' },
-      { code: 'AED', name: 'UAE Dirham', symbol: 'AED' },
-      { code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' },
-    ];
-
-    const map = new Map<string, { code: string; name: string; symbol: string }>();
-    defaultCurrencies.forEach((c) => {
-      map.set(c.code, c);
-    });
-    list.forEach((c: any) => {
-      if (c.code && !map.has(c.code)) map.set(c.code, c);
-    });
-
-    return Array.from(map.values());
-  }, [currenciesList]);
-
   const [kpiData, setKpiData] = useState<any>(null);
 
   const fetchKpi = useMemo(() => () => {
     apiClient.get('/api/kpi/invoice/', {
-      params: { business_type: 'store', com_key: 1, currency: kpiCurrency }
+      params: { business_type: 'store', com_key: 1 }
     })
       .then((res: any) => setKpiData(res.data?.data || res.data || res))
       .catch(() => {
-        apiClient.get('/api/storeapp/tblonetomanyinvoicestore/kpi/', {
-          params: { currency: kpiCurrency }
-        })
+        apiClient.get('/api/storeapp/tblonetomanyinvoicestore/kpi/')
           .then((res: any) => setKpiData(res.data?.data || res.data || res))
           .catch(console.error);
       });
-  }, [kpiCurrency]);
+  }, []);
+
+  const dynamicKpiCurrencyOptions = useMemo(
+    () => getDynamicKpiCurrencyOptions(kpiData?.cards || [], kpiData),
+    [kpiData]
+  );
+
+  const selectedCurrencyBreakdown = useMemo(() => {
+    const breakdown = Array.isArray(kpiData?.currency_breakdown)
+      ? kpiData.currency_breakdown
+      : (Array.isArray(kpiData?.cards)
+        ? (kpiData.cards.find((c: any) => Array.isArray(c?.currency_breakdown) && c.currency_breakdown.length > 0)?.currency_breakdown || [])
+        : []);
+    if (!kpiCurrency || kpiCurrency === 'ALL') return breakdown;
+    return breakdown.filter((cb: any) => String(cb?.currency || '').toUpperCase() === kpiCurrency.toUpperCase());
+  }, [kpiData, kpiCurrency]);
 
   useEffect(() => {
     fetchKpi();
@@ -534,26 +521,44 @@ export default function OneManyInvoicePage() {
 
         {/* Card 2: Revenue Pipeline (with currency dropdown) */}
         <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between transition-all hover:shadow-md">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0 flex-1 pr-2">
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Revenue Pipeline</p>
-            <p className="text-2xl font-bold text-slate-900 dark:text-white font-mono">
-              {kpiData?.revenue_pipeline || kpiData?.revenue_pipeline_formatted || (kpiData?.revenue_pipeline_raw !== undefined && kpiData?.revenue_pipeline_raw !== null
-                ? `${getCurrencySymbol(kpiCurrency)} ${Number(kpiData.revenue_pipeline_raw).toLocaleString()}`
-                : `${getCurrencySymbol(kpiCurrency)} 0.00`)}
-            </p>
+            {selectedCurrencyBreakdown.length > 1 ? (
+              <div className="flex flex-col gap-0.5">
+                {selectedCurrencyBreakdown.map((cb: any) => {
+                  const count = cb.order_count ?? cb.count;
+                  return (
+                    <div key={cb.currency} className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-white font-mono">
+                        {cb.formatted_value}
+                      </span>
+                      {count !== undefined && (
+                        <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                          {cb.currency} ({count})
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-2xl font-bold text-slate-900 dark:text-white font-mono">
+                {selectedCurrencyBreakdown[0]?.formatted_value || kpiData?.revenue_pipeline_formatted || kpiData?.revenue_pipeline || '€0.00'}
+              </p>
+            )}
             <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
               {kpiData?.cards?.find((c: any) => c.key === 'revenue_pipeline')?.subtext || 'TOTAL INVOICED REVENUE'}
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
-            <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'INR')}>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'ALL')}>
               <SelectTrigger className="h-6 text-[10px] px-2 py-0 font-bold border rounded-md bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:ring-0 focus:ring-offset-0 min-w-[70px] max-w-[100px] shadow-none cursor-pointer">
-                <SelectValue placeholder="INR" />
+                <SelectValue placeholder="All" />
               </SelectTrigger>
-              <SelectContent className="text-xs min-w-[130px]">
-                {currencyOptions.map((c) => (
+              <SelectContent className="text-xs min-w-[120px]">
+                {dynamicKpiCurrencyOptions.map((c) => (
                   <SelectItem key={c.code} value={c.code} className="text-xs cursor-pointer">
-                    {c.code} {c.symbol ? `(${c.symbol})` : ''}
+                    {c.label}
                   </SelectItem>
                 ))}
               </SelectContent>

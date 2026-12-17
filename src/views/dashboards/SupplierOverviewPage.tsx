@@ -1,15 +1,16 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Search, MapPin, Phone, Mail, Globe, FileText,
   ArrowUpRight, ArrowDownRight, Package, FileSpreadsheet, IndianRupee,
-  ChevronRight, ChevronDown, Eye, Briefcase, Building2,
+  ChevronRight, ChevronDown, ChevronLeft, Eye, Briefcase, Building2,
   Layers, Truck, ReceiptText, CreditCard, RefreshCw,
-  Printer, BarChart2
+  Printer, BarChart2, Info
 } from 'lucide-react';
 import { NavLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { dropdownService } from '@/services/dropdownService';
 import { dashboardService } from '@/services/dashboardService';
+import { apiClient } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -26,6 +27,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import {
   DocumentPdfPreviewModal,
@@ -97,17 +111,25 @@ interface SupplierPORecord {
 }
 
 const StatusBadge = ({ status }: { status: string }) => {
+  const sLower = String(status || '').trim().toLowerCase();
   let bg = "bg-slate-100 text-slate-700 border-slate-200";
-  if (status === "Confirmed" || status === "Paid" || status === "Delivered" || status === "Success") {
+  if (
+    sLower === "confirmed" ||
+    sLower === "paid" ||
+    sLower === "delivered" ||
+    sLower === "success" ||
+    sLower === "approved" ||
+    sLower === "auto approved"
+  ) {
     bg = "bg-emerald-50 text-emerald-700 border-emerald-200";
-  } else if (status === "Shipped" || status === "In Transit") {
+  } else if (sLower === "shipped" || sLower === "in transit") {
     bg = "bg-blue-50 text-blue-700 border-blue-200";
-  } else if (status === "Part Paid") {
+  } else if (sLower === "part paid" || sLower === "pending") {
     bg = "bg-amber-50 text-amber-700 border-amber-200";
   }
 
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border ${bg}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${bg}`}>
       {status}
     </span>
   );
@@ -177,6 +199,28 @@ export default function SupplierOverviewPage() {
   });
 
   // Fetch Supplier Details from API: POST /api/supplier-overview/details/
+  // Fetch UOM Dropdown for resolving numeric UOM IDs in item summaries
+  const { data: uomDropdownData } = useQuery({
+    queryKey: ['uomDropdown'],
+    queryFn: () => dropdownService.getUomDropdown(),
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const uomMap = useMemo(() => {
+    const map: Record<string, string> = { '1': 'Kgs.', '2': 'Mtrs', '3': 'Pcs' };
+    const list = Array.isArray(uomDropdownData)
+      ? uomDropdownData
+      : uomDropdownData?.data || uomDropdownData?.results || [];
+    list.forEach((u: any) => {
+      const id = u?.id ?? u?.uom_id;
+      const name = u?.uom_name || u?.name || u?.label;
+      if (id !== undefined && id !== null && name) {
+        map[String(id)] = String(name).trim();
+      }
+    });
+    return map;
+  }, [uomDropdownData]);
+
   const { data: supplierDetailsData, isLoading: isLoadingDetails } = useQuery({
     queryKey: ['supplierOverviewDetails', selectedSupplierId, industryType],
     queryFn: () => dashboardService.getSupplierOverviewDetails({
@@ -305,8 +349,14 @@ export default function SupplierOverviewPage() {
         const rawCount = Number(order.line_items_count) || (Array.isArray(order.items) ? order.items.length : 0);
         const formattedCount = rawCount > 0 ? (rawCount === 1 ? '1 Line Item' : `${rawCount} Line Items`) : '-';
         const itemSummary = order.item_summary || formattedCount;
+        const resolveApprovalStatus = (rec: any, fallback: string) => {
+          if (rec?.approvalflow === false) return 'Auto Approved';
+          if (rec?.approvalstatus && String(rec.approvalstatus).trim()) return String(rec.approvalstatus).trim();
+          return rec?.status || fallback;
+        };
+
         const amount = typeof order.amount === 'number' ? order.amount.toLocaleString('en-IN') : String(order.amount || '0');
-        const status = order.status || 'Confirmed';
+        const status = resolveApprovalStatus(order, 'Confirmed');
         const poIndustry = order.industry_type || order.industry || order.com_type;
 
         const shipments: SupplierShipmentRecord[] = (order.shipments || []).map((shp: any, sIdx: number) => {
@@ -889,10 +939,14 @@ export default function SupplierOverviewPage() {
   };
 
   // Helper to extract clean product summary without raw backend "(s)" count suffix
+  // and resolve numeric UOM IDs (e.g. "(1,000 2)" -> "(Qty: 1,000 Mtrs)")
   const getCleanItemSummary = (summary?: string) => {
     if (!summary || summary.trim() === '' || summary === '-') return '-';
-    // Remove trailing "X Line Item(s)" or "X Line Items"
-    const cleaned = summary.replace(/\s*,?\s*\d+\s*Line\s*Item(\(s\)|s)?\s*$/i, '').trim();
+    let cleaned = summary.replace(/\s*,?\s*\d+\s*Line\s*Item(\(s\)|s)?\s*$/i, '').trim();
+    cleaned = cleaned.replace(/\((\s*[\d,]+(?:\.\d+)?)\s+(\d+)\s*\)/g, (_m, qty, uomId) => {
+      const uomName = uomMap[String(uomId)] || String(uomId);
+      return `(Qty: ${qty.trim()} ${uomName})`;
+    });
     return cleaned || summary;
   };
 
@@ -1051,6 +1105,138 @@ export default function SupplierOverviewPage() {
   // PDF Preview Modal State
   const [pdfPreviewData, setPdfPreviewData] = useState<DocumentPreviewData | null>(null);
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+
+  // Detail Summary Dialog & Table Horizontal Scroll State
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const [detailModalData, setDetailModalData] = useState<{
+    type: string;
+    docNo: string;
+    date: string;
+    summary: string;
+    meta: string;
+    amount: string;
+    status: string;
+    poId?: string;
+    industryType?: string;
+    currencySymbol?: string;
+    items?: Array<{
+      description: string;
+      qty: number | string;
+      uom?: string;
+      unit?: string;
+      hsn?: string;
+      price?: number | string;
+      rate?: number | string;
+      amount?: number | string;
+    }>;
+  } | null>(null);
+
+  const hasPricedItems = useMemo(() => {
+    const items = detailModalData?.items || [];
+    return items.some(
+      (it) => it.unit !== 'Unit' && it.hsn !== '520811' && (it.price !== undefined || it.rate !== undefined)
+    );
+  }, [detailModalData]);
+
+  const { data: fetchedPODetailRes, isFetching: isFetchingPODetail } = useQuery({
+    queryKey: ['supplierOverviewPODetail', detailModalData?.poId, detailModalData?.industryType],
+    queryFn: async () => {
+      const id = detailModalData?.poId;
+      if (!id) return null;
+      const isStore = String(detailModalData?.industryType || '').toLowerCase() === 'store';
+      const url = isStore
+        ? `/api/storeapp/tblpurchaseorderheaderstore/?id=${id}`
+        : `/api/tradingapp/tblpurchaseorderheadertrading/?id=${id}`;
+      return apiClient.get<any>(url);
+    },
+    enabled:
+      !!detailModalData &&
+      detailModalData.type === 'Purchase Order' &&
+      /^\d+$/.test(String(detailModalData.poId || '').trim()) &&
+      !hasPricedItems,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const fetchedPODetail = useMemo(() => {
+    if (!fetchedPODetailRes) return null;
+    const d = fetchedPODetailRes?.data !== undefined ? fetchedPODetailRes.data : fetchedPODetailRes;
+    if (d && typeof d === 'object' && Array.isArray(d.results)) return d.results[0] || null;
+    if (Array.isArray(d)) return d[0] || null;
+    return d;
+  }, [fetchedPODetailRes]);
+
+  const scrollTableHorizontally = (direction: 'left' | 'right') => {
+    if (!tableScrollRef.current) return;
+    const offset = direction === 'left' ? -280 : 280;
+    tableScrollRef.current.scrollBy({ left: offset, behavior: 'smooth' });
+  };
+
+  const renderSummaryCell = (payload: {
+    type: string;
+    docNo: string;
+    date: string;
+    summary: string;
+    meta: string;
+    amount: string;
+    status: string;
+    poId?: string;
+    industryType?: string;
+    currencySymbol?: string;
+    items?: Array<{
+      description: string;
+      qty: number | string;
+      uom?: string;
+      unit?: string;
+      hsn?: string;
+      price?: number | string;
+      rate?: number | string;
+      amount?: number | string;
+    }>;
+    summaryClassName?: string;
+  }) => {
+    const cleanSummary = (payload.summary || '-').trim();
+    const isLong = cleanSummary.length > 48;
+
+    return (
+      <TooltipProvider delay={200}>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDetailModalData(payload);
+                }}
+                className="group max-w-[260px] cursor-pointer rounded-md px-1.5 py-1 -mx-1.5 -my-1 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors"
+              />
+            }
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className={cn(
+                  "truncate font-medium text-slate-800 dark:text-slate-200 block",
+                  payload.summaryClassName
+                )}
+              >
+                {cleanSummary}
+              </span>
+              {isLong && (
+                <Info className="w-3.5 h-3.5 text-indigo-500 shrink-0 opacity-75 group-hover:opacity-100" />
+              )}
+            </div>
+            <div className="text-[10px] text-slate-500 truncate mt-0.5">
+              {payload.meta}
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="max-w-sm text-xs leading-relaxed break-words">
+            <p className="font-semibold mb-0.5">{payload.type} &bull; {payload.docNo}</p>
+            <p>{cleanSummary}</p>
+            <p className="text-[10px] opacity-80 mt-1">Click to open full details</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  };
 
   const selectedSupplier = useMemo(() => {
     const fromDropdown = supplierList.find(s => String(s.id) === String(selectedSupplierId));
@@ -1796,8 +1982,27 @@ export default function SupplierOverviewPage() {
                   ))}
                 </div>
 
-                {/* Expand / Collapse All */}
+                {/* Expand / Collapse All + Horizontal Scroll Controls */}
                 <div className="flex items-center gap-1.5">
+                  <div className="flex items-center border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-800 shadow-2xs">
+                    <button
+                      type="button"
+                      onClick={() => scrollTableHorizontally('left')}
+                      className="h-8 px-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                      title="Scroll table left"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <div className="w-px h-4 bg-slate-200 dark:bg-slate-700" />
+                    <button
+                      type="button"
+                      onClick={() => scrollTableHorizontally('right')}
+                      className="h-8 px-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                      title="Scroll table right"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={handleExpandAll}
@@ -1821,26 +2026,26 @@ export default function SupplierOverviewPage() {
             </div>
 
             {/* Tree View Table Body */}
-            <div className="overflow-x-auto">
+            <div ref={tableScrollRef} className="overflow-auto max-h-[560px]">
               <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-100/75 dark:bg-slate-800/60 border-b hover:bg-transparent">
-                    <TableHead className="w-85 text-xs font-bold text-slate-700 dark:text-slate-300">
+                <TableHeader className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-xs shadow-2xs">
+                  <TableRow className="border-b hover:bg-transparent">
+                    <TableHead className="min-w-[240px] w-72 text-xs font-bold text-slate-700 dark:text-slate-300">
                       Hierarchy / Document No
                     </TableHead>
-                    <TableHead className="w-35 text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <TableHead className="min-w-[120px] w-32 text-xs font-bold text-slate-700 dark:text-slate-300">
                       Date
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <TableHead className="w-[270px] max-w-[280px] text-xs font-bold text-slate-700 dark:text-slate-300">
                       Details / Materials / Carrier / Mode
                     </TableHead>
-                    <TableHead className="w-35 text-xs font-bold text-slate-700 dark:text-slate-300 text-right">
+                    <TableHead className="min-w-[110px] w-32 text-xs font-bold text-slate-700 dark:text-slate-300 text-right">
                       Amount
                     </TableHead>
-                    <TableHead className="w-30 text-xs font-bold text-slate-700 dark:text-slate-300 text-center">
+                    <TableHead className="min-w-[100px] w-28 text-xs font-bold text-slate-700 dark:text-slate-300 text-center">
                       Status
                     </TableHead>
-                    <TableHead className="w-27.5 text-xs font-bold text-slate-700 dark:text-slate-300 text-center">
+                    <TableHead className="min-w-[100px] w-28 text-xs font-bold text-slate-700 dark:text-slate-300 text-center">
                       Action
                     </TableHead>
                   </TableRow>
@@ -1927,13 +2132,20 @@ export default function SupplierOverviewPage() {
                             </TableCell>
 
                             {/* Summary */}
-                            <TableCell className="py-3 text-slate-700 dark:text-slate-300">
-                              <div className="font-medium text-slate-800 dark:text-slate-200">
-                                {getCleanItemSummary(po.itemSummary)}
-                              </div>
-                              <div className="text-[10px] text-slate-500">
-                                {getLineItemsLabel(po)} &bull; Net 30 Terms
-                              </div>
+                            <TableCell className="py-3 text-slate-700 dark:text-slate-300 max-w-[280px]">
+                              {renderSummaryCell({
+                                type: 'Purchase Order',
+                                docNo: po.no,
+                                date: po.date,
+                                summary: getCleanItemSummary(po.itemSummary),
+                                meta: `${getLineItemsLabel(po)} • Net 30 Terms`,
+                                amount: (po as any).amountFormatted || `${(po as any).currencySymbol || '₹'} ${po.amount}`,
+                                status: po.status,
+                                poId: po.id,
+                                industryType: getEffectiveIndustry(po),
+                                currencySymbol: (po as any).currencySymbol || (String((po as any).amountFormatted || '').trim().match(/^[^\d\s.,-]+/)?.[0] || '₹'),
+                                items: po.items,
+                              })}
                             </TableCell>
 
                             {/* Amount */}
@@ -2033,13 +2245,17 @@ export default function SupplierOverviewPage() {
                                   </TableCell>
 
                                   {/* Carrier & Tracking */}
-                                  <TableCell className="py-2.5 text-slate-600 dark:text-slate-400">
-                                    <div className="font-medium text-slate-700 dark:text-slate-300">
-                                      {shipment.carrier} &bull; <span className="font-mono text-[11px] text-slate-500">AWB: {shipment.trackingNo}</span>
-                                    </div>
-                                    <div className="text-[10px] text-slate-500">
-                                      Vehicle: {shipment.vehicleNo} &bull; {shipment.packages}
-                                    </div>
+                                  <TableCell className="py-2.5 text-slate-600 dark:text-slate-400 max-w-[280px]">
+                                    {renderSummaryCell({
+                                      type: 'Inward Shipment',
+                                      docNo: shipment.no,
+                                      date: shipment.date,
+                                      summary: `${shipment.carrier} • AWB: ${shipment.trackingNo}`,
+                                      meta: `Vehicle: ${shipment.vehicleNo} • ${shipment.packages}`,
+                                      amount: (shipment as any).amountFormatted || `${(shipment as any).currencySymbol || '₹'} ${shipment.amount}`,
+                                      status: shipment.status,
+                                      summaryClassName: 'text-slate-700 dark:text-slate-300',
+                                    })}
                                   </TableCell>
 
                                   {/* Amount */}
@@ -2138,13 +2354,17 @@ export default function SupplierOverviewPage() {
                                         </TableCell>
 
                                         {/* GST & Tax Details */}
-                                        <TableCell className="py-2 text-slate-600 dark:text-slate-400">
-                                          <div className="font-medium text-slate-700 dark:text-slate-300">
-                                            Taxable: ₹ {invoice.taxableAmount} &bull; <span className="text-emerald-600 font-semibold">GST (5%): ₹ {invoice.gstAmount}</span>
-                                          </div>
-                                          <div className="text-[10px] text-slate-500">
-                                            ITC Claimed &bull; GSTR-2B Verified
-                                          </div>
+                                        <TableCell className="py-2 text-slate-600 dark:text-slate-400 max-w-[280px]">
+                                          {renderSummaryCell({
+                                            type: 'Vendor Invoice',
+                                            docNo: invoice.no,
+                                            date: invoice.date,
+                                            summary: `Taxable: ₹ ${invoice.taxableAmount} • GST (5%): ₹ ${invoice.gstAmount}`,
+                                            meta: 'ITC Claimed • GSTR-2B Verified',
+                                            amount: (invoice as any).amountFormatted || `${(invoice as any).currencySymbol || '₹'} ${invoice.amount}`,
+                                            status: invoice.status,
+                                            summaryClassName: 'text-slate-700 dark:text-slate-300',
+                                          })}
                                         </TableCell>
 
                                         {/* Amount */}
@@ -2212,13 +2432,17 @@ export default function SupplierOverviewPage() {
                                           </TableCell>
 
                                           {/* Payment Mode & Bank Ref */}
-                                          <TableCell className="py-2 text-slate-600 dark:text-slate-400">
-                                            <div className="font-medium text-purple-700 dark:text-purple-300">
-                                              {payment.mode} &bull; <span className="font-mono text-[11px] text-slate-600">{payment.reference}</span>
-                                            </div>
-                                            <div className="text-[10px] text-slate-500">
-                                              Disbursed via: {payment.bank}
-                                            </div>
+                                          <TableCell className="py-2 text-slate-600 dark:text-slate-400 max-w-[280px]">
+                                            {renderSummaryCell({
+                                              type: 'Payment Advice',
+                                              docNo: payment.payNo,
+                                              date: payment.date,
+                                              summary: `${payment.mode} • ${payment.reference}`,
+                                              meta: `Disbursed via: ${payment.bank}`,
+                                              amount: (payment as any).amountFormatted || `${(payment as any).currencySymbol || '₹'} ${payment.amount}`,
+                                              status: payment.status,
+                                              summaryClassName: 'text-purple-700 dark:text-purple-300',
+                                            })}
                                           </TableCell>
 
                                           {/* Amount */}
@@ -2347,6 +2571,204 @@ export default function SupplierOverviewPage() {
         year={currentYear}
         selectedCurrency={selectedCurrency}
       />
+
+      {/* Full Summary Details Dialog */}
+      <Dialog open={!!detailModalData} onOpenChange={(open) => { if (!open) setDetailModalData(null); }}>
+        <DialogContent className="sm:max-w-3xl max-h-[82vh] overflow-y-auto">
+          {(() => {
+            const resolvedStatus = (() => {
+              if (fetchedPODetail) {
+                if (fetchedPODetail.approvalflow === false) return 'Auto Approved';
+                if (fetchedPODetail.approvalstatus && String(fetchedPODetail.approvalstatus).trim()) {
+                  return String(fetchedPODetail.approvalstatus).trim();
+                }
+              }
+              return detailModalData?.status || '';
+            })();
+
+            const cSym = detailModalData?.currencySymbol || '₹';
+
+            const fetchedRawItems = fetchedPODetail
+              ? (fetchedPODetail.PD_PIDinTblPurchaseorderdetailsTrading ||
+                  fetchedPODetail.PD_PIDinTblPurchaseorderdetailsStore ||
+                  fetchedPODetail.items ||
+                  fetchedPODetail.details ||
+                  fetchedPODetail.po_details ||
+                  [])
+              : [];
+
+            const apiItems = (detailModalData?.items || []).filter(
+              (it) => it.unit !== 'Unit' && it.hsn !== '520811' && (it.price !== undefined || it.rate !== undefined)
+            );
+
+            let tableRows: Array<{
+              description: string;
+              qty: string;
+              uom: string;
+              price: string;
+              total: string;
+            }> = [];
+
+            if (apiItems.length > 0) {
+              tableRows = apiItems.map((it) => {
+                const q = Number(it.qty || 0);
+                const p = Number(it.price ?? it.rate ?? 0);
+                const t = it.amount !== undefined ? Number(it.amount) : q * p;
+                return {
+                  description: it.description || '-',
+                  qty: q ? q.toLocaleString('en-IN') : String(it.qty || '-'),
+                  uom: it.uom || it.unit || '-',
+                  price: `${cSym} ${p.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                  total: `${cSym} ${t.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                };
+              });
+            } else if (Array.isArray(fetchedRawItems) && fetchedRawItems.length > 0) {
+              tableRows = fetchedRawItems.map((it: any) => {
+                const prodObj = it.pd_product_id || it.product_id;
+                const desc =
+                  (typeof prodObj === 'object' && prodObj !== null
+                    ? prodObj.p_name || prodObj.product_name || prodObj.name
+                    : null) ||
+                  it.product_name ||
+                  it.pd_description ||
+                  it.description ||
+                  '-';
+                const q = Number(it.pd_quantity ?? it.quantity ?? it.qty ?? 0);
+                const p = Number(it.pd_unit_price ?? it.price ?? it.rate ?? 0);
+                const t = Number(it.amount ?? q * p);
+                const rawUom = it.pd_uom ?? it.uom ?? (typeof prodObj === 'object' && prodObj !== null ? prodObj.p_uom : undefined);
+                const uomName =
+                  rawUom && typeof rawUom === 'object'
+                    ? (rawUom.uom_name || rawUom.name || '-')
+                    : rawUom !== undefined && rawUom !== null && rawUom !== ''
+                      ? (uomMap[String(rawUom)] || String(rawUom))
+                      : '-';
+                return {
+                  description: desc,
+                  qty: q ? q.toLocaleString('en-IN') : '-',
+                  uom: uomName,
+                  price: `${cSym} ${p.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                  total: `${cSym} ${t.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                };
+              });
+            } else {
+              const rawParts = (detailModalData?.summary || '-')
+                .split('•')
+                .map((p) => p.trim())
+                .filter(Boolean);
+              tableRows = rawParts.map((part) => {
+                const qtyMatch = part.match(/^(.*?)\(\s*(?:Qty:\s*)?([\d,]+(?:\.\d+)?)\s+([^)]+?)\s*\)\s*$/i);
+                if (qtyMatch) {
+                  return {
+                    description: qtyMatch[1].trim(),
+                    qty: qtyMatch[2].trim(),
+                    uom: qtyMatch[3].trim(),
+                    price: '',
+                    total: '',
+                  };
+                }
+                return { description: part, qty: '', uom: '', price: '', total: '' };
+              });
+            }
+
+            const hasQtyColumn = tableRows.some((item) => item.qty !== '');
+            const hasPriceColumn = tableRows.some((item) => item.price !== '');
+
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center justify-between gap-2 pr-6 text-base">
+                    <div className="flex items-center gap-2">
+                      <span>{detailModalData?.type}</span>
+                      <span className="font-mono text-sm text-indigo-600 dark:text-indigo-400">
+                        {detailModalData?.docNo}
+                      </span>
+                    </div>
+                    {resolvedStatus && <StatusBadge status={resolvedStatus} />}
+                  </DialogTitle>
+                  <DialogDescription className="text-xs flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+                    <span>Date: <strong className="text-slate-700 dark:text-slate-200">{detailModalData?.date}</strong></span>
+                    <span>&bull;</span>
+                    <span>Amount: <strong className="font-mono text-slate-800 dark:text-slate-100">{detailModalData?.amount}</strong></span>
+                    {detailModalData?.meta && (
+                      <>
+                        <span>&bull;</span>
+                        <span>{detailModalData.meta}</span>
+                      </>
+                    )}
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden mt-1">
+                  {isFetchingPODetail ? (
+                    <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-500">
+                      <RefreshCw className="w-4 h-4 animate-spin text-indigo-600" />
+                      <span>Loading line items &amp; prices...</span>
+                    </div>
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-slate-100/80 dark:bg-slate-800/70 hover:bg-transparent">
+                          <TableHead className="w-10 text-center text-[11px] font-bold text-slate-600 dark:text-slate-300">#</TableHead>
+                          <TableHead className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                            {hasQtyColumn ? 'Product / Description' : 'Details'}
+                          </TableHead>
+                          {hasQtyColumn && (
+                            <>
+                              <TableHead className="w-20 text-right text-[11px] font-bold text-slate-600 dark:text-slate-300">Qty</TableHead>
+                              <TableHead className="w-20 text-center text-[11px] font-bold text-slate-600 dark:text-slate-300">UOM</TableHead>
+                            </>
+                          )}
+                          {hasPriceColumn && (
+                            <>
+                              <TableHead className="w-24 text-right text-[11px] font-bold text-slate-600 dark:text-slate-300">Price</TableHead>
+                              <TableHead className="w-28 text-right text-[11px] font-bold text-slate-600 dark:text-slate-300">Total</TableHead>
+                            </>
+                          )}
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {tableRows.map((item, idx) => (
+                          <TableRow key={idx} className="text-xs hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                            <TableCell className="py-2.5 text-center font-mono text-slate-400">{idx + 1}</TableCell>
+                            <TableCell className="py-2.5 font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words leading-relaxed">
+                              {item.description}
+                            </TableCell>
+                            {hasQtyColumn && (
+                              <>
+                                <TableCell className="py-2.5 text-right font-mono font-semibold text-slate-900 dark:text-white">
+                                  {item.qty || '-'}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-center">
+                                  {item.uom ? (
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold border border-indigo-200/70 dark:border-indigo-800">
+                                      {item.uom}
+                                    </span>
+                                  ) : '-'}
+                                </TableCell>
+                              </>
+                            )}
+                            {hasPriceColumn && (
+                              <>
+                                <TableCell className="py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
+                                  {item.price || '-'}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-right font-mono font-semibold text-slate-900 dark:text-white">
+                                  {item.total || '-'}
+                                </TableCell>
+                              </>
+                            )}
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

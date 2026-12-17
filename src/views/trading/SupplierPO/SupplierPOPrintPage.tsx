@@ -172,7 +172,7 @@ export default function SupplierPOPrintPage() {
   }, [rawOrderData]);
 
   const supplier = orderObj?.po_supplierkey || {};
-  const supplierName = supplier?.com_displayname || supplier?.com_name || orderObj?.po_supplier_name || "";
+  const supplierName = supplier?.com_name || supplier?.com_displayname || orderObj?.po_supplier_name || "";
   const supplierStreet = supplier?.com_street || "";
   const supplierCity = supplier?.com_city || "";
   const supplierZip = supplier?.com_zip || "";
@@ -185,14 +185,13 @@ export default function SupplierPOPrintPage() {
   const vatId = supplier?.com_vat_id || supplier?.vat_id || supplier?.com_ustid || orderObj?.po_vat_id || "";
 
   const processedBy = useMemo(() => {
-    const sp = orderObj?.created_by?.username || orderObj?.po_prepared_by || orderObj?.po_approver;
-    if (!sp) return "";
-    if (sp.length <= 3) return sp.toUpperCase();
-    const parts = sp.trim().split(" ");
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    const raw = orderObj?.created_by || orderObj?.po_prepared_by || orderObj?.po_approver;
+    if (!raw) return "";
+    if (typeof raw === "object") {
+      const fullName = [raw.first_name, raw.last_name].filter(Boolean).join(" ").trim();
+      return fullName || raw.display_name || raw.name || raw.username || "";
     }
-    return sp.slice(0, 2).toUpperCase();
+    return String(raw).trim();
   }, [orderObj]);
 
   const invoiceDate = useMemo(() => {

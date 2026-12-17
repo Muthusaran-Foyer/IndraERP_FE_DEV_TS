@@ -170,13 +170,11 @@ export default function SupplierOpenOrderStatusPage() {
     queryFn: async () => {
       const payload: Record<string, any> = {
         duration: activeDuration === 'ALL' || !activeDuration ? 'all' : activeDuration.toLowerCase(),
-        business_type: activeType === '1' || activeType === 'agency' 
-          ? 'agency' 
-          : activeType === '2' || activeType === 'trading' 
-            ? 'trading' 
-            : activeType === '3' || activeType === 'store' 
-              ? 'store' 
-              : 'all',
+        business_type: activeType === '2' || activeType === 'trading'
+          ? 'trading'
+          : activeType === '3' || activeType === 'store'
+            ? 'store'
+            : 'all',
         order_status: 'OPEN',
         page: page,
         page_size: pageSize
@@ -255,14 +253,22 @@ export default function SupplierOpenOrderStatusPage() {
 
   // Summary Metrics from API
   const apiSummary: OpenOrderStatusSummary | null = useMemo(() => {
-    return (reportResponse?.summary as any) || null;
+    return (reportResponse?.summary as any) || (reportResponse?.data?.summary as any) || null;
+  }, [reportResponse]);
+
+  const apiPagination = useMemo(() => {
+    return reportResponse?.pagination || reportResponse?.data?.pagination || null;
   }, [reportResponse]);
 
   // Normalized items mapping to { main, sub } format
   const reportRows: OpenOrderStatusItem[] = useMemo(() => {
-    const rawData = Array.isArray(reportResponse?.data) 
-      ? reportResponse.data 
-      : (Array.isArray(reportResponse) ? reportResponse : []);
+    const rawData = Array.isArray(reportResponse?.results)
+      ? reportResponse.results
+      : Array.isArray(reportResponse?.data?.results)
+        ? reportResponse.data.results
+        : Array.isArray(reportResponse?.data)
+          ? reportResponse.data
+          : (Array.isArray(reportResponse) ? reportResponse : []);
 
     return rawData.map((item: any, idx: number) => {
       if (item && item.main) {
@@ -1137,7 +1143,7 @@ export default function SupplierOpenOrderStatusPage() {
                 size="sm"
                 className="h-7 px-2 text-[11px] rounded-md font-bold"
                 onClick={() => setPage((p) => p + 1)}
-                disabled={reportRows.length < pageSize || isLoading}
+                disabled={(apiPagination ? !apiPagination.has_next : reportRows.length < pageSize) || isLoading}
               >
                 Next <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
               </Button>

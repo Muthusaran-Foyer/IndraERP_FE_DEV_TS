@@ -192,7 +192,7 @@ export default function OneOneInvoiceCreatePage() {
     });
   }, [formData.items, formData.taxPercent]);
 
-  const loadShipmentData = async (shipmentIdOrCode: string | number, fallbackState?: any) => {
+  const loadShipmentData = async (shipmentIdOrCode: string | number, fallbackState?: any, preserveInvoiceAmounts: boolean = false) => {
     if (!shipmentIdOrCode && !fallbackState) {
       setCurrency(null);
       setSelectedShipmentLabel('');
@@ -387,7 +387,9 @@ export default function OneOneInvoiceCreatePage() {
           fallbackState?.shipment_details ||
           [];
 
-        const itemsList = Array.isArray(rawItems) ? rawItems : [];
+        const rawItemsList = Array.isArray(rawItems) ? rawItems : [];
+        const shippedList = rawItemsList.filter((it: any) => (parseFloat(it.sd_quantity || it.quantity || 0) || 0) > 0);
+        const itemsList = shippedList.length > 0 ? shippedList : rawItemsList;
         const fullProducts = Array.isArray(prodData) ? prodData : (prodData?.data || prodData?.results || []);
 
         const mappedItems: InvoiceItem[] = await Promise.all(itemsList.map(async (item: any, i: number) => {
@@ -526,19 +528,19 @@ export default function OneOneInvoiceCreatePage() {
 
           return {
             ...prev,
-            customerName: customerId ? String(customerId) : prev.customerName,
+            customerName: preserveInvoiceAmounts && prev.customerName ? prev.customerName : (customerId ? String(customerId) : prev.customerName),
             shipmentCode: shipValueStr,
-            salesPerson: salesPersonId ? String(salesPersonId) : prev.salesPerson,
-            blNo: blNo || prev.blNo,
-            containerNo: containerNo || prev.containerNo,
-            netAmount: net,
-            taxAmount: taxAmt,
-            invoiceAmount: invAmt,
+            salesPerson: preserveInvoiceAmounts && prev.salesPerson ? prev.salesPerson : (salesPersonId ? String(salesPersonId) : prev.salesPerson),
+            blNo: prev.blNo || blNo,
+            containerNo: prev.containerNo || containerNo,
+            netAmount: preserveInvoiceAmounts && prev.netAmount ? prev.netAmount : net,
+            taxAmount: preserveInvoiceAmounts ? prev.taxAmount : taxAmt,
+            invoiceAmount: preserveInvoiceAmounts && prev.invoiceAmount ? prev.invoiceAmount : invAmt,
             items: mappedItems.length > 0 ? mappedItems : prev.items
           };
         });
 
-        if (mappedItems.length > 0) {
+        if (mappedItems.length > 0 && !preserveInvoiceAmounts) {
           toast.success(`Loaded ${mappedItems.length} product(s) from shipment.`);
         }
       }
@@ -609,6 +611,8 @@ export default function OneOneInvoiceCreatePage() {
       const custVal = getSafeId(data.otoi_customer_id);
       const shipVal = getSafeId(data.otoi_shipment_id);
       const salesPVal = getSafeId(data.otoi_sales_person);
+      const blNoVal = data.otoi_bl_no || data.blNo || data.bl_no || data.otoi_shipment_id?.s_bl_no || data.otoi_shipment_id?.bl_no || '';
+      const containerNoVal = data.otoi_container_no || data.containerNo || data.container_no || data.otoi_shipment_id?.s_container_no || data.otoi_shipment_id?.container_no || '';
       const netAmtVal = Number(data.otoi_shipment_amount) || 0;
       const taxPerVal = Number(data.otoi_tax_per) || 0;
       const taxAmtVal = Number(data.otoi_tax_amount) || 0;
@@ -648,6 +652,8 @@ export default function OneOneInvoiceCreatePage() {
         customerName: custVal,
         shipmentCode: shipVal,
         salesPerson: salesPVal,
+        blNo: blNoVal,
+        containerNo: containerNoVal,
         netAmount: netAmtVal,
         taxPercent: taxPerVal,
         taxAmount: taxAmtVal,
@@ -670,6 +676,8 @@ export default function OneOneInvoiceCreatePage() {
           price: Number(item.otoid_price || item.price) || 0,
         }));
         setFormData(prev => ({ ...prev, items: mappedItems }));
+      } else if (shipVal) {
+        loadShipmentData(shipVal, data.otoi_shipment_id, true);
       }
 
       let dateVal: Date | null = null;

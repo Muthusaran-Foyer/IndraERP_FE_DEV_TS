@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Printer, Download, FileText } from "lucide-react";
@@ -429,12 +429,18 @@ export default function OneOneInvoicePrintPage() {
         "0"
       ) || 0;
 
-      const totalAllQty = rawDetails.reduce(
+      const shippedDetails = rawDetails.filter((it: any) => {
+        const q = parseFloat(it.quantity || it.otoid_quantity || it.sd_quantity || "0") || 0;
+        return q > 0;
+      });
+      const detailsToRender = shippedDetails.length > 0 ? shippedDetails : rawDetails;
+
+      const totalAllQty = detailsToRender.reduce(
         (sum: number, it: any) => sum + (parseFloat(it.quantity || it.otoid_quantity || it.sd_quantity || "0") || 0),
         0
       );
 
-      return rawDetails.map((item: any, idx: number) => {
+      return detailsToRender.map((item: any, idx: number) => {
         const qtyNum = parseFloat(item.quantity || item.otoid_quantity || item.sd_quantity || "0") || 0;
 
         // Try to match order detail for this shipment line item
@@ -614,8 +620,24 @@ export default function OneOneInvoicePrintPage() {
     }
   };
 
+  useEffect(() => {
+    if (!invoiceNo || invoiceNo === "-") return;
+    const prevTitle = document.title;
+    document.title = invoiceNo;
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [invoiceNo]);
+
   const handlePrint = () => {
+    const prevTitle = document.title;
+    if (invoiceNo && invoiceNo !== "-") {
+      document.title = invoiceNo;
+    }
     window.print();
+    setTimeout(() => {
+      document.title = prevTitle;
+    }, 500);
   };
 
   const [downloadingFormat, setDownloadingFormat] = useState<'pdf' | 'xml' | null>(null);

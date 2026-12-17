@@ -52,6 +52,12 @@ import { ConfirmationCancelBox } from '@/components/ui/ConfirmationCancelBox';
 import { toast } from 'sonner';
 import { useKPICards } from '@/hooks/useKPICards';
 import { KPICardGrid } from '@/components/common/KPICardGrid';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  filterKpiCardsByCurrency,
+  getDynamicKpiCurrencyOptions,
+  isKpiValueCard,
+} from '@/utils/kpiCurrencyUtils';
 
 export default function GoodsInwardPage() {
   const navigate = useNavigate();
@@ -115,11 +121,42 @@ export default function GoodsInwardPage() {
     }
   };
 
-  const { cards: kpiCards, isLoading: isLoadingKpi } = useKPICards('goods-inward', {
+  const [kpiCurrency, setKpiCurrency] = useState<string>('ALL');
+
+  const { cards: kpiCards, metrics: kpiMetrics, isLoading: isLoadingKpi } = useKPICards('goods-inward', {
     business_type: 'store',
     from_date: filters.dateFrom ? format(filters.dateFrom, 'yyyy-MM-dd') : undefined,
     to_date: filters.dateTo ? format(filters.dateTo, 'yyyy-MM-dd') : undefined,
   });
+
+  const dynamicKpiCurrencyOptions = useMemo(
+    () => getDynamicKpiCurrencyOptions(kpiCards, kpiMetrics),
+    [kpiCards, kpiMetrics]
+  );
+
+  const displayKpiCards = useMemo(
+    () => filterKpiCardsByCurrency(kpiCards, kpiCurrency),
+    [kpiCards, kpiCurrency]
+  );
+
+  const renderKpiHeaderRight = (card: any) => {
+    if (!isKpiValueCard(card)) return null;
+
+    return (
+      <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'ALL')}>
+        <SelectTrigger className="h-6 text-[10px] px-2 py-0 font-bold border rounded-md bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:ring-0 focus:ring-offset-0 min-w-[70px] max-w-[100px] shadow-none cursor-pointer">
+          <SelectValue placeholder="All" />
+        </SelectTrigger>
+        <SelectContent className="text-xs min-w-[120px]">
+          {dynamicKpiCurrencyOptions.map((c) => (
+            <SelectItem key={c.code} value={c.code} className="text-xs cursor-pointer">
+              {c.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  };
 
   const itemsPerPage = 10;
 
@@ -432,7 +469,7 @@ export default function GoodsInwardPage() {
 
       {/* KPI Cards */}
       <div className="mt-6 mb-6">
-        <KPICardGrid cards={kpiCards} isLoading={isLoadingKpi} />
+        <KPICardGrid cards={displayKpiCards} isLoading={isLoadingKpi} renderCardHeaderRight={renderKpiHeaderRight} />
       </div>
 
       {/* Main Table Grid Card */}

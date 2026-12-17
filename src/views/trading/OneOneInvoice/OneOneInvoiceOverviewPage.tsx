@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator, BreadcrumbPage } from '@/components/ui/breadcrumb';
 import { toast } from 'sonner';
 import { tradingOneOneInvoiceService } from '@/services/trading/tradingOneOneInvoiceService';
+import { tradingShipmentService } from '@/services/trading/tradingShipmentService';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { TradingTransactionWorkflowTimeline } from '@/components/trading/TradingTransactionWorkflowTimeline';
@@ -121,8 +122,23 @@ export default function TradingOneOneInvoiceOverviewPage() {
   const salesPersonName = invoice?.otoi_sales_person?.username || invoice?.order_id?.so_sales_person_id?.username || '-';
 
   const shipmentObj = invoice?.otoi_shipment_id || {};
+  const shipmentId = shipmentObj?.id || shipmentObj?.pk || (typeof invoice?.otoi_shipment_id === 'number' || typeof invoice?.otoi_shipment_id === 'string' ? invoice.otoi_shipment_id : null);
   const shipmentCode = shipmentObj.s_code || '-';
   const shipmentInvNo = shipmentObj.s_inv_no || '-';
+
+  const { data: rawShipmentData } = useQuery({
+    queryKey: ['tradingShipmentForInvoiceOverview', shipmentId],
+    queryFn: () => tradingShipmentService.getShipmentById(shipmentId!),
+    enabled: !!shipmentId,
+  });
+
+  const fullShipmentObj = useMemo(() => {
+    if (!rawShipmentData) return null;
+    const d = (rawShipmentData as any).data !== undefined ? (rawShipmentData as any).data : rawShipmentData;
+    if (d?.results && Array.isArray(d.results) && d.results.length > 0) return d.results[0];
+    if (Array.isArray(d) && d.length > 0) return d[0];
+    return d;
+  }, [rawShipmentData]);
 
   const orderObj = invoice?.order_id || {};
   const orderCode = orderObj.so_code || '-';
@@ -140,40 +156,85 @@ export default function TradingOneOneInvoiceOverviewPage() {
 
   // Parse Items
   const items = useMemo(() => {
+    const orderDetailsList: any[] = orderObj.agen_trad_po_idFROMTblMasterOrderTrading || [];
     const rawDetails =
-      orderObj.agen_trad_po_idFROMTblMasterOrderTrading ||
+      invoice?.otoi_details ||
       invoice?.details ||
       invoice?.items ||
       invoice?.invoice_details ||
-      invoice?.otoi_details ||
+      fullShipmentObj?.TblShipmentDetailsTrading ||
+      fullShipmentObj?.SD_SIDinTblShipmentDetailsTrading ||
+      fullShipmentObj?.shipment_details ||
+      orderDetailsList ||
       [];
 
     if (!Array.isArray(rawDetails)) return [];
 
-    return rawDetails.map((item: any, idx: number) => {
-      const qty = parseFloat(item.quantity || item.otoid_quantity || 0);
-      const price = parseFloat(item.price || item.otoid_price || 0);
+    const shippedRows = rawDetails.filter((it: any) => {
+      const q = parseFloat(it.quantity ?? it.otoid_quantity ?? it.sd_quantity ?? 0) || 0;
+      return q > 0;
+    });
+    const rowsToUse = shippedRows.length > 0 ? shippedRows : rawDetails;
+
+    return rowsToUse.map((item: any, idx: number) => {
+      const odId = item.sd_order_detail_id?.id || item.sd_order_detail_id || item.order_detail_id;
+      const prodId = item.sd_product_id?.id || item.sd_product_id || item.product_id?.id || item.product_id;
+      const matchedOD =
+        (odId ? orderDetailsList.find((od: any) => String(od.id) === String(odId)) : null) ||
+        (prodId ? orderDetailsList.find((od: any) => String(od.product_id?.id || od.product_id) === String(prodId)) : null) ||
+        orderDetailsList[idx] ||
+        null;
+
+      const qty = parseFloat(item.quantity ?? item.otoid_quantity ?? item.sd_quantity ?? 0) || 0;
+      const price = parseFloat(
+        item.price ??
+        item.otoid_price ??
+        item.sd_rate ??
+        item.rate ??
+        matchedOD?.price ??
+        matchedOD?.selling_price ??
+        0
+      ) || 0;
       const calculatedTotal = qty * price;
       const total =
         item.total !== undefined && item.total !== null && !isNaN(parseFloat(item.total)) && parseFloat(item.total) > 0
           ? parseFloat(item.total)
           : calculatedTotal;
 
+      const prodDetails = item.sd_product_id_details || item.product_id || matchedOD?.product_id || {};
+      const cleanStr = (v: any) => {
+        const s = v !== undefined && v !== null ? String(v).trim() : '';
+        return !s || s === '0' || s === '-' ? '' : s;
+      };
+      const desc =
+        cleanStr(prodDetails?.p_description) ||
+        cleanStr(matchedOD?.design_detail) ||
+        cleanStr(item.order_description) ||
+        cleanStr(prodDetails?.p_name) ||
+        '-';
+      const rawUom = prodDetails?.p_uom?.uom_name || matchedOD?.uom || item.uom || 'Mtrs';
+      const uom = /^\d+$/.test(String(rawUom).trim()) ? (prodDetails?.p_uom?.uom_name || 'Mtrs') : String(rawUom);
+
       return {
         id: item.id || String(idx + 1),
         sNo: idx + 1,
-        articleNo: item.product_id?.p_code || item.agen_trad_po || `ITEM-${idx + 1}`,
-        productName: item.product_id?.p_name || item.order_description || '-',
-        description: item.order_description || item.product_id?.p_name || '-',
+        articleNo:
+          prodDetails?.p_code ||
+          matchedOD?.product_id?.p_code ||
+          prodDetails?.p_article_no ||
+          matchedOD?.product_id?.p_article_no ||
+          `ITEM-${idx + 1}`,
+        productName: prodDetails?.p_name || desc,
+        description: desc,
         quantity: qty,
-        uom: item.product_id?.p_uom?.uom_name || item.uom || 'PCS',
-        packing: item.packing || item.product_id?.p_packing_quantity_uom || '-',
+        uom,
+        packing: item.packing || matchedOD?.packing || prodDetails?.p_packing_quantity_uom || '-',
         pricePerUnit: price,
         total: total,
         currency: item.currency_id?.currency_code || currencyCode
       };
     });
-  }, [orderObj, invoice, currencyCode]);
+  }, [orderObj, invoice, fullShipmentObj, currencyCode]);
 
   const totalItemQuantity = useMemo(() => {
     return items.reduce((sum, item) => sum + (item.quantity || 0), 0);

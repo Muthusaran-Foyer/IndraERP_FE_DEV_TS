@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CustomSearchSelect } from '@/components/ui/CustomSearchSelect';
 import { ReusableTable, ColumnConfig } from '@/components/ui/ReusableTable';
+import { getDynamicKpiCurrencyOptions } from '@/utils/kpiCurrencyUtils';
 import {
   Select,
   SelectContent,
@@ -118,7 +119,7 @@ export default function TradingSupplierPOPage() {
     return Array.isArray(compData) ? compData : compData?.data || [];
   }, [compData]);
 
-  const [kpiCurrency, setKpiCurrency] = useState<string>('INR');
+  const [kpiCurrency, setKpiCurrency] = useState<string>('ALL');
 
   // Fetch currencies for lookup
   const { data: curData } = useQuery({
@@ -168,9 +169,26 @@ export default function TradingSupplierPOPage() {
   }, [ordsData]);
 
   const { data: kpiData } = useQuery({
-    queryKey: ['supplierPOKPI', kpiCurrency],
-    queryFn: () => supplierPOService.getSupplierPOKPI({ currency: kpiCurrency }),
+    queryKey: ['supplierPOKPI'],
+    queryFn: () => supplierPOService.getSupplierPOKPI(),
   });
+
+  const dynamicKpiCurrencyOptions = useMemo(() => {
+    const metrics = kpiData?.data || kpiData;
+    return getDynamicKpiCurrencyOptions(metrics?.cards || [], metrics);
+  }, [kpiData]);
+
+  const poCurrencyBreakdown: any[] = useMemo(() => {
+    const metrics = kpiData?.data || kpiData;
+    return Array.isArray(metrics?.currency_breakdown) ? metrics.currency_breakdown : [];
+  }, [kpiData]);
+
+  const filteredPoBreakdown = useMemo(() => {
+    if (!kpiCurrency || kpiCurrency === 'ALL') return poCurrencyBreakdown;
+    return poCurrencyBreakdown.filter(
+      (cb) => String(cb.currency || '').toUpperCase() === kpiCurrency.toUpperCase()
+    );
+  }, [poCurrencyBreakdown, kpiCurrency]);
 
   // Main React Query for Supplier POs
   const { data, isLoading, refetch } = useQuery({
@@ -837,14 +855,14 @@ export default function TradingSupplierPOPage() {
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider truncate">Total PO Value</span>
             <div className="flex items-center gap-2">
-              <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'INR')}>
+              <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'ALL')}>
                 <SelectTrigger className="h-6 text-[10px] px-2 py-0 font-bold border rounded-md bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:ring-0 focus:ring-offset-0 min-w-[70px] max-w-[100px] shadow-none cursor-pointer">
-                  <SelectValue placeholder="INR" />
+                  <SelectValue placeholder="ALL" />
                 </SelectTrigger>
                 <SelectContent className="text-xs min-w-[120px]">
-                  {currencyOptions.map((c) => (
+                  {dynamicKpiCurrencyOptions.map((c) => (
                     <SelectItem key={c.code} value={c.code} className="text-xs cursor-pointer">
-                      {c.code} {c.symbol ? `(${c.symbol})` : ''}
+                      {c.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -855,8 +873,37 @@ export default function TradingSupplierPOPage() {
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">{kpiData?.data?.total_po_value ?? kpiData?.data?.procurement_value ?? "$0"}</div>
-            <p className="text-xs text-slate-400 mt-1 font-medium">Committed spend</p>
+            {filteredPoBreakdown.length > 1 ? (
+              <div className="flex flex-col gap-1">
+                {filteredPoBreakdown.map((cb: any) => (
+                  <div key={cb.currency} className="flex items-baseline justify-between gap-2">
+                    <span className="text-lg font-black text-slate-900 dark:text-white tracking-tight font-mono">
+                      {cb.formatted_value}
+                    </span>
+                    {cb.order_count !== undefined && (
+                      <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 shrink-0">
+                        {cb.currency} ({cb.order_count})
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : filteredPoBreakdown.length === 1 ? (
+              <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                {filteredPoBreakdown[0].formatted_value}
+              </div>
+            ) : (
+              <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                {kpiData?.data?.total_po_value ?? kpiData?.data?.procurement_value ?? "$0"}
+              </div>
+            )}
+            <p className="text-xs text-slate-400 mt-1 font-medium">
+              {filteredPoBreakdown.length === 1 && filteredPoBreakdown[0].order_count !== undefined
+                ? `${filteredPoBreakdown[0].currency} (${filteredPoBreakdown[0].order_count})`
+                : filteredPoBreakdown.length > 1
+                  ? filteredPoBreakdown.map((cb: any) => cb.currency).join(', ')
+                  : 'Committed spend'}
+            </p>
           </div>
         </div>
 

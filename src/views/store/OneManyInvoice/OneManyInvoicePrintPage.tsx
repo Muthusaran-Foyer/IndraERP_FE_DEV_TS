@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Printer, Download, FileText } from "lucide-react";
@@ -454,13 +454,33 @@ export default function StoreOneManyInvoicePrintPage() {
     }
   };
 
+  useEffect(() => {
+    if (!invoiceNo || invoiceNo === "-") return;
+    const prevTitle = document.title;
+    document.title = invoiceNo;
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [invoiceNo]);
+
   const handlePrint = () => {
+    const prevTitle = document.title;
+    if (invoiceNo && invoiceNo !== "-") {
+      document.title = invoiceNo;
+    }
+    const restoreTitle = () => {
+      setTimeout(() => {
+        document.title = prevTitle;
+      }, 500);
+    };
     if (document.fonts) {
       document.fonts.ready.then(() => {
         window.print();
+        restoreTitle();
       });
     } else {
       window.print();
+      restoreTitle();
     }
   };
 

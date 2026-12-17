@@ -55,6 +55,11 @@ import { ConfirmationDeleteBox } from '@/components/ui/ConfirmationDeleteBox';
 import { ConfirmationCancelBox } from '@/components/ui/ConfirmationCancelBox';
 import { useKPICards } from '@/hooks/useKPICards';
 import { KPICardGrid } from '@/components/common/KPICardGrid';
+import {
+  filterKpiCardsByCurrency,
+  getDynamicKpiCurrencyOptions,
+  isKpiValueCard,
+} from '@/utils/kpiCurrencyUtils';
 
 export default function StoreOrderPage() {
   const navigate = useNavigate();
@@ -76,7 +81,7 @@ export default function StoreOrderPage() {
   const [searchTerm, setSearchTerm] = useState(filters.searchQuery || '');
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [selectedEmailOrder, setSelectedEmailOrder] = useState<any>(null);
-  const [kpiCurrency, setKpiCurrency] = useState<string>('INR');
+  const [kpiCurrency, setKpiCurrency] = useState<string>('ALL');
 
   // Fetch currencies from API
   const { data: curData } = useQuery({
@@ -134,34 +139,34 @@ export default function StoreOrderPage() {
   const fromDateStr = filters.from_date || (filters.dateFrom ? filters.dateFrom.toISOString().split('T')[0] : undefined);
   const toDateStr = filters.to_date || (filters.dateTo ? filters.dateTo.toISOString().split('T')[0] : undefined);
 
-  const { cards: kpiCards, isLoading: isLoadingKpi } = useKPICards('customer-order', {
+  const { cards: kpiCards, metrics: kpiMetrics, isLoading: isLoadingKpi } = useKPICards('customer-order', {
     business_type: 'store',
-    currency: kpiCurrency,
     from_date: fromDateStr,
     to_date: toDateStr,
   });
 
-  const renderKpiHeaderRight = (card: any) => {
-    const titleLower = (card.title || '').toLowerCase();
-    const keyLower = (card.key || '').toLowerCase();
-    const isTargetCard =
-      titleLower.includes('total order value') ||
-      titleLower.includes('order value') ||
-      titleLower.includes('total value') ||
-      keyLower.includes('total_order_value') ||
-      keyLower.includes('order_value');
+  const dynamicKpiCurrencyOptions = useMemo(
+    () => getDynamicKpiCurrencyOptions(kpiCards, kpiMetrics),
+    [kpiCards, kpiMetrics]
+  );
 
-    if (!isTargetCard) return null;
+  const displayKpiCards = useMemo(
+    () => filterKpiCardsByCurrency(kpiCards, kpiCurrency),
+    [kpiCards, kpiCurrency]
+  );
+
+  const renderKpiHeaderRight = (card: any) => {
+    if (!isKpiValueCard(card)) return null;
 
     return (
-      <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'INR')}>
+      <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'ALL')}>
         <SelectTrigger className="h-6 text-[10px] px-2 py-0 font-bold border rounded-md bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:ring-0 focus:ring-offset-0 min-w-[70px] max-w-[100px] shadow-none cursor-pointer">
-          <SelectValue placeholder="INR" />
+          <SelectValue placeholder="All" />
         </SelectTrigger>
-        <SelectContent className="text-xs min-w-[130px]">
-          {currencyOptions.map((c) => (
+        <SelectContent className="text-xs min-w-[120px]">
+          {dynamicKpiCurrencyOptions.map((c) => (
             <SelectItem key={c.code} value={c.code} className="text-xs cursor-pointer">
-              {c.code} {c.symbol ? `(${c.symbol})` : ''}
+              {c.label}
             </SelectItem>
           ))}
         </SelectContent>
@@ -554,7 +559,7 @@ export default function StoreOrderPage() {
       </div>
 
       {/* KPI Cards */}
-      <KPICardGrid cards={kpiCards} isLoading={isLoadingKpi} renderCardHeaderRight={renderKpiHeaderRight} />
+      <KPICardGrid cards={displayKpiCards} isLoading={isLoadingKpi} renderCardHeaderRight={renderKpiHeaderRight} />
 
       {/* Main Table Grid Card */}
       <div className="bg-background/50 backdrop-blur-sm rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-2 lg:p-6 shadow-sm space-y-4 bg-white dark:bg-slate-900">

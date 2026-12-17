@@ -21,6 +21,7 @@ import { InvoiceFilterPopover, InvoiceFilters } from './InvoiceFilterPopover';
 import { tradingOneOneInvoiceService } from '@/services/trading/tradingOneOneInvoiceService';
 import { dropdownService } from '@/services/dropdownService';
 import { getCurrencySymbol } from '@/utils/currencyUtils';
+import { getDynamicKpiCurrencyOptions } from '@/utils/kpiCurrencyUtils';
 import { handleDeleteResponseToast } from '@/utils/approvalStatusUtils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -76,7 +77,7 @@ export default function OneOneInvoicePage() {
   const [invoiceToCancel, setInvoiceToCancel] = useState<any>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
-  const [kpiCurrency, setKpiCurrency] = useState<string>('INR');
+  const [kpiCurrency, setKpiCurrency] = useState<string>('ALL');
 
   const { data: curData } = useQuery({
     queryKey: ['currencies'],
@@ -135,9 +136,26 @@ export default function OneOneInvoicePage() {
   const totalRecords = selectedStatus !== 'all' ? invoices.length : rawTotalRecords;
 
   const { data: kpiData } = useQuery({
-    queryKey: ['invoiceKPI', kpiCurrency],
-    queryFn: () => tradingOneOneInvoiceService.getInvoiceKPI({ currency: kpiCurrency }),
+    queryKey: ['invoiceKPI'],
+    queryFn: () => tradingOneOneInvoiceService.getInvoiceKPI(),
   });
+
+  const dynamicKpiCurrencyOptions = React.useMemo(() => {
+    const metrics = kpiData?.data || kpiData;
+    return getDynamicKpiCurrencyOptions(metrics?.cards || [], metrics);
+  }, [kpiData]);
+
+  const revenueCurrencyBreakdown: any[] = React.useMemo(() => {
+    const metrics = kpiData?.data || kpiData;
+    return Array.isArray(metrics?.currency_breakdown) ? metrics.currency_breakdown : [];
+  }, [kpiData]);
+
+  const filteredRevenueBreakdown = React.useMemo(() => {
+    if (!kpiCurrency || kpiCurrency === 'ALL') return revenueCurrencyBreakdown;
+    return revenueCurrencyBreakdown.filter(
+      (cb) => String(cb.currency || '').toUpperCase() === kpiCurrency.toUpperCase()
+    );
+  }, [revenueCurrencyBreakdown, kpiCurrency]);
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [invoiceToDelete, setInvoiceToDelete] = useState<number | null>(null);
@@ -242,11 +260,21 @@ export default function OneOneInvoicePage() {
     },
     {
       key: 'otoi_customer_po',
-      header: 'Customer PO No',
-      width: 150,
+      header: 'Customer PO No.',
+      width: 170,
       render: (item: any) => (
         <span className="text-xs text-slate-600 dark:text-slate-300">
-          {item.order_id?.so_cus_pono || item.otoi_customer_po_no || item.otoi_customer_po || item.customerPoNo || '-'}
+          {item.order_id?.so_cus_pono || item.customer_po_no || item.otoi_customer_po_no || item.otoi_customer_po || item.customerPoNo || '-'}
+        </span>
+      )
+    },
+    {
+      key: 'our_order_code',
+      header: 'Our Order Code.',
+      width: 130,
+      render: (item: any) => (
+        <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+          {item.order_id?.so_code || item.our_order_code || item.order_no || item.otoi_shipment_id?.s_order_code || '-'}
         </span>
       )
     },
@@ -543,27 +571,52 @@ export default function OneOneInvoicePage() {
               </div>
               <span className="text-[13px] font-bold text-slate-700 dark:text-slate-300">Revenue Pipeline</span>
             </div>
-            <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'INR')}>
+            <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'ALL')}>
               <SelectTrigger className="h-6 text-[10px] px-2 py-0 font-bold border rounded-md bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:ring-0 focus:ring-offset-0 min-w-[70px] max-w-[100px] shadow-none cursor-pointer">
-                <SelectValue placeholder="INR" />
+                <SelectValue placeholder="ALL" />
               </SelectTrigger>
               <SelectContent className="text-xs min-w-[130px]">
-                {currencyOptions.map((c) => (
+                {dynamicKpiCurrencyOptions.map((c) => (
                   <SelectItem key={c.code} value={c.code} className="text-xs cursor-pointer">
-                    {c.code} {c.symbol ? `(${c.symbol})` : ''}
+                    {c.label}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              {kpiData?.data?.revenue_pipeline ?? kpiData?.revenue_pipeline ?? kpiData?.data?.cards?.find((c: any) => (c.label || c.title) === 'Revenue Pipeline')?.value ?? "$0K"}
-            </div>
+            {filteredRevenueBreakdown.length > 1 ? (
+              <div className="flex flex-col gap-1">
+                {filteredRevenueBreakdown.map((cb: any) => (
+                  <div key={cb.currency} className="flex items-baseline justify-between gap-2">
+                    <span className="text-base font-black text-slate-900 dark:text-white tracking-tight font-mono">
+                      {cb.formatted_value}
+                    </span>
+                    {cb.order_count !== undefined && (
+                      <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 shrink-0">
+                        {cb.currency} ({cb.order_count})
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : filteredRevenueBreakdown.length === 1 ? (
+              <div className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                {filteredRevenueBreakdown[0].formatted_value}
+              </div>
+            ) : (
+              <div className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                {kpiData?.data?.revenue_pipeline ?? kpiData?.revenue_pipeline ?? kpiData?.data?.cards?.find((c: any) => (c.label || c.title) === 'Revenue Pipeline')?.value ?? "$0K"}
+              </div>
+            )}
           </div>
           <div className="flex items-end justify-between mt-1">
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              {kpiData?.data?.cards?.find((c: any) => (c.label || c.title) === 'Revenue Pipeline')?.subtext ?? "Total invoiced revenue"}
+              {filteredRevenueBreakdown.length === 1 && filteredRevenueBreakdown[0].order_count !== undefined
+                ? `${filteredRevenueBreakdown[0].currency} (${filteredRevenueBreakdown[0].order_count})`
+                : filteredRevenueBreakdown.length > 1
+                  ? filteredRevenueBreakdown.map((cb: any) => cb.currency).join(', ')
+                  : (kpiData?.data?.cards?.find((c: any) => (c.label || c.title) === 'Revenue Pipeline')?.subtext ?? "Total invoiced revenue")}
             </span>
           </div>
         </div>

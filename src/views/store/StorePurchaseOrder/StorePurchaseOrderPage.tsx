@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { dropdownService } from '@/services/dropdownService';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { getDynamicKpiCurrencyOptions } from '@/utils/kpiCurrencyUtils';
 import { StorePurchaseOrderFilterPopover, StorePurchaseOrderFilters } from './StorePurchaseOrderFilterPopover';
 import { Input } from '@/components/ui/input';
 import { apiClient } from '@/lib/api-client';
@@ -89,53 +90,29 @@ export default function StorePurchaseOrderPage() {
     fetchPurchaseOrders();
   }, [fetchPurchaseOrders, page, filters]);
 
-  const [kpiCurrency, setKpiCurrency] = useState<string>('INR');
-
-  // Fetch currencies from API
-  const { data: curData } = useQuery({
-    queryKey: ['currencies'],
-    queryFn: () => dropdownService.getCurrencies(),
-  });
-
-  const currenciesList = useMemo(() => {
-    return Array.isArray(curData) ? curData : curData?.data || curData?.results || [];
-  }, [curData]);
-
-  const currencyOptions = useMemo(() => {
-    const list = currenciesList.map((c: any) => ({
-      code: (c.currency_code || c.code || c.name || String(c.id)).toUpperCase(),
-      name: c.currency_name || c.name || c.currency_code || String(c.id),
-      symbol: c.symbol || c.currency_symbol || '',
-    }));
-
-    const defaultCurrencies = [
-      { code: 'INR', name: 'Indian Rupee', symbol: '₹' },
-      { code: 'USD', name: 'US Dollar', symbol: '$' },
-      { code: 'EUR', name: 'Euro', symbol: '€' },
-      { code: 'GBP', name: 'British Pound', symbol: '£' },
-      { code: 'AED', name: 'UAE Dirham', symbol: 'AED' },
-      { code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' },
-    ];
-
-    const map = new Map<string, { code: string; name: string; symbol: string }>();
-    defaultCurrencies.forEach((c) => {
-      map.set(c.code, c);
-    });
-    list.forEach((c: any) => {
-      if (c.code && !map.has(c.code)) map.set(c.code, c);
-    });
-
-    return Array.from(map.values());
-  }, [currenciesList]);
+  const [kpiCurrency, setKpiCurrency] = useState<string>('ALL');
 
   const [kpiData, setKpiData] = useState<any>(null);
   useEffect(() => {
-    apiClient.get('/api/storeapp/tblpurchaseorderheaderstore/kpi/', {
-      params: { currency: kpiCurrency }
-    })
+    apiClient.get('/api/storeapp/tblpurchaseorderheaderstore/kpi/')
       .then((res: any) => setKpiData(res.data?.data || res.data || res))
       .catch(console.error);
-  }, [kpiCurrency]);
+  }, []);
+
+  const dynamicKpiCurrencyOptions = useMemo(
+    () => getDynamicKpiCurrencyOptions(kpiData?.cards || [], kpiData),
+    [kpiData]
+  );
+
+  const selectedCurrencyBreakdown = useMemo(() => {
+    const breakdown = Array.isArray(kpiData?.currency_breakdown)
+      ? kpiData.currency_breakdown
+      : (Array.isArray(kpiData?.cards)
+        ? (kpiData.cards.find((c: any) => Array.isArray(c?.currency_breakdown) && c.currency_breakdown.length > 0)?.currency_breakdown || [])
+        : []);
+    if (!kpiCurrency || kpiCurrency === 'ALL') return breakdown;
+    return breakdown.filter((cb: any) => String(cb?.currency || '').toUpperCase() === kpiCurrency.toUpperCase());
+  }, [kpiData, kpiCurrency]);
 
   const handleSearchSubmit = () => {
     setFilters({ searchQuery: searchTerm });
@@ -533,23 +510,43 @@ export default function StorePurchaseOrderPage() {
               </div>
               <span className="text-[13px] font-bold text-slate-700 dark:text-slate-350">Cumulative Value</span>
             </div>
-            <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'INR')}>
+            <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'ALL')}>
               <SelectTrigger className="h-6 text-[10px] px-2 py-0 font-bold border rounded-md bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:ring-0 focus:ring-offset-0 min-w-[70px] max-w-[100px] shadow-none cursor-pointer">
-                <SelectValue placeholder="INR" />
+                <SelectValue placeholder="All" />
               </SelectTrigger>
-              <SelectContent className="text-xs min-w-[130px]">
-                {currencyOptions.map((c) => (
+              <SelectContent className="text-xs min-w-[120px]">
+                {dynamicKpiCurrencyOptions.map((c) => (
                   <SelectItem key={c.code} value={c.code} className="text-xs cursor-pointer">
-                    {c.code} {c.symbol ? `(${c.symbol})` : ''}
+                    {c.label}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              {kpiData?.cumulative_value || '$0.0k'}
-            </div>
+            {selectedCurrencyBreakdown.length > 1 ? (
+              <div className="flex flex-col gap-1">
+                {selectedCurrencyBreakdown.map((cb: any) => {
+                  const count = cb.order_count ?? cb.count;
+                  return (
+                    <div key={cb.currency} className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight font-mono">
+                        {cb.formatted_value}
+                      </span>
+                      {count !== undefined && (
+                        <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                          {cb.currency} ({count})
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                {selectedCurrencyBreakdown[0]?.formatted_value || kpiData?.cumulative_value || '$0.0k'}
+              </div>
+            )}
           </div>
           <div className="flex items-end justify-between mt-1">
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total active contract value</span>

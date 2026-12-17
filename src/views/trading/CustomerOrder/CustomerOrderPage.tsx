@@ -74,6 +74,11 @@ import { resolveTradingApprovalStatus, getTradingApprovalFlowState, tradingAppro
 import { Ban } from 'lucide-react';
 import { useKPICards } from '@/hooks/useKPICards';
 import { KPICardGrid } from '@/components/common/KPICardGrid';
+import {
+  filterKpiCardsByCurrency,
+  getDynamicKpiCurrencyOptions,
+  isKpiValueCard,
+} from '@/utils/kpiCurrencyUtils';
 
 const statuses = [
   { label: 'All Statuses', value: 'all' },
@@ -112,7 +117,7 @@ export default function TradingCustomerOrderPage() {
   const [orderForMail, setOrderForMail] = useState<any>(null);
 
   const [isExporting, setIsExporting] = useState(false);
-  const [kpiCurrency, setKpiCurrency] = useState<string>('INR');
+  const [kpiCurrency, setKpiCurrency] = useState<string>('ALL');
 
   // Fetch companies for lookup
   const { data: compData } = useQuery({
@@ -161,34 +166,34 @@ export default function TradingCustomerOrderPage() {
     return Array.from(map.values());
   }, [currenciesList]);
 
-  const { cards: kpiCards, isLoading: isLoadingKpi } = useKPICards('customer-order', {
+  const { cards: kpiCards, metrics: kpiMetrics, isLoading: isLoadingKpi } = useKPICards('customer-order', {
     business_type: 'trading',
-    currency: kpiCurrency,
     from_date: dateFilters.dateFrom ? format(dateFilters.dateFrom, 'yyyy-MM-dd') : undefined,
     to_date: dateFilters.dateTo ? format(dateFilters.dateTo, 'yyyy-MM-dd') : undefined,
   });
 
-  const renderKpiHeaderRight = (card: any) => {
-    const titleLower = (card.title || '').toLowerCase();
-    const keyLower = (card.key || '').toLowerCase();
-    const isOrderValue =
-      titleLower.includes('order value') ||
-      titleLower.includes('total order value') ||
-      titleLower.includes('total value') ||
-      keyLower.includes('order_value') ||
-      keyLower.includes('total_order_value');
+  const dynamicKpiCurrencyOptions = useMemo(
+    () => getDynamicKpiCurrencyOptions(kpiCards, kpiMetrics),
+    [kpiCards, kpiMetrics]
+  );
 
-    if (!isOrderValue) return null;
+  const displayKpiCards = useMemo(
+    () => filterKpiCardsByCurrency(kpiCards, kpiCurrency),
+    [kpiCards, kpiCurrency]
+  );
+
+  const renderKpiHeaderRight = (card: any) => {
+    if (!isKpiValueCard(card)) return null;
 
     return (
-      <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'INR')}>
+      <Select value={kpiCurrency} onValueChange={(val) => setKpiCurrency(val || 'ALL')}>
         <SelectTrigger className="h-6 text-[10px] px-2 py-0 font-bold border rounded-md bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:ring-0 focus:ring-offset-0 min-w-[70px] max-w-[100px] shadow-none cursor-pointer">
-          <SelectValue placeholder="INR" />
+          <SelectValue placeholder="All" />
         </SelectTrigger>
-        <SelectContent className="text-xs min-w-[130px]">
-          {currencyOptions.map((c) => (
+        <SelectContent className="text-xs min-w-[120px]">
+          {dynamicKpiCurrencyOptions.map((c) => (
             <SelectItem key={c.code} value={c.code} className="text-xs cursor-pointer">
-              {c.code} {c.symbol ? `(${c.symbol})` : ''}
+              {c.label}
             </SelectItem>
           ))}
         </SelectContent>
@@ -747,7 +752,7 @@ export default function TradingCustomerOrderPage() {
       </div>
 
       {/* Summary Cards */}
-      <KPICardGrid cards={kpiCards} isLoading={isLoadingKpi} renderCardHeaderRight={renderKpiHeaderRight} className="mb-4" />
+      <KPICardGrid cards={displayKpiCards} isLoading={isLoadingKpi} renderCardHeaderRight={renderKpiHeaderRight} className="mb-4" />
 
       {/* Main Table Grid Card */}
       <div className="bg-background/50 backdrop-blur-sm rounded-2xl border p-2 shadow-sm text-left bg-white dark:bg-slate-900 dark:border-slate-800 space-y-2">

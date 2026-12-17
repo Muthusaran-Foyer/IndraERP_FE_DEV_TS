@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
@@ -82,10 +82,9 @@ function InfoRow({
 }) {
   const cleanLabel = label.endsWith(":") ? label.slice(0, -1) : label;
   return (
-    <div className="grid grid-cols-[155px_15px_1fr] sm:grid-cols-[175px_15px_1fr] leading-[19px] py-[1.5px] text-[12px] break-words text-[rgb(97,111,119)]">
-      <span className="font-bold text-[rgb(97,111,119)]">{cleanLabel}</span>
-      <span className="text-center font-bold">:</span>
-      <span className="break-words font-semibold text-[rgb(97,111,119)] pl-1">{value || "-"}</span>
+    <div className="flex items-baseline justify-end gap-2 leading-[18px] py-[1px] text-[12px] text-black">
+      <span className="font-normal text-black whitespace-nowrap">{cleanLabel}:</span>
+      <span className="font-bold text-black break-words text-right">{value || "-"}</span>
     </div>
   );
 }
@@ -198,6 +197,24 @@ export default function ShipmentDebitNotePrintPage() {
     queryFn: () => dropdownService.getCurrencies(),
   });
 
+  const { data: uomData } = useQuery({
+    queryKey: ['uoms'],
+    queryFn: () => dropdownService.getUomDropdown(),
+  });
+
+  const uomMap = useMemo(() => {
+    const raw = (uomData as any)?.data?.results || (uomData as any)?.results || (uomData as any)?.data || uomData;
+    const map: Record<string, string> = {};
+    if (Array.isArray(raw)) {
+      raw.forEach((u: any) => {
+        if (u?.id !== undefined) {
+          map[String(u.id)] = u.uom_name || u.name || u.label || '';
+        }
+      });
+    }
+    return map;
+  }, [uomData]);
+
   const currenciesList = useMemo(() => {
     const raw = (curData as any)?.data?.results || (curData as any)?.results || (curData as any)?.data || curData;
     return Array.isArray(raw) ? raw : [];
@@ -230,13 +247,26 @@ export default function ShipmentDebitNotePrintPage() {
   }, [currencyVal, currenciesList]);
 
   const customerObj = data?.s_cust_sup || data?.s_customer_id || data?.order_id?.so_cutomer_id || orderObj?.so_cutomer_id || {};
-  const customerName = customerObj?.com_displayname || customerObj?.com_name || data?.s_customer_name || data?.customerName || "";
+  const customerName = customerObj?.com_name || customerObj?.com_displayname || data?.s_customer_name || data?.customerName || "";
   const customerStreet = customerObj?.com_street || "";
   const customerCity = customerObj?.com_city || "";
   const customerZip = customerObj?.com_zip || "";
-  const customerCountry = typeof customerObj?.com_country === 'object' && customerObj?.com_country !== null
-    ? (customerObj.com_country.name || customerObj.com_country.country_name || customerObj.com_country.code || '')
-    : (customerObj?.com_country ? String(customerObj.com_country) : "");
+  const customerCountry = useMemo(() => {
+    const raw = customerObj?.com_country;
+    const val = typeof raw === 'object' && raw !== null
+      ? (raw.name || raw.country_name || raw.code || '')
+      : (raw ? String(raw).trim() : '');
+    if (!val) return '';
+    if (/^[A-Za-z]{2}$/.test(val)) {
+      try {
+        const displayNames = new Intl.DisplayNames(['en'], { type: 'region' });
+        return displayNames.of(val.toUpperCase()) || val;
+      } catch {
+        return val;
+      }
+    }
+    return val;
+  }, [customerObj]);
   const customerAddress = customerObj?.com_address || data?.s_customer_address || "";
 
   const customerCode = String(customerObj?.com_code || customerObj?.id || data?.s_customer_code || "-");
@@ -310,7 +340,12 @@ export default function ShipmentDebitNotePrintPage() {
 
   const products = useMemo(() => {
     if (Array.isArray(rawItems) && rawItems.length > 0) {
-      return rawItems.map((item: any, index: number) => {
+      const shippedItems = rawItems.filter((item: any) => {
+        const q = parseFloat(item.quantity || item.sd_quantity || "0") || 0;
+        return q > 0;
+      });
+      const sourceItems = shippedItems.length > 0 ? shippedItems : rawItems;
+      return sourceItems.map((item: any, index: number) => {
         const qtyNum = parseFloat(item.quantity || item.sd_quantity || "0") || 0;
         const prodId = typeof item.sd_product_id === 'object' && item.sd_product_id !== null
           ? (item.sd_product_id.id || item.sd_product_id.product_id)
@@ -380,45 +415,60 @@ export default function ShipmentDebitNotePrintPage() {
           ? Number(item.total_value)
           : (qtyNum * priceNum);
 
+        const cleanText = (v: any) => {
+          const s = v !== undefined && v !== null ? String(v).trim() : '';
+          return !s || s === '0' || s === '-' || s.toLowerCase() === 'remarks' ? '' : s;
+        };
+
         const productName =
-          item.sd_product_id_details?.p_name ||
-          item.sd_product_id_details?.name ||
-          item.s_item_id?.p_name ||
-          item.product_name ||
-          matchedOrderItem?.product_name ||
-          matchedOrderItem?.p_name ||
-          matchedSchItem?.product_name ||
-          item.description ||
+          cleanText(matchedOrderItem?.order_description) ||
+          cleanText(item.order_description) ||
+          cleanText(item.description) ||
+          cleanText(item.sd_product_id_details?.p_name) ||
+          cleanText(item.sd_product_id_details?.name) ||
+          cleanText(item.s_item_id?.p_name) ||
+          cleanText(item.product_name) ||
+          cleanText(matchedOrderItem?.product_name) ||
+          cleanText(matchedOrderItem?.p_name) ||
+          cleanText(matchedSchItem?.product_name) ||
           "-";
 
         const materialStr =
-          item.sd_product_id_details?.p_description ||
-          item.design_detail ||
-          item.sd_design_no ||
-          item.design_no ||
-          item.material ||
-          matchedOrderItem?.order_description ||
-          matchedSchItem?.order_description ||
+          cleanText(item.design_detail) ||
+          cleanText(matchedOrderItem?.design_detail) ||
+          cleanText(item.sd_design_no) ||
+          cleanText(item.design_no) ||
+          cleanText(item.material) ||
+          cleanText(item.sd_product_id_details?.p_description) ||
+          cleanText(matchedSchItem?.order_description) ||
           (item.design_no ? `Design: ${item.design_no}` : "-");
 
         const remarksStr =
-          item.sd_remarks ||
-          item.remarks ||
-          item.warp ||
-          matchedOrderItem?.remarks ||
-          matchedSchItem?.sh_remarks ||
+          cleanText(item.sd_product_id_details?.p_remark2) ||
+          cleanText(item.sd_product_id_details?.p_remark1) ||
+          cleanText(item.sd_product_id_details?.p_remark3) ||
+          cleanText(matchedOrderItem?.customer_des) ||
+          cleanText(item.customer_des) ||
+          cleanText(item.sd_remarks) ||
+          cleanText(item.remarks) ||
+          cleanText(item.warp) ||
+          cleanText(matchedOrderItem?.remarks) ||
+          cleanText(matchedSchItem?.sh_remarks) ||
+          cleanText(item.sd_product_id_details?.p_description) ||
           "-";
 
-        const uomStr =
-          (typeof item.sd_uom === 'object' ? item.sd_uom?.name : item.sd_uom) ||
-          item.sd_product_id_details?.p_uom?.name ||
+        const rawUom =
+          (typeof item.sd_uom === 'object' ? (item.sd_uom?.uom_name || item.sd_uom?.name) : item.sd_uom) ||
           item.sd_product_id_details?.p_uom?.uom_name ||
+          item.sd_product_id_details?.p_uom?.name ||
           item.uom ||
           matchedOrderItem?.uom?.uom_name ||
           matchedOrderItem?.uom?.name ||
           (typeof matchedOrderItem?.uom === 'string' ? matchedOrderItem.uom : '') ||
           matchedSchItem?.uom ||
           "Mtrs";
+        const rawUomStr = String(rawUom ?? '').trim();
+        const uomStr = (/^\d+$/.test(rawUomStr) ? uomMap[rawUomStr] : rawUomStr) || "Mtrs";
 
         return {
           no: index + 1,
@@ -435,7 +485,7 @@ export default function ShipmentDebitNotePrintPage() {
       });
     }
     return [];
-  }, [rawItems, orderItems, scheduleProducts, currencySymbol, data]);
+  }, [rawItems, orderItems, scheduleProducts, currencySymbol, data, uomMap]);
 
   const totalValueNum = useMemo(() => {
     if (data?.s_debit_note_amount !== undefined && data?.s_debit_note_amount !== null && !isNaN(Number(data.s_debit_note_amount)) && Number(data.s_debit_note_amount) > 0) {
@@ -458,8 +508,24 @@ export default function ShipmentDebitNotePrintPage() {
 
   const t = translations[language];
 
+  useEffect(() => {
+    if (!invoiceNo || invoiceNo === "-") return;
+    const prevTitle = document.title;
+    document.title = invoiceNo;
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [invoiceNo]);
+
   const handlePrint = () => {
+    const prevTitle = document.title;
+    if (invoiceNo && invoiceNo !== "-") {
+      document.title = invoiceNo;
+    }
     window.print();
+    setTimeout(() => {
+      document.title = prevTitle;
+    }, 500);
   };
 
   const handleBack = () => {
@@ -500,10 +566,69 @@ export default function ShipmentDebitNotePrintPage() {
   </tr>
 </table>`;
 
-  const footerHtml = printTemplate?.footer_template || defaultFooterHtml;
+  const printTimestamp = useMemo(() => {
+    const now = new Date();
+    return now.toLocaleString('en-US', {
+      month: 'numeric',
+      day: 'numeric',
+      year: '2-digit',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  }, []);
+
+  const logoSrc = useMemo(() => {
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      return `${window.location.origin}/textiles.png`;
+    }
+    return '/textiles.png';
+  }, []);
+
+  const escapedPrintTimestamp = printTimestamp.replace(/"/g, '\\"');
+  const escapedInvoiceNo = String(invoiceNo || '').replace(/"/g, '\\"');
+
+  const paginatedProducts = useMemo(() => {
+    if (!products || products.length === 0) return [[]];
+    const pages: any[][] = [];
+    let currentPage: any[] = [];
+    let usedLines = 0;
+
+    const estimateLines = (p: any) => {
+      const matLines = Math.ceil(String(p.material || '').length / 22);
+      const remLines = Math.ceil(String(p.warp || '').length / 18);
+      return Math.max(2, Math.max(matLines, remLines) + 1);
+    };
+
+    products.forEach((prod) => {
+      const rowLines = estimateLines(prod);
+      const maxLines = pages.length === 0 ? 22 : 38;
+      if (currentPage.length > 0 && usedLines + rowLines > maxLines) {
+        pages.push(currentPage);
+        currentPage = [prod];
+        usedLines = rowLines;
+      } else {
+        currentPage.push(prod);
+        usedLines += rowLines;
+      }
+    });
+
+    if (currentPage.length > 0) {
+      pages.push(currentPage);
+    }
+    return pages;
+  }, [products]);
+
+  const footerHtml = useMemo(() => {
+    const rawFooter = printTemplate?.footer_template;
+    if (rawFooter && rawFooter.replace(/<[^>]*>/g, '').trim().length > 0) {
+      return rawFooter;
+    }
+    return defaultFooterHtml;
+  }, [printTemplate, defaultFooterHtml]);
 
   return (
-    <div className="min-h-screen bg-white font-[Arial,Helvetica,sans-serif] text-[12px] text-[rgb(97,111,119)]">
+    <div className="min-h-screen print:min-h-0 bg-white font-[Arial,Helvetica,sans-serif] text-[12px] text-black">
 
       {/* SCREEN PREVIEW CONTAINER */}
       <div className="invoice-preview-container">
@@ -575,8 +700,196 @@ export default function ShipmentDebitNotePrintPage() {
             </button>
           </div>
 
-          {/* INVOICE PAPER */}
-          <div className="invoice-paper flex bg-white relative min-h-[850px] border-0 shadow-none">
+          {/* SCREEN PREVIEW (Paginated A4 pages with footer on every page) */}
+          <div className="print:hidden space-y-6">
+            {paginatedProducts.map((pageRows, pageIdx) => {
+              const isFirstPage = pageIdx === 0;
+              const isLastPage = pageIdx === paginatedProducts.length - 1;
+              return (
+                <div
+                  key={`preview-page-${pageIdx}`}
+                  className="bg-white border border-slate-200 shadow-sm flex flex-col min-h-[1060px]"
+                >
+                  {/* TOP HEADER */}
+                  <div className="flex items-center justify-between px-[14px] pt-2 pb-1 text-[10px] text-black">
+                    <span>{printTimestamp}</span>
+                    <span className="font-medium">{invoiceNo}</span>
+                    <span className="w-[90px]" />
+                  </div>
+
+                  <div className="flex flex-row flex-1">
+                    {/* LEFT SIDEBAR */}
+                    <aside
+                      className="my-[10px] ml-[10px] flex w-[76px] min-w-[60px] items-center justify-center bg-[#e7f0f6] text-[28px] font-bold tracking-[4px] text-[#0876b8] select-none"
+                      style={{
+                        writingMode: "vertical-rl",
+                        transform: "rotate(180deg)",
+                      }}
+                    >
+                      <span>EUROTEXTILES</span>
+                    </aside>
+
+                    {/* MAIN PAGE CONTENT */}
+                    <main className="min-w-0 flex-1 flex flex-col px-[14px] sm:px-[20px] pt-[12px] pb-[12px] text-black">
+                      {isFirstPage && (
+                        <>
+                          <div className="flex justify-end mb-2">
+                            <img
+                              src={logoSrc}
+                              alt="Eurotextiles Logo"
+                              loading="eager"
+                              className="h-[52px] max-w-[220px] object-contain"
+                            />
+                          </div>
+
+                          <h1 className="my-[6px] mb-[14px] text-center text-[17px] font-bold text-black underline">
+                            {t.invoice}
+                          </h1>
+
+                          <section className="text-[12px] leading-[17px] text-black mb-1">
+                            <div className="underline font-bold mb-0.5">
+                              Eurotextiles GmbH &amp; Co. KG, Mammolshainer Weg 14, 61462 Königstein
+                            </div>
+                            {customerName && <div className="font-bold">{customerName},</div>}
+                            {customerStreet && <div className="font-bold">{customerStreet},</div>}
+                            {customerCity && <div className="font-bold">{customerCity},</div>}
+                            {customerCountry ? (
+                              <div className="font-bold">{customerCountry}</div>
+                            ) : customerAddress ? (
+                              <div className="font-bold">{customerAddress}</div>
+                            ) : null}
+                          </section>
+
+                          <div className="w-full flex justify-end mt-1 mb-1">
+                            <div className="space-y-[1px]">
+                              <InfoRow label={t.customerCode} value={customerCode} />
+                              <InfoRow label={t.processedBy} value={processedBy} />
+                              <InfoRow label={t.date} value={invoiceDate} />
+                              <InfoRow label={t.orderConfirmationNo} value={orderConfirmationNo} />
+                              <InfoRow label={t.customerOrderNo} value={customerOrderNo} />
+                            </div>
+                          </div>
+
+                          <div className="text-[12.5px] font-bold text-black mb-1">
+                            {t.invoiceNo}: {invoiceNo}
+                          </div>
+                        </>
+                      )}
+
+                      {/* TABLE */}
+                      <div className="w-full my-1">
+                        <table className="w-full table-fixed border-collapse text-[11px] text-black border border-black">
+                          <colgroup>
+                            <col style={{ width: '4%' }} />
+                            <col style={{ width: '10%' }} />
+                            <col style={{ width: '6%' }} />
+                            <col style={{ width: '14%' }} />
+                            <col style={{ width: '26%' }} />
+                            <col style={{ width: '22%' }} />
+                            <col style={{ width: '7%' }} />
+                            <col style={{ width: '11%' }} />
+                          </colgroup>
+                          <thead>
+                            <tr className="bg-white">
+                              <th className="border border-black p-[4px] text-center font-bold text-black">
+                                {t.sNo}
+                              </th>
+                              <th colSpan={2} className="border border-black p-[4px] text-center font-bold text-black">
+                                {t.quantity}
+                              </th>
+                              <th className="border border-black p-[4px] text-center font-bold text-black">
+                                {t.productDescription}
+                              </th>
+                              <th className="border border-black p-[4px] text-center font-bold text-black">
+                                {t.designDetail}
+                              </th>
+                              <th className="border border-black p-[4px] text-center font-bold text-black">
+                                {t.remarks}
+                              </th>
+                              <th className="border border-black p-[4px] text-center font-bold text-black">
+                                {t.price}
+                              </th>
+                              <th className="border border-black p-[4px] text-center font-bold text-black">
+                                {t.total}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pageRows.length > 0 ? (
+                              pageRows.map((product) => (
+                                <tr key={product.no}>
+                                  <td className="border border-black p-[4px] text-left align-top leading-[15px] whitespace-nowrap font-normal text-black">
+                                    {product.no}
+                                  </td>
+                                  <td className="w-[60px] border border-black p-[4px] text-right align-top leading-[15px] whitespace-nowrap font-normal text-black">
+                                    {product.quantity}
+                                  </td>
+                                  <td className="w-[36px] border border-black p-[4px] text-center align-top leading-[15px] whitespace-nowrap font-normal text-black">
+                                    {product.uom || "Mtrs"}
+                                  </td>
+                                  <td className="border border-black p-[4px] align-top text-left leading-[15px] break-words whitespace-normal font-normal text-black">
+                                    {product.description}
+                                  </td>
+                                  <td className="border border-black p-[4px] align-top text-left leading-[15px] break-words whitespace-normal font-normal text-black">
+                                    {product.material}
+                                  </td>
+                                  <td className="border border-black p-[4px] align-top text-left leading-[15px] break-words whitespace-normal font-normal text-black">
+                                    {product.warp}
+                                  </td>
+                                  <td className="border border-black p-[4px] text-right align-top leading-[15px] whitespace-nowrap font-normal text-black">
+                                    {product.price}
+                                  </td>
+                                  <td className="border border-black p-[4px] text-right align-top leading-[15px] whitespace-nowrap font-normal text-black">
+                                    {product.total}
+                                  </td>
+                                </tr>
+                              ))
+                            ) : (
+                              <tr>
+                                <td colSpan={8} className="border border-black p-[12px] text-center text-slate-500 font-medium">
+                                  No products found in shipment.
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                          {isLastPage && (
+                            <tfoot>
+                              <tr>
+                                <td colSpan={7} className="border border-black p-[4px] px-[6px] font-bold text-left text-black">
+                                  {t.totalSum}
+                                </td>
+                                <td className="border border-black p-[4px] px-[6px] text-right font-bold text-black whitespace-nowrap">
+                                  {totalValueStr}
+                                </td>
+                              </tr>
+                            </tfoot>
+                          )}
+                        </table>
+                      </div>
+
+                      {isLastPage && (
+                        <section className="mt-4 mb-4 text-[10.5px] leading-[15px] font-normal text-black space-y-2">
+                          <p className="my-[4px] whitespace-pre-line">{t.terms1}</p>
+                          <p className="my-[4px] whitespace-pre-line">{t.terms2}</p>
+                        </section>
+                      )}
+
+                      {/* FOOTER ON EVERY PREVIEW PAGE */}
+                      <div className="mt-auto pt-4">
+                        <div dangerouslySetInnerHTML={{ __html: footerHtml }} />
+                        <div className="text-right text-[10px] text-black mt-2">
+                          {pageIdx + 1}/{paginatedProducts.length}
+                        </div>
+                      </div>
+                    </main>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* INVOICE PAPER (Print layout) */}
+          <div className="invoice-paper hidden print:flex bg-white relative min-h-[850px] border-0 shadow-none">
 
             {/* LEFT SIDEBAR */}
             <aside
@@ -605,81 +918,87 @@ export default function ShipmentDebitNotePrintPage() {
             </aside>
 
             {/* MAIN PREVIEW CONTENT */}
-            <main className="min-w-0 flex-1 px-[14px] sm:px-[20px] pt-[16px] pb-[30px] text-[rgb(97,111,119)]">
+            <main className="min-w-0 flex-1 px-[14px] sm:px-[20px] pt-[12px] pb-[30px] text-black">
               <div>
 
-                {/* COMPANY HEADER & LOGO/CUSTOMER INFO ROW */}
-                <section className="invoice-header relative flex flex-row items-start justify-between gap-4 pb-2">
-                  {/* LEFT: COMPANY ADDRESS & SHIPMENT NO */}
-                  <div className="invoice-company-header max-w-[55%] text-[12px] leading-[17px] font-semibold text-[rgb(97,111,119)]">
-                    <div className="underline font-bold text-[rgb(97,111,119)] mb-0.5">
-                      Eurotextiles GmbH &amp; Co. KG, Frankfurter straße 63-69, 65760
-                    </div>
-                    {customerName && <div className="font-bold">{customerName}</div>}
-                    <div className="whitespace-pre-line font-normal text-[11.5px] mt-0.5">
-                      {customerStreet && <div>{customerStreet}</div>}
-                      {(customerCity || customerZip || customerCountry) ? (
-                        <div>
-                          {[customerCity, customerZip, customerCountry].filter(Boolean).join(", ")}
-                        </div>
-                      ) : customerAddress ? (
-                        <div>{customerAddress}</div>
-                      ) : null}
-                    </div>
-                    <div className="mt-8 text-black font-semibold">
-                      {t.invoiceNo}: {invoiceNo}
-                    </div>
-                  </div>
+                <div className="invoice-logo shrink-0 mb-2 justify-end flex">
+                  <img
+                    src={logoSrc}
+                    alt="Eurotextiles Logo"
+                    loading="eager"
+                    className="h-[52px] max-w-[220px] object-contain"
+                  />
+                </div>
 
-                  {/* RIGHT: LOGO & CUSTOMER INFORMATION */}
-                  <div className="flex flex-col items-end w-full sm:w-[420px]">
-                    <div className="invoice-logo shrink-0 mb-3 justify-end flex">
-                      <img
-                        src="/textiles.png"
-                        alt="Eurotextiles Logo"
-                        className="h-[55px] max-w-[220px] object-contain"
-                      />
-                    </div>
-
-                    <div className="w-full text-[12px] space-y-[1px] text-[rgb(97,111,119)]">
-                      <InfoRow label={t.customerCode} value={customerCode} />
-                      <InfoRow label={t.processedBy} value={processedBy} />
-                      <InfoRow label={t.date} value={invoiceDate} />
-                      <InfoRow label={t.orderConfirmationNo} value={orderConfirmationNo} />
-                      <InfoRow label={t.customerOrderNo} value={customerOrderNo} />
-                    </div>
-                  </div>
-                </section>
-
-                {/* INVOICE TITLE */}
-                <h1 className="my-[25px] mb-[16px] text-center text-[16px] font-bold text-[rgb(97,111,119)] tracking-wide underline">
+                {/* TITLE */}
+                <h1 className="my-[6px] mb-[14px] text-center text-[17px] font-bold text-black underline">
                   {t.invoice}
                 </h1>
 
+                {/* COMPANY ADDRESS */}
+                <section className="invoice-company-header text-[12px] leading-[17px] text-black mb-1">
+                  <div className="underline font-bold mb-0.5">
+                    Eurotextiles GmbH &amp; Co. KG, Mammolshainer Weg 14, 61462 Königstein
+                  </div>
+                  {customerName && <div className="font-bold">{customerName},</div>}
+                  {customerStreet && <div className="font-bold">{customerStreet},</div>}
+                  {customerCity && <div className="font-bold">{customerCity},</div>}
+                  {customerCountry ? (
+                    <div className="font-bold">{customerCountry}</div>
+                  ) : customerAddress ? (
+                    <div className="font-bold">{customerAddress}</div>
+                  ) : null}
+                </section>
+
+                {/* CUSTOMER INFORMATION */}
+                <div className="w-full flex justify-end mt-1 mb-1">
+                  <div className="space-y-[1px]">
+                    <InfoRow label={t.customerCode} value={customerCode} />
+                    <InfoRow label={t.processedBy} value={processedBy} />
+                    <InfoRow label={t.date} value={invoiceDate} />
+                    <InfoRow label={t.orderConfirmationNo} value={orderConfirmationNo} />
+                    <InfoRow label={t.customerOrderNo} value={customerOrderNo} />
+                  </div>
+                </div>
+
+                <div className="text-[12.5px] font-bold text-black mb-1">
+                  {t.invoiceNo}: {invoiceNo}
+                </div>
+
                 {/* TABLE */}
                 <div className="w-full my-2">
-                  <table className="w-full table-fixed border-collapse text-[11px] text-[rgb(97,111,119)] border border-[#9da6ad]">
+                  <table className="w-full table-fixed border-collapse text-[11px] text-black border border-black">
+                    <colgroup>
+                      <col style={{ width: '4%' }} />
+                      <col style={{ width: '10%' }} />
+                      <col style={{ width: '6%' }} />
+                      <col style={{ width: '14%' }} />
+                      <col style={{ width: '26%' }} />
+                      <col style={{ width: '22%' }} />
+                      <col style={{ width: '7%' }} />
+                      <col style={{ width: '11%' }} />
+                    </colgroup>
                     <thead>
-                      <tr className="bg-[#f7fafc]">
-                        <th className="w-[35px] border border-[#9da6ad] p-[6px] text-center font-bold text-[rgb(97,111,119)]">
+                      <tr className="bg-white">
+                        <th className="border border-black p-[4px] text-center font-bold text-black">
                           {t.sNo}
                         </th>
-                        <th className="w-[95px] border border-[#9da6ad] p-[6px] text-center font-bold text-[rgb(97,111,119)]">
+                        <th colSpan={2} className="border border-black p-[4px] text-center font-bold text-black">
                           {t.quantity}
                         </th>
-                        <th className="w-[120px] border border-[#9da6ad] p-[6px] text-center font-bold text-[rgb(97,111,119)]">
+                        <th className="border border-black p-[4px] text-center font-bold text-black">
                           {t.productDescription}
                         </th>
-                        <th className="border border-[#9da6ad] p-[6px] text-center font-bold text-[rgb(97,111,119)]">
+                        <th className="border border-black p-[4px] text-center font-bold text-black">
                           {t.designDetail}
                         </th>
-                        <th className="border border-[#9da6ad] p-[6px] text-center font-bold text-[rgb(97,111,119)]">
+                        <th className="border border-black p-[4px] text-center font-bold text-black">
                           {t.remarks}
                         </th>
-                        <th className="w-[75px] border border-[#9da6ad] p-[6px] text-center font-bold text-[rgb(97,111,119)]">
+                        <th className="border border-black p-[4px] text-center font-bold text-black">
                           {t.price}
                         </th>
-                        <th className="w-[95px] border border-[#9da6ad] p-[6px] text-center font-bold text-[rgb(97,111,119)]">
+                        <th className="border border-black p-[4px] text-center font-bold text-black">
                           {t.total}
                         </th>
                       </tr>
@@ -689,38 +1008,35 @@ export default function ShipmentDebitNotePrintPage() {
                       {products.length > 0 ? (
                         products.map((product) => (
                           <tr key={product.no}>
-                            <td className="border border-[#9da6ad] p-[6px] text-center align-top leading-[16px] whitespace-nowrap font-bold text-[rgb(97,111,119)]">
+                            <td className="border border-black p-[4px] text-left align-top leading-[15px] whitespace-nowrap font-normal text-black">
                               {product.no}
                             </td>
-                            <td className="border border-[#9da6ad] p-[6px] text-center align-top leading-[16px] whitespace-nowrap font-bold text-[rgb(97,111,119)]">
-                              {product.quantity} {product.uom || "Mtrs"}
+                            <td className="w-[60px] border border-black p-[4px] text-right align-top leading-[15px] whitespace-nowrap font-normal text-black">
+                              {product.quantity}
                             </td>
-                            <td className="border border-[#9da6ad] p-[6px] px-[8px] align-top text-left leading-[16px] break-words whitespace-normal overflow-hidden text-[rgb(97,111,119)]">
-                              <div className="font-semibold text-[rgb(97,111,119)] mb-[4px] leading-[17px] break-words">
-                                {product.description}
-                              </div>
+                            <td className="w-[36px] border border-black p-[4px] text-center align-top leading-[15px] whitespace-nowrap font-normal text-black">
+                              {product.uom || "Mtrs"}
                             </td>
-                            <td className="border border-[#9da6ad] p-[6px] px-[8px] align-top text-left leading-[16px] break-words whitespace-normal overflow-hidden text-[rgb(97,111,119)]">
-                              <div className="text-[10.5px] font-medium text-[rgb(97,111,119)] leading-[15px] break-words">
-                                {product.material}
-                              </div>
+                            <td className="border border-black p-[4px] align-top text-left leading-[15px] break-words whitespace-normal font-normal text-black">
+                              {product.description}
                             </td>
-                            <td className="border border-[#9da6ad] p-[6px] px-[8px] align-top text-left leading-[16px] break-words whitespace-normal overflow-hidden text-[rgb(97,111,119)]">
-                              <div className="text-[10.5px] font-medium text-[rgb(97,111,119)] leading-[15px] break-words">
-                                {product.warp}
-                              </div>
+                            <td className="border border-black p-[4px] align-top text-left leading-[15px] break-words whitespace-normal font-normal text-black">
+                              {product.material}
                             </td>
-                            <td className="border border-[#9da6ad] p-[6px] text-right align-top leading-[16px] whitespace-nowrap font-bold text-[rgb(97,111,119)]">
+                            <td className="border border-black p-[4px] align-top text-left leading-[15px] break-words whitespace-normal font-normal text-black">
+                              {product.warp}
+                            </td>
+                            <td className="border border-black p-[4px] text-right align-top leading-[15px] whitespace-nowrap font-normal text-black">
                               {product.price}
                             </td>
-                            <td className="border border-[#9da6ad] p-[6px] text-right align-top leading-[16px] whitespace-nowrap font-bold text-[rgb(97,111,119)]">
+                            <td className="border border-black p-[4px] text-right align-top leading-[15px] whitespace-nowrap font-normal text-black">
                               {product.total}
                             </td>
                           </tr>
                         ))
                       ) : (
                         <tr>
-                          <td colSpan={7} className="border border-[#9da6ad] p-[12px] text-center text-slate-500 font-medium">
+                          <td colSpan={8} className="border border-black p-[12px] text-center text-slate-500 font-medium">
                             No products found in shipment.
                           </td>
                         </tr>
@@ -730,12 +1046,12 @@ export default function ShipmentDebitNotePrintPage() {
                     <tfoot>
                       <tr>
                         <td
-                          colSpan={6}
-                          className="border border-[#9da6ad] p-[5px] px-[8px] font-bold text-left text-[rgb(97,111,119)]"
+                          colSpan={7}
+                          className="border border-black p-[4px] px-[6px] font-bold text-left text-black"
                         >
                           {t.totalSum}
                         </td>
-                        <td className="border border-[#9da6ad] p-[5px] px-[8px] text-right font-bold text-[rgb(97,111,119)] whitespace-nowrap">
+                        <td className="border border-black p-[4px] px-[6px] text-right font-bold text-black whitespace-nowrap">
                           {totalValueStr}
                         </td>
                       </tr>
@@ -744,23 +1060,14 @@ export default function ShipmentDebitNotePrintPage() {
                 </div>
 
                 {/* TERMS & REMARKS SECTION */}
-                <section className="mt-5 mb-6 text-[10.5px] leading-[17px] font-medium text-[rgb(97,111,119)] space-y-2">
-                  <p className="my-[8px] whitespace-pre-line">
+                <section className="mt-4 mb-4 text-[10.5px] leading-[15px] font-normal text-black space-y-2">
+                  <p className="my-[4px] whitespace-pre-line">
                     {t.terms1}
                   </p>
-                  <p className="my-[8px] whitespace-pre-line">
+                  <p className="my-[4px] whitespace-pre-line">
                     {t.terms2}
                   </p>
                 </section>
-
-                {/* DIVIDER LINE */}
-                <div className="border-t border-[#9da6ad] my-4 print:hidden" />
-
-                {/* SCREEN FOOTER */}
-                <div
-                  className="print:hidden mt-2"
-                  dangerouslySetInnerHTML={{ __html: footerHtml }}
-                />
               </div>
             </main>
 
@@ -789,7 +1096,31 @@ export default function ShipmentDebitNotePrintPage() {
         @media print {
           @page {
             size: A4 portrait;
-            margin: 15mm 10mm 40mm 15mm;
+            margin: 14mm 10mm 14mm 12mm;
+            @top-left {
+              content: "${escapedPrintTimestamp}";
+              font-family: Arial, Helvetica, sans-serif;
+              font-size: 9px;
+              color: #000000;
+              vertical-align: bottom;
+              padding-bottom: 2mm;
+            }
+            @top-center {
+              content: "${escapedInvoiceNo}";
+              font-family: Arial, Helvetica, sans-serif;
+              font-size: 9px;
+              color: #000000;
+              vertical-align: bottom;
+              padding-bottom: 2mm;
+            }
+            @bottom-right {
+              content: counter(page) "/" counter(pages);
+              font-family: Arial, Helvetica, sans-serif;
+              font-size: 9px;
+              color: #000000;
+              vertical-align: top;
+              padding-top: 2mm;
+            }
           }
 
           html, body {
@@ -886,6 +1217,8 @@ export default function ShipmentDebitNotePrintPage() {
 
           .invoice-logo img {
             display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
             width: auto !important;
             height: 14mm !important;
             max-width: 55mm !important;
@@ -893,10 +1226,10 @@ export default function ShipmentDebitNotePrintPage() {
           }
 
           .invoice-paper main {
-            padding-left: 20mm !important;
-            padding-right: 15mm !important;
-            padding-top: 5mm !important;
-            padding-bottom: 35mm !important;
+            padding-left: 17mm !important;
+            padding-right: 8mm !important;
+            padding-top: 2mm !important;
+            padding-bottom: 24mm !important;
             width: 100% !important;
           }
 
@@ -922,16 +1255,16 @@ export default function ShipmentDebitNotePrintPage() {
           /* FOOTER */
           .invoice-print-footer {
             position: fixed !important;
-            left: 20mm !important;
-            right: 15mm !important;
-            bottom: 6mm !important;
-            width: calc(100% - 35mm) !important;
+            left: 17mm !important;
+            right: 8mm !important;
+            bottom: 2mm !important;
+            width: auto !important;
             background: #ffffff !important;
-            border-top: 1px solid #9da6ad !important;
-            padding-top: 3mm !important;
+            border-top: 1px solid #000000 !important;
+            padding-top: 2mm !important;
             font-family: Arial, Helvetica, sans-serif !important;
-            font-size: 9px !important;
-            line-height: 1.25 !important;
+            font-size: 8px !important;
+            line-height: 1.2 !important;
             z-index: 9999 !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
@@ -945,10 +1278,10 @@ export default function ShipmentDebitNotePrintPage() {
 
           .invoice-print-footer td {
             border: none !important;
-            padding: 0 3mm !important;
+            padding: 0 2.5mm !important;
             vertical-align: top !important;
-            font-size: 9px !important;
-            line-height: 1.3 !important;
+            font-size: 8px !important;
+            line-height: 1.2 !important;
           }
 
           .invoice-print-footer td:first-child {

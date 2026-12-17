@@ -135,7 +135,7 @@ export default function CustomerOrderPrintPage() {
 
   const customerObj = orderObj?.so_cutomer_id || orderObj?.so_customer_id || {};
   const customerCode = String(customerObj?.com_code || customerObj?.id || orderObj?.so_customer_code || "");
-  const customerName = customerObj?.com_displayname || customerObj?.com_name || orderObj?.so_customer_name || "";
+  const customerName = customerObj?.com_name || customerObj?.com_displayname || orderObj?.so_customer_name || "";
   const customerStreet = customerObj?.com_street || "";
   const customerCity = customerObj?.com_city || "";
   const customerZip = customerObj?.com_zip || "";
