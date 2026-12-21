@@ -473,12 +473,6 @@ export default function StorePackingListCreatePage() {
       return;
     }
 
-    const selectedArticles = formData.items.map(it => String(it.articleNo).trim().toLowerCase()).filter(Boolean);
-    if (new Set(selectedArticles).size !== selectedArticles.length) {
-      toast.error('Duplicate products are not allowed. Please select unique products for each row.');
-      return;
-    }
-
     // Validate negative values in items
     for (let i = 0; i < formData.items.length; i++) {
       const it = formData.items[i];

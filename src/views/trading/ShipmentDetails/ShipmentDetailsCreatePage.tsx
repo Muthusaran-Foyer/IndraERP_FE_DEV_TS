@@ -8,6 +8,8 @@ import { tradingShipmentService } from '@/services/trading/tradingShipmentServic
 import { productCatalogService } from '@/services/config/productCatalogService';
 import { lookupService } from '@/services/lookupService';
 import { apiClient } from '@/lib/api-client';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { mediaService } from '@/services/mediaService';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -136,6 +138,7 @@ export default function TradingShipmentDetailsCreatePage() {
   const isEdit = !!id;
   const { primaryColor } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const [specModalOpen, setSpecModalOpen] = useState(false);
   const [activeSpecIndex, setActiveSpecIndex] = useState<number | null>(null);
   const [isMappingItems, setIsMappingItems] = useState(false);
@@ -668,7 +671,11 @@ export default function TradingShipmentDetailsCreatePage() {
         delete payload.s_code;
         delete payload.shipmentCode;
 
-        await tradingShipmentService.saveShipment(payload);
+        const savedRes: any = await tradingShipmentService.saveShipment(payload);
+        const createdId = savedRes?.id ?? savedRes?.data?.id ?? savedRes?.data?.data?.id;
+        if (createdId && pendingAttachments.length > 0) {
+          await mediaService.uploadPendingAttachments('trading_shipment', createdId, pendingAttachments);
+        }
         toast.success('Trading shipment details saved successfully!');
       }
       navigate('/trading/shipment-details');
@@ -1837,7 +1844,7 @@ export default function TradingShipmentDetailsCreatePage() {
 
             {/* Desktop View (md+) */}
             <div className="hidden md:block overflow-x-auto">
-              <Table className="table-fixed w-full min-w-[1200px]">
+              <Table className="table-fixed w-full min-w-[1620px]">
                 <TableHeader>
                   <TableRow className="bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 border-b-slate-200">
                     <TableHead className="w-12 px-4 py-3 text-xs font-semibold text-slate-600 text-center border-r border-slate-200">S.No.</TableHead>
@@ -2013,6 +2020,14 @@ export default function TradingShipmentDetailsCreatePage() {
 
           </CardContent>
         </Card>
+
+        <EntityAttachments
+          entityType="trading_shipment"
+          entityId={isEdit ? id : undefined}
+          pendingFiles={pendingAttachments}
+          onPendingFilesChange={setPendingAttachments}
+          title="Shipment Attachments"
+        />
       </form>
 
       {/* Supplier Specification Dialog */}

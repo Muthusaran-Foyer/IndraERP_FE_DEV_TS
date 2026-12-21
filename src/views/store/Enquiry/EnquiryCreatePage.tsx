@@ -532,14 +532,6 @@ export default function StoreEnquiryCreatePage() {
   const onSubmit = async (data: FormValues) => {
     setIsSubmitting(true);
     try {
-      const selectedArticleNos = data.items.map(item => String(item.articleNo).trim()).filter(Boolean);
-      const uniqueArticleNos = new Set(selectedArticleNos);
-      if (uniqueArticleNos.size !== selectedArticleNos.length) {
-        setIsSubmitting(false);
-        toast.error('Duplicate products are not allowed. Please select unique products for each row.');
-        return;
-      }
-
       for (let i = 0; i < data.items.length; i++) {
         const item = data.items[i];
         const qtyNum = Number(item.quantity);

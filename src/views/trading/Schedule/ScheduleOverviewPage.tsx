@@ -1,6 +1,7 @@
 import { AuditLogViewer } from '@/components/ui/AuditLogViewer';
 import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate, NavLink } from 'react-router-dom';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -377,6 +378,13 @@ export default function TradingScheduleOverviewPage() {
                           </TableBody>
                         </Table>
                       </div>
+
+                      <EntityAttachments
+                        entityType="trading_schedule"
+                        entityId={id}
+                        readOnly
+                        title="Schedule Attachments"
+                      />
                     </div>
                   </div>
                 )}

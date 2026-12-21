@@ -772,21 +772,9 @@ export default function SupplierScheduleCreatePage() {
   const onSubmit = async (data: FormValues) => {
     setIsSubmitting(true);
     try {
-      // Validate unique products and non-negative quantities
-      const seenProductIds = new Set<string>();
+      // Validate non-negative quantities
       for (let i = 0; i < (data.items || []).length; i++) {
         const it = data.items[i];
-        if (it.articleNo) {
-          const pVal = String(it.articleNo).trim().toLowerCase();
-          if (seenProductIds.has(pVal)) {
-            const prodObj = fullProducts.find((p: any) => String(p.id).toLowerCase() === pVal || String(p.p_code || '').toLowerCase() === pVal || String(p.p_name || '').toLowerCase() === pVal);
-            const pName = prodObj?.p_name || prodObj?.name || `Product #${pVal}`;
-            toast.error(`Duplicate product "${pName}" selected in row ${i + 1}. Each row must have a unique product.`);
-            setIsSubmitting(false);
-            return;
-          }
-          seenProductIds.add(pVal);
-        }
         if (Number(it.scheduleQty) < 0) {
           toast.error(`Row ${i + 1}: Schedule quantity cannot be negative`);
           setIsSubmitting(false);

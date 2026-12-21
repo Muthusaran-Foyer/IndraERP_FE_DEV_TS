@@ -520,7 +520,7 @@ export default function ComplaintCreatePage() {
 
         for (const pf of pendingFiles) {
           try {
-            const mediaData = await mediaService.uploadFile(pf.file);
+            const mediaData = await mediaService.uploadFile(pf.file, 'complaints');
             const mediaId = mediaData?.id;
             if (!mediaId) {
               throw new Error(`Media upload returned empty ID for ${pf.file_name}`);

@@ -603,13 +603,6 @@ export default function GoodsInwardCreatePage() {
 
   const onSubmit = (data: FormValues) => {
     setIsSubmitting(true);
-    const selectedArticles = data.items.map(it => String(it.articleNo).trim().toLowerCase()).filter(Boolean);
-    if (new Set(selectedArticles).size !== selectedArticles.length) {
-      setIsSubmitting(false);
-      toast.error('Duplicate products are not allowed. Please select unique products for each row.');
-      return;
-    }
-
     for (let i = 0; i < data.items.length; i++) {
       const it = data.items[i];
       if (

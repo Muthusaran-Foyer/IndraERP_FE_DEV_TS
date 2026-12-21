@@ -37,11 +37,24 @@ export const companyMasterService = {
   getCustomerOverviewDetails: async (payload: { customer_id: number; from_date: string; to_date: string }) => {
     return await apiClient.post<any>(`/api/customer-overview/details/`, payload);
   },
-  getCustomerOverviewFinancials: async (payload: { customer_id: number; from_date: string; to_date: string }) => {
+  getCustomerOverviewFinancials: async (payload: { customer_id: number; from_date: string; to_date: string; period?: string }) => {
     return await apiClient.post<any>(`/api/customer-overview/financials/`, payload);
   },
   getCustomerOverviewInteractions: async (payload: { customer_id: number; from_date: string; to_date: string }) => {
     return await apiClient.post<any>(`/api/customer-overview/interactions/`, payload);
+  },
+  getCustomerOverviewRecords: async (payload: {
+    customer_id: number;
+    record_type: 'orders' | 'shipments' | 'invoices';
+    page?: number;
+    page_size?: number;
+    search?: string;
+    industry_type?: string;
+  }) => {
+    return await apiClient.post<any>(`/api/customer-overview/records/`, payload);
+  },
+  createCustomerOverviewNote: async (payload: { customer_id: number; content: string }) => {
+    return await apiClient.post<any>(`/api/customer-overview/notes/`, payload);
   },
   getSupplierOverviewDetails: async (payload: { supplier_id: number; from_date: string; to_date: string }) => {
     return await apiClient.post<any>(`/api/supplier-overview/details/`, payload);

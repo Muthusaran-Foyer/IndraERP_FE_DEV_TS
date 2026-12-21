@@ -131,7 +131,21 @@ const IGNORED_AUDIT_KEYS = new Set([
   'created_by',
   'last_updated_by',
   'deleted_by',
-  'deleted_date'
+  'deleted_date',
+  'po_approver',
+  'so_approver',
+  'po_approval_status',
+  'so_approval',
+  'approvalstatus',
+  'is_amended',
+  'amendment_no',
+  'amendment_reason',
+  'is_po_created',
+  'is_shipment_created',
+  'is_order',
+  'is_schedule',
+  'is_despatch',
+  'is_invoice',
 ]);
 
 const KEY_NAME_MAP: Record<string, string> = {
@@ -509,6 +523,7 @@ const isHiddenAuditEntry = (key: string, oldVal?: any, newVal?: any): boolean =>
     return true;
   }
 
+  if (isEmptyAuditValue(oldVal) && isEmptyAuditValue(newVal)) return true;
   if (typeof oldVal === 'boolean' || typeof newVal === 'boolean') return true;
   if (isBooleanAuditValue(oldVal) && (isEmptyAuditValue(newVal) || isBooleanAuditValue(newVal))) return true;
   if (isBooleanAuditValue(newVal) && (isEmptyAuditValue(oldVal) || isBooleanAuditValue(oldVal))) return true;

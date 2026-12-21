@@ -7,6 +7,8 @@ import { tradingShipmentService } from '@/services/trading/tradingShipmentServic
 import { tradingOrderService } from '@/services/trading/tradingOrderService';
 import { productCatalogService } from '@/services/config/productCatalogService';
 import { useAuthStore, getLoggedInUserId, resolveCreatedBy } from '@/store/useAuthStore';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { mediaService } from '@/services/mediaService';
 import {
   ArrowLeft,
   Save,
@@ -1479,10 +1481,17 @@ export default function OneManyInvoiceCreatePage() {
     formData.customs
   ]);
 
+  const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
+
   // Mutations
   const createMutation = useMutation({
     mutationFn: async (payload: any) => {
-      return await storeInvoiceService.create(payload);
+      const res: any = await storeInvoiceService.create(payload);
+      const createdId = res?.id ?? res?.data?.id ?? res?.data?.data?.id;
+      if (createdId && pendingAttachments.length > 0) {
+        await mediaService.uploadPendingAttachments('store_invoice', createdId, pendingAttachments);
+      }
+      return res;
     },
     onSuccess: () => {
       toast.success('Store Invoice created successfully');
@@ -2064,6 +2073,13 @@ export default function OneManyInvoiceCreatePage() {
           </Table>
         </div>
 
+        <EntityAttachments
+          entityType="store_invoice"
+          entityId={isEdit ? id : undefined}
+          pendingFiles={pendingAttachments}
+          onPendingFilesChange={setPendingAttachments}
+          title="Invoice Attachments"
+        />
       </form>
     </div>
   );

@@ -203,6 +203,18 @@ export const reportsService = {
     }
   },
 
+  getSupplierOpenOrderStatusDetails: async (params: {
+    detail_id: number | string;
+    business_type: string;
+    master_order_id?: number | string | null;
+    po_id?: number | string | null;
+    product_id?: number | string | null;
+  }): Promise<any[]> => {
+    const response = await apiClient.post<any>('/api/reports/supplier-open-order-status/details/', params);
+    const d = response?.data || response;
+    return Array.isArray(d?.results) ? d.results : (Array.isArray(d) ? d : []);
+  },
+
   getCustomerOpenOrderStatusReport: async (data: ShipmentReportPayload): Promise<OpenOrderStatusAPIResponse | any> => {
     try {
       const response = await apiClient.post<any>('/api/reports/customer-open-order-status/', data);
@@ -217,6 +229,18 @@ export const reportsService = {
         throw error;
       }
     }
+  },
+
+  getCustomerOpenOrderStatusDetails: async (params: {
+    detail_id: number | string;
+    business_type: string;
+    master_order_id?: number | string | null;
+    po_id?: number | string | null;
+    product_id?: number | string | null;
+  }): Promise<any[]> => {
+    const response = await apiClient.post<any>('/api/reports/customer-open-order-status/details/', params);
+    const d = response?.data || response;
+    return Array.isArray(d?.results) ? d.results : (Array.isArray(d) ? d : []);
   },
 };
 

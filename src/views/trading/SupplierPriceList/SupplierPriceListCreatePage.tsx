@@ -608,7 +608,7 @@ export default function TradingSupplierPriceListCreatePage() {
 
             {/* Desktop View (md+) */}
             <div className="hidden md:block overflow-x-auto">
-              <Table className="w-full table-fixed min-w-[850px]">
+              <Table className="w-full table-fixed min-w-[960px]">
                 <TableHeader className="bg-slate-50/80 border-b border-slate-200">
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-[280px] min-w-[280px] px-4 py-3 text-xs font-semibold text-slate-600">Product <span className="text-red-500">*</span></TableHead>

@@ -6,6 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
 import { useAuthStore, getLoggedInUserId, resolveCreatedBy } from '@/store/useAuthStore';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { mediaService } from '@/services/mediaService';
 import {
   Plus,
   Trash2,
@@ -315,6 +317,7 @@ export default function StoreShipmentCreatePage() {
   const queryClient = useQueryClient();
   const { primaryColor } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const [schedules, setSchedules] = useState<any[]>([]);
   const [isLoadingSchedules, setIsLoadingSchedules] = useState<boolean>(false);
   const [orders, setOrders] = useState<any[]>([]);
@@ -1486,7 +1489,13 @@ const updateMutation = useMutation({
 const createMutation = useMutation({
   mutationFn: async (payload: any) => {
     const { _targetScheduleId, ...despatchPayload } = payload;
-    return await storeShipmentService.create(despatchPayload);
+    const res: any = await storeShipmentService.create(despatchPayload);
+    const createdObj = res?.data !== undefined ? res.data : res;
+    const createdId = createdObj?.id || createdObj?.d_id || res?.id;
+    if (createdId && pendingAttachments.length > 0) {
+      await mediaService.uploadPendingAttachments('store_shipment', createdId, pendingAttachments);
+    }
+    return res;
   },
   onSuccess: (res: any) => {
     toast.success('Shipment created successfully!');
@@ -1514,19 +1523,8 @@ const onSubmit = async (data: FormValues) => {
       setIsSubmitting(false);
       return;
     }
-    const seenProdIds = new Set<string>();
     for (let i = 0; i < data.items.length; i++) {
       const item = data.items[i];
-      if (item.articleNo) {
-        const pVal = String(item.articleNo).trim().toLowerCase();
-        if (seenProdIds.has(pVal)) {
-          const pName = item.productName || `Product #${pVal}`;
-          toast.error(`Duplicate product "${pName}" selected in row ${i + 1}. Each row must have a unique product.`);
-          setIsSubmitting(false);
-          return;
-        }
-        seenProdIds.add(pVal);
-      }
       const rowErr = getRowError(item);
       if (rowErr) {
         toast.error(`Row ${i + 1} (${item.productName || 'Item'}): ${rowErr}`);
@@ -2290,6 +2288,14 @@ return (
           </div>
         </CardContent>
       </Card>
+
+      <EntityAttachments
+        entityType="store_shipment"
+        entityId={isEdit ? id : undefined}
+        pendingFiles={pendingAttachments}
+        onPendingFilesChange={setPendingAttachments}
+        title="Shipment Attachments"
+      />
     </form>
 
     {/* Supplier Specifications Dialog */}

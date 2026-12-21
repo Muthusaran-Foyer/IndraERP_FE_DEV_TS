@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useDeferredValue } from 'react';
 import {
   Select,
   SelectContent,
@@ -6,6 +6,8 @@ import {
   SelectTrigger,
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+
+const MAX_RENDERED_OPTIONS = 80;
 
 export const CustomSearchSelect = ({
   options,
@@ -25,6 +27,7 @@ export const CustomSearchSelect = ({
   allowCustom?: boolean;
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearch = useDeferredValue(searchTerm);
 
   const uniqueOptions = useMemo(() => {
     if (!options || !Array.isArray(options)) return [];
@@ -37,22 +40,33 @@ export const CustomSearchSelect = ({
     });
   }, [options]);
 
-  const filteredOptions = useMemo(() => {
-    const list = uniqueOptions.filter(opt =>
-      (opt?.label || '').toLowerCase().includes((searchTerm || '').toLowerCase())
-    );
-    const trimmed = (searchTerm || '').trim();
-    if (allowCustom && trimmed && !uniqueOptions.some(opt => opt.value.toLowerCase() === trimmed.toLowerCase())) {
-      return [{ label: `Use "${trimmed}"`, value: trimmed }, ...list];
-    }
-    return list;
-  }, [uniqueOptions, searchTerm, allowCustom]);
-
   const valStr = typeof value === 'object' && value !== null
     ? String((value as any).id || (value as any).value || (value as any).pt_name || '')
     : (value !== undefined && value !== null ? String(value) : '');
 
-  const selectedOpt = uniqueOptions.find(opt => String(opt.value) === valStr);
+  const selectedOpt = useMemo(
+    () => uniqueOptions.find(opt => String(opt.value) === valStr),
+    [uniqueOptions, valStr]
+  );
+
+  const { visibleOptions, totalMatches } = useMemo(() => {
+    const q = (deferredSearch || '').toLowerCase();
+    const list = q
+      ? uniqueOptions.filter(opt => (opt?.label || '').toLowerCase().includes(q))
+      : uniqueOptions;
+    const trimmed = (deferredSearch || '').trim();
+    const withCustom =
+      allowCustom && trimmed && !uniqueOptions.some(opt => opt.value.toLowerCase() === trimmed.toLowerCase())
+        ? [{ label: `Use "${trimmed}"`, value: trimmed }, ...list]
+        : list;
+
+    let sliced = withCustom.slice(0, MAX_RENDERED_OPTIONS);
+    if (selectedOpt && !sliced.some(opt => String(opt.value) === valStr)) {
+      sliced = [selectedOpt, ...sliced];
+    }
+    return { visibleOptions: sliced, totalMatches: withCustom.length };
+  }, [uniqueOptions, deferredSearch, allowCustom, selectedOpt, valStr]);
+
   const isRawNumeric = valStr !== '' && !isNaN(Number(valStr));
   const selectedLabel = selectedOpt ? selectedOpt.label : (isRawNumeric ? '' : valStr);
 
@@ -81,14 +95,21 @@ export const CustomSearchSelect = ({
           />
         </div>
         <div className="max-h-[220px] overflow-y-auto overflow-x-hidden p-1 overscroll-contain">
-          {filteredOptions.length > 0 ? (
-            filteredOptions.map((opt, index) => (
-              <SelectItem key={`opt-${opt.value}-${index}`} value={String(opt.value)} className="text-xs py-2 px-2.5 cursor-pointer rounded hover:bg-slate-100 dark:hover:bg-slate-800 max-w-full overflow-hidden">
-                <span className="truncate block w-full max-w-[calc(100%-1.5rem)] text-left" title={opt.label}>
-                  {opt.label}
-                </span>
-              </SelectItem>
-            ))
+          {visibleOptions.length > 0 ? (
+            <>
+              {visibleOptions.map((opt, index) => (
+                <SelectItem key={`opt-${opt.value}-${index}`} value={String(opt.value)} className="text-xs py-2 px-2.5 cursor-pointer rounded hover:bg-slate-100 dark:hover:bg-slate-800 max-w-full overflow-hidden">
+                  <span className="truncate block w-full max-w-[calc(100%-1.5rem)] text-left" title={opt.label}>
+                    {opt.label}
+                  </span>
+                </SelectItem>
+              ))}
+              {totalMatches > MAX_RENDERED_OPTIONS && (
+                <div className="px-2.5 py-1.5 text-[10px] text-center text-slate-400 border-t border-slate-100 dark:border-slate-800">
+                  Showing {MAX_RENDERED_OPTIONS} of {totalMatches} — type more to narrow
+                </div>
+              )}
+            </>
           ) : (
             <div className="p-3 text-xs text-center text-slate-400">No results found</div>
           )}

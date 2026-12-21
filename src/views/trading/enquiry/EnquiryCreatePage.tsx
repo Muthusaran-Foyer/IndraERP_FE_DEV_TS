@@ -91,13 +91,7 @@ const enquirySchema = z.object({
         .positive('Quantity must be greater than 0. Negative values are not allowed.')
     ) as unknown as z.ZodType<number>,
   }), { message: 'At least one item is required' })
-    .min(1, 'At least one item is required')
-    .refine((items) => {
-      const selected = items.map(item => item.articleNo).filter(Boolean);
-      return new Set(selected).size === selected.length;
-    }, {
-      message: 'Duplicate products are not allowed. Each article can only be added once.',
-    }),
+    .min(1, 'At least one item is required'),
 });
 
 type FormValues = z.infer<typeof enquirySchema>;

@@ -1,7 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useDeferredValue } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { ChevronDownIcon, XIcon, CheckIcon, SearchIcon } from 'lucide-react';
+
+const MAX_RENDERED_OPTIONS = 80;
 
 export const CustomMultiSearchSelect = ({
   options,
@@ -17,13 +19,19 @@ export const CustomMultiSearchSelect = ({
   disabled?: boolean;
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearch = useDeferredValue(searchTerm);
   const [open, setOpen] = useState(false);
 
-  const filteredOptions = useMemo(() => {
-    return options.filter(opt =>
-      opt.label.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [options, searchTerm]);
+  const { visibleOptions, totalMatches } = useMemo(() => {
+    const q = (deferredSearch || '').toLowerCase();
+    const list = q
+      ? options.filter(opt => opt.label.toLowerCase().includes(q))
+      : options;
+    return {
+      visibleOptions: list.slice(0, MAX_RENDERED_OPTIONS),
+      totalMatches: list.length,
+    };
+  }, [options, deferredSearch]);
 
   const toggleOption = (optValue: string) => {
     const newValue = value.includes(optValue)
@@ -96,34 +104,41 @@ export const CustomMultiSearchSelect = ({
           />
         </div>
         <div className="max-h-[260px] overflow-y-auto p-1.5 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
-          {filteredOptions.length > 0 ? (
-            filteredOptions.map((opt) => {
-              const isSelected = value.includes(opt.value);
-              return (
-                <div
-                  key={opt.value}
-                  className={cn(
-                    "group flex items-center justify-between gap-2 p-2.5 rounded-lg cursor-pointer transition-all duration-200",
-                    isSelected
-                      ? "bg-primary/5 text-primary hover:bg-primary/10 dark:bg-primary/15 dark:hover:bg-primary/25"
-                      : "hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-200"
-                  )}
-                  onClick={() => toggleOption(opt.value)}
-                >
-                  <span className="text-sm font-medium select-none truncate">
-                    {opt.label}
-                  </span>
-                  <div className={cn(
-                    "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors",
-                    isSelected
-                      ? "bg-primary border-primary text-primary-foreground"
-                      : "border-slate-300 dark:border-slate-600 bg-transparent group-hover:border-primary/50"
-                  )}>
-                    {isSelected && <CheckIcon className="h-3 w-3" strokeWidth={3} />}
+          {visibleOptions.length > 0 ? (
+            <>
+              {visibleOptions.map((opt) => {
+                const isSelected = value.includes(opt.value);
+                return (
+                  <div
+                    key={opt.value}
+                    className={cn(
+                      "group flex items-center justify-between gap-2 p-2.5 rounded-lg cursor-pointer transition-all duration-200",
+                      isSelected
+                        ? "bg-primary/5 text-primary hover:bg-primary/10 dark:bg-primary/15 dark:hover:bg-primary/25"
+                        : "hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-200"
+                    )}
+                    onClick={() => toggleOption(opt.value)}
+                  >
+                    <span className="text-sm font-medium select-none truncate">
+                      {opt.label}
+                    </span>
+                    <div className={cn(
+                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors",
+                      isSelected
+                        ? "bg-primary border-primary text-primary-foreground"
+                        : "border-slate-300 dark:border-slate-600 bg-transparent group-hover:border-primary/50"
+                    )}>
+                      {isSelected && <CheckIcon className="h-3 w-3" strokeWidth={3} />}
+                    </div>
                   </div>
+                );
+              })}
+              {totalMatches > MAX_RENDERED_OPTIONS && (
+                <div className="px-2.5 py-1.5 text-[11px] text-center text-slate-400 border-t border-slate-100 dark:border-slate-800">
+                  Showing {MAX_RENDERED_OPTIONS} of {totalMatches} — type more to narrow
                 </div>
-              );
-            })
+              )}
+            </>
           ) : (
             <div className="p-6 text-sm text-center text-slate-500 dark:text-slate-400 flex flex-col items-center gap-3">
               <SearchIcon className="h-8 w-8 text-slate-200 dark:text-slate-700" />

@@ -1,20 +1,12 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { 
-  FileCheck, 
-  Clock, 
-  ChevronLeft, 
-  ChevronRight, 
+import {
+  FileCheck,
+  ChevronLeft,
+  ChevronRight,
   ChevronDown,
-  Eye, 
+  Eye,
   Filter,
   Loader2,
-  Package,
-  Truck,
-  Calendar,
-  FileText,
-  CreditCard,
-  Layers,
-  Scale
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,20 +15,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useStore } from '@/store/useStore';
-import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import { dropdownService } from '@/services/dropdownService';
-import { 
-  reportsService, 
+import {
+  reportsService,
   OpenOrderStatusItem,
   OpenOrderStatusMain,
-  OpenOrderStatusSub,
-  OpenOrderStatusSummary
 } from '@/services/reportsService';
 import { toast } from 'sonner';
 import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
-// Helper formatting functions
 const fmtQty = (val?: number | null) =>
   (val ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
@@ -49,11 +37,149 @@ const cleanName = (val?: string) => {
   return cleaned || '-';
 };
 
+interface ExpandedDetailRow {
+  product_name: string;
+  product_code?: string;
+  uom: string;
+  supplier_po_id?: string;
+  supplier_po_date?: string;
+  schedule_id: string;
+  scheduled_date: string;
+  schedule_qty: number;
+  shipment_id: string;
+  shipment_date: string;
+  shipment_qty: number | null;
+  invoice_id: string;
+  invoice_date: string;
+  invoice_qty: number | null;
+  invoice_value: number | null;
+}
+
+const ExpandedSupplierOrderScheduleTable: React.FC<{
+  main: any;
+  sub: any;
+}> = ({ main, sub }) => {
+  const detailId = main?.detail_id;
+  const businessType = String(main?.business_type || 'trading').toLowerCase();
+
+  const { data: fetchedRows, isLoading } = useQuery({
+    queryKey: ['supplierOpenOrderLineDetails', detailId, businessType, main?.po_id, main?.product_id],
+    queryFn: () =>
+      reportsService.getSupplierOpenOrderStatusDetails({
+        detail_id: detailId,
+        business_type: businessType,
+        master_order_id: main?.master_order_id ?? null,
+        po_id: main?.po_id ?? sub?.po?.po_id ?? null,
+        product_id: main?.product_id ?? null,
+      }),
+    enabled: !!detailId,
+    staleTime: 2 * 60 * 1000,
+  });
+
+  const rows: ExpandedDetailRow[] = React.useMemo(() => {
+    return Array.isArray(fetchedRows) ? fetchedRows : [];
+  }, [fetchedRows]);
+
+  if (isLoading) {
+    return (
+      <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-5 px-4 flex items-center justify-center gap-2 text-xs text-slate-500">
+        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+        <span>Loading schedule, shipment, and invoice details...</span>
+      </div>
+    );
+  }
+
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 py-4 px-4 text-center text-xs text-slate-400">
+        No schedules created for this Supplier PO item yet.
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
+      <table className="w-full text-left text-xs border-collapse">
+        <thead>
+          <tr className="bg-indigo-50/70 dark:bg-indigo-950/40 text-slate-700 dark:text-slate-300 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-700">
+            <th className="py-2 px-3 border-r border-slate-200/70 dark:border-slate-700/70">Product Name</th>
+            <th className="py-2 px-3 w-20 text-center border-r border-slate-200/70 dark:border-slate-700/70">UOM</th>
+            <th className="py-2 px-3 w-36 border-r border-slate-200/70 dark:border-slate-700/70">Supplier PO ID</th>
+            <th className="py-2 px-3 w-36 border-r border-slate-200/70 dark:border-slate-700/70">Schedule ID</th>
+            <th className="py-2 px-3 w-28 text-right border-r border-slate-200/70 dark:border-slate-700/70">Schedule Qty</th>
+            <th className="py-2 px-3 w-36 border-r border-slate-200/70 dark:border-slate-700/70">Shipment ID</th>
+            <th className="py-2 px-3 w-28 text-right border-r border-slate-200/70 dark:border-slate-700/70">Shipment Qty</th>
+            <th className="py-2 px-3 w-36 border-r border-slate-200/70 dark:border-slate-700/70">Invoice ID</th>
+            <th className="py-2 px-3 w-28 text-right border-r border-slate-200/70 dark:border-slate-700/70">Invoice Qty</th>
+            <th className="py-2 px-3 w-32 text-right">Invoice Value</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {rows.map((fr, fIdx) => (
+            <tr key={fIdx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+              <td className="py-2 px-3 font-medium text-slate-800 dark:text-slate-200 border-r border-slate-100 dark:border-slate-800 max-w-[240px]">
+                <div className="truncate" title={fr.product_name}>{fr.product_name || '-'}</div>
+                {(fr.product_code || main?.items) && (fr.product_code || main?.items) !== 'N/A' && (
+                  <span className="inline-block text-[10px] font-mono text-indigo-600 dark:text-indigo-400">
+                    Item: {fr.product_code || main?.items}
+                  </span>
+                )}
+              </td>
+              <td className="py-2 px-3 text-center font-mono font-semibold text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800">
+                {fr.uom || 'Mtrs'}
+              </td>
+              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800">
+                <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400">
+                  {fr.supplier_po_id && fr.supplier_po_id !== 'N/A' ? fr.supplier_po_id : '-'}
+                </span>
+                {fr.supplier_po_date && fr.supplier_po_date !== 'N/A' && fr.supplier_po_date !== '-' && (
+                  <span className="block text-[10px] text-slate-400 font-mono">{fr.supplier_po_date}</span>
+                )}
+              </td>
+              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800">
+                <span className="font-mono font-bold text-sky-700 dark:text-sky-400">{fr.schedule_id}</span>
+                {fr.scheduled_date && fr.scheduled_date !== 'N/A' && fr.scheduled_date !== '-' && (
+                  <span className="block text-[10px] text-slate-400 font-mono">{fr.scheduled_date}</span>
+                )}
+              </td>
+              <td className="py-2 px-3 text-right font-mono font-bold text-sky-700 dark:text-sky-400 border-r border-slate-100 dark:border-slate-800">
+                {fmtQty(fr.schedule_qty)}
+              </td>
+              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800">
+                <span className="font-mono font-bold text-amber-700 dark:text-amber-400">{fr.shipment_id}</span>
+                {fr.shipment_date && fr.shipment_date !== 'N/A' && fr.shipment_date !== '-' && (
+                  <span className="block text-[10px] text-slate-400 font-mono">{fr.shipment_date}</span>
+                )}
+              </td>
+              <td className="py-2 px-3 text-right font-mono font-bold text-amber-700 dark:text-amber-400 border-r border-slate-100 dark:border-slate-800">
+                {fr.shipment_qty !== null ? fmtQty(fr.shipment_qty) : '-'}
+              </td>
+              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800">
+                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                  {fr.invoice_id && fr.invoice_id !== 'N/A' ? fr.invoice_id : '-'}
+                </span>
+                {fr.invoice_date && fr.invoice_date !== 'N/A' && fr.invoice_date !== '-' && (
+                  <span className="block text-[10px] text-slate-400 font-mono">{fr.invoice_date}</span>
+                )}
+              </td>
+              <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 border-r border-slate-100 dark:border-slate-800">
+                {fr.invoice_qty !== null ? fmtQty(fr.invoice_qty) : '-'}
+              </td>
+              <td className="py-2 px-3 text-right font-mono font-extrabold text-slate-900 dark:text-white">
+                {fr.invoice_value !== null ? `$${fmtAmt(fr.invoice_value)}` : '-'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
 export default function SupplierOpenOrderStatusPage() {
   const { primaryColor } = useStore();
   const tableContainerRef = useRef<HTMLDivElement>(null);
 
-  // Filter Form States (TYPE, SALES PERSON, SUPPLIER NAME, DURATION, DATES)
   const { canTrading, canStore, canAll } = useBusinessUnitAccess();
   const defaultReportType = canTrading ? '2' : '3';
   const [typeFilter, setTypeFilter] = useState(defaultReportType);
@@ -63,7 +189,6 @@ export default function SupplierOpenOrderStatusPage() {
   const [startDateFilter, setStartDateFilter] = useState('');
   const [endDateFilter, setEndDateFilter] = useState('');
 
-  // Active Applied Filter States for API Query
   const [activeType, setActiveType] = useState(defaultReportType);
 
   React.useEffect(() => {
@@ -78,6 +203,7 @@ export default function SupplierOpenOrderStatusPage() {
       setActiveType('2');
     }
   }, [canAll, canTrading, canStore, defaultReportType, typeFilter, activeType]);
+
   const [activeSalesPerson, setActiveSalesPerson] = useState('ALL');
   const [activeSupplier, setActiveSupplier] = useState('ALL');
   const [activeDuration, setActiveDuration] = useState('ALL');
@@ -85,19 +211,13 @@ export default function SupplierOpenOrderStatusPage() {
   const [activeEndDate, setActiveEndDate] = useState('');
   const [hasApplied, setHasApplied] = useState(false);
 
-  // Pagination State
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
 
-  // Expansion & Modal States
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
-  const [expandedSchedules, setExpandedSchedules] = useState<Record<string, boolean>>({});
-  const [expandedShipments, setExpandedShipments] = useState<Record<string, boolean>>({});
-  const [expandedInvoices, setExpandedInvoices] = useState<Record<string, boolean>>({});
   const [selectedOrder, setSelectedOrder] = useState<OpenOrderStatusItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // Dropdown Queries
   const { data: salesPersonsRes } = useQuery({
     queryKey: ['dropdowns', 'salesPersons'],
     queryFn: dropdownService.getSalesPersons,
@@ -126,7 +246,6 @@ export default function SupplierOpenOrderStatusPage() {
     })).filter(i => i.value && i.label) : [];
   }, [suppliersRes]);
 
-  // Label resolvers for dropdown triggers
   const getTypeLabel = (val: string) => {
     if (val === '1') return 'AGENCY';
     if (val === '2') return 'TRADING';
@@ -154,7 +273,18 @@ export default function SupplierOpenOrderStatusPage() {
     return 'ALL';
   };
 
-  // Query for POST /api/reports/supplier-open-order-status/
+  const [tableSearch, setTableSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = tableSearch.trim();
+      setDebouncedSearch(trimmed);
+      setPage(1);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [tableSearch]);
+
   const { data: reportResponse, isLoading } = useQuery({
     queryKey: [
       'supplierOpenOrderStatusReport',
@@ -164,6 +294,7 @@ export default function SupplierOpenOrderStatusPage() {
       activeDuration,
       activeStartDate,
       activeEndDate,
+      debouncedSearch,
       page,
       pageSize
     ],
@@ -175,10 +306,14 @@ export default function SupplierOpenOrderStatusPage() {
           : activeType === '3' || activeType === 'store'
             ? 'store'
             : 'all',
-        order_status: 'OPEN',
+        order_status: debouncedSearch ? 'ALL' : 'OPEN',
         page: page,
         page_size: pageSize
       };
+
+      if (debouncedSearch) {
+        payload.search = debouncedSearch;
+      }
 
       if (activeDuration === '7') {
         if (activeStartDate) payload.from_date = activeStartDate;
@@ -230,37 +365,10 @@ export default function SupplierOpenOrderStatusPage() {
     }));
   };
 
-  const toggleScheduleExpand = (key: string) => {
-    setExpandedSchedules(prev => ({
-      ...prev,
-      [key]: !prev[key]
-    }));
-  };
-
-  const toggleShipmentExpand = (key: string) => {
-    setExpandedShipments(prev => ({
-      ...prev,
-      [key]: !prev[key]
-    }));
-  };
-
-  const toggleInvoiceExpand = (key: string) => {
-    setExpandedInvoices(prev => ({
-      ...prev,
-      [key]: !prev[key]
-    }));
-  };
-
-  // Summary Metrics from API
-  const apiSummary: OpenOrderStatusSummary | null = useMemo(() => {
-    return (reportResponse?.summary as any) || (reportResponse?.data?.summary as any) || null;
-  }, [reportResponse]);
-
   const apiPagination = useMemo(() => {
     return reportResponse?.pagination || reportResponse?.data?.pagination || null;
   }, [reportResponse]);
 
-  // Normalized items mapping to { main, sub } format
   const reportRows: OpenOrderStatusItem[] = useMemo(() => {
     const rawData = Array.isArray(reportResponse?.results)
       ? reportResponse.results
@@ -275,40 +383,63 @@ export default function SupplierOpenOrderStatusPage() {
         return item as OpenOrderStatusItem;
       }
 
-      // Fallback normalizer for flat items
+      const orderedQty = Number(item.ordered_qty ?? item.product_qty ?? item.quantity ?? 0);
+      const schedQty = Number(item.overall_scheduled_qty ?? item.schedule_qty ?? 0);
+      const shipQty = Number(item.overall_shipment_qty ?? item.shipment_qty ?? 0);
+      const invQty = Number(item.overall_invoice_qty ?? item.invoice_qty ?? 0);
+      const suppPo = item.supplier_po_no || item.our_po_no || item.po_no || `PO-${idx + 1}`;
+
       return {
         main: {
-          po_no: item.po_no || item.sub_po || item.po_number || `PO-${idx + 1}`,
-          po_date: item.po_date || item.ertex_etd || '-',
-          invoice_no: item.invoice_no || item.inv_no || '-',
-          inv_date: item.inv_date || item.invoice_date || '-',
+          detail_id: item.detail_id,
+          po_id: item.po_id,
+          master_order_id: item.master_order_id,
+          product_id: item.product_id,
+          po_no: suppPo,
+          supplier_po_no: suppPo,
+          customer_po_no: item.customer_po_no || '-',
+          sales_order_no: item.sales_order_no || '-',
+          po_date: item.po_date || '-',
+          invoice_no: item.invoice_no || '-',
+          inv_date: item.inv_date || '-',
           product: item.product || item.product_name || '-',
           items: item.items || item.item_code || '-',
-          product_qty: Number(item.product_qty ?? item.quantity ?? 0),
-          schedule_qty: Number(item.schedule_qty ?? item.quantity ?? 0),
-          shipment_qty: Number(item.shipment_qty ?? item.quantity ?? 0),
-          balance_qty: Number(item.balance_qty ?? 0),
-          uom: String(item.uom || 'KGS'),
+          product_qty: orderedQty,
+          schedule_qty: schedQty,
+          shipment_qty: shipQty,
+          invoice_qty: invQty,
+          balance_qty: Number(item.balance_qty ?? Math.max(0, orderedQty - shipQty)),
+          uom: String(item.uom || 'Mtrs'),
           customer_name: item.customer_name || '-',
           supplier_name: item.supplier_name || '-',
           business_type: item.business_type || 'TRADING',
           order_status: item.order_status || (item.is_pending ? 'OPEN' : 'CLOSED')
-        },
+        } as any,
         sub: item.sub || {
           po: {
-            po_id: idx + 1,
-            po_no: item.po_no || item.sub_po || `PO-${idx + 1}`,
-            po_date: item.po_date || item.ertex_etd || '-',
-            ordered_qty: Number(item.product_qty ?? item.quantity ?? 0),
+            po_id: item.po_id || idx + 1,
+            po_no: suppPo,
+            po_date: item.po_date || '-',
+            ordered_qty: orderedQty,
             unit_price: Number(item.unit_price ?? 0),
-            total_value: Number(item.total_value ?? item.value ?? item.value_eur ?? 0),
-            uom: String(item.uom || 'KGS')
+            total_value: Number(item.total_value ?? 0),
+            uom: String(item.uom || 'Mtrs')
           },
-          shipments: []
+          schedules: []
         }
       };
     });
   }, [reportResponse]);
+
+  React.useEffect(() => {
+    if (debouncedSearch && reportRows.length > 0 && reportRows.length <= 20) {
+      const nextExpanded: Record<string, boolean> = {};
+      reportRows.forEach((_, idx) => {
+        nextExpanded[`row-${idx}`] = true;
+      });
+      setExpandedRows(nextExpanded);
+    }
+  }, [debouncedSearch, reportRows]);
 
   const renderOrderStatusBadge = (status?: string) => {
     const s = (status || '').toUpperCase().trim();
@@ -333,21 +464,18 @@ export default function SupplierOpenOrderStatusPage() {
     );
   };
 
-  // Render Beautiful Multi-Level Tree Rows inside Table Body
   const renderTreeRows = (row: OpenOrderStatusItem, idx: number) => {
     const rowId = `row-${idx}`;
     const isExpanded = !!expandedRows[rowId];
-    const main = row.main || {} as OpenOrderStatusMain;
+    const main = row.main || ({} as OpenOrderStatusMain);
     const sub = row.sub;
 
     return (
       <React.Fragment key={rowId}>
-        {/* ── LEVEL 0: MAIN PO ROW ── */}
         <tr
           style={{ borderLeft: `4px solid ${primaryColor}` }}
           className="bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors font-medium border-b border-slate-200 dark:border-slate-800"
         >
-          {/* Tree Toggle Column */}
           <td className="py-3 px-2 text-center border-r border-slate-200/80 dark:border-slate-700/60">
             <button
               onClick={() => toggleRowExpand(rowId)}
@@ -362,32 +490,48 @@ export default function SupplierOpenOrderStatusPage() {
             </button>
           </td>
 
-          {/* PO NO & DATE */}
+          {/* SUPPLIER PO NO */}
           <td className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/60 font-bold">
-            <span className="inline-block px-2.5 py-1 rounded text-xs border font-bold bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300">
-              {main.po_no || '-'}
+            <span className="inline-block px-2.5 py-1 rounded text-xs border font-mono font-bold bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-300 whitespace-nowrap">
+              {(main as any).supplier_po_no || main.po_no || '-'}
             </span>
-            {main.po_date && (
+            {main.po_date && main.po_date !== 'N/A' && (
               <span className="block text-[10px] text-slate-400 font-mono mt-0.5">{main.po_date}</span>
             )}
           </td>
 
+          {/* CUSTOMER PO NO */}
+          <td className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/60 font-bold">
+            <span className="inline-block px-2 py-0.5 rounded text-[11px] border font-bold bg-slate-50 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 whitespace-nowrap">
+              {(main as any).customer_po_no || '-'}
+            </span>
+            {(main as any).sales_order_no && (main as any).sales_order_no !== 'N/A' && (main as any).sales_order_no !== '-' && (
+              <span className="block text-[10px] text-indigo-600 dark:text-indigo-400 font-mono mt-0.5">
+                {(main as any).sales_order_no}
+              </span>
+            )}
+          </td>
+
           {/* SUPPLIER NAME */}
-          <td className="py-3 px-3 border-r border-slate-200/80 dark:border-slate-700/60 font-bold text-slate-900 dark:text-white">
-            {cleanName(main.supplier_name)}
+          <td className="py-3 px-3 border-r border-slate-200/80 dark:border-slate-700/60 font-bold text-slate-900 dark:text-white max-w-[190px]">
+            <div className="truncate" title={cleanName(main.supplier_name)}>
+              {cleanName(main.supplier_name)}
+            </div>
           </td>
 
           {/* CUSTOMER NAME */}
-          <td className="py-3 px-3 border-r border-slate-200/80 dark:border-slate-700/60 text-slate-700 dark:text-slate-300">
-            {cleanName(main.customer_name)}
+          <td className="py-3 px-3 border-r border-slate-200/80 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 max-w-[190px]">
+            <div className="truncate" title={cleanName(main.customer_name)}>
+              {cleanName(main.customer_name)}
+            </div>
           </td>
 
           {/* PRODUCT / ITEMS */}
-          <td className="py-3 px-3 border-r border-slate-200/80 dark:border-slate-700/60">
-            <div className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-1" title={main.product}>
+          <td className="py-3 px-3 border-r border-slate-200/80 dark:border-slate-700/60 max-w-[230px]">
+            <div className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={main.product}>
               {main.product || '-'}
             </div>
-            {main.items && (
+            {main.items && main.items !== 'N/A' && (
               <span className="inline-block text-[10px] font-mono text-indigo-600 dark:text-indigo-400">
                 Item: {main.items}
               </span>
@@ -396,41 +540,27 @@ export default function SupplierOpenOrderStatusPage() {
 
           {/* UOM */}
           <td className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/60 font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300">
-            {main.uom || 'KGS'}
+            {main.uom || 'Mtrs'}
           </td>
 
-          {/* PRODUCT QTY */}
+          {/* ORDERED QTY */}
           <td className="py-3 px-3 text-right border-r border-slate-200/80 dark:border-slate-700/60 font-bold">
             {fmtQty(main.product_qty)}
           </td>
 
-          {/* SCHEDULE QTY */}
+          {/* OVERALL SCHEDULED QTY */}
           <td className="py-3 px-3 text-right border-r border-slate-200/80 dark:border-slate-700/60 font-bold text-sky-700 dark:text-sky-400">
             {fmtQty(main.schedule_qty)}
           </td>
 
-          {/* SHIPMENT QTY */}
+          {/* OVERALL SHIPMENT QTY */}
           <td className="py-3 px-3 text-right border-r border-slate-200/80 dark:border-slate-700/60 font-bold text-amber-700 dark:text-amber-400">
             {fmtQty(main.shipment_qty)}
           </td>
 
-          {/* BALANCE QTY */}
-          <td className="py-3 px-3 text-right border-r border-slate-200/80 dark:border-slate-700/60 font-black text-rose-600 dark:text-rose-400">
-            {fmtQty(main.balance_qty)}
-          </td>
-
-          {/* INVOICE NO & DATE */}
-          <td className="py-3 px-3 border-r border-slate-200/80 dark:border-slate-700/60 font-mono text-[11px]">
-            {main.invoice_no && main.invoice_no !== '-' ? (
-              <>
-                <span className="text-slate-900 dark:text-white font-bold">{main.invoice_no}</span>
-                {main.inv_date && (
-                  <span className="block text-[10px] text-slate-400 font-mono">{main.inv_date}</span>
-                )}
-              </>
-            ) : (
-              <span className="text-slate-400 italic">N/A</span>
-            )}
+          {/* OVERALL INVOICE QTY */}
+          <td className="py-3 px-3 text-right border-r border-slate-200/80 dark:border-slate-700/60 font-black text-emerald-700 dark:text-emerald-400">
+            {fmtQty((main as any).invoice_qty)}
           </td>
 
           {/* BUSINESS TYPE */}
@@ -460,334 +590,12 @@ export default function SupplierOpenOrderStatusPage() {
           </td>
         </tr>
 
-        {/* ── EXPANDED HIERARCHY TREE NODES (INTERACTIVE DRILL DOWN: PO -> SCHEDULE -> SHIPMENT -> INVOICE -> PAYMENT) ── */}
-        {isExpanded && sub && (
-          <>
-            {/* LEVEL 1: SUB PO ROW */}
-            {sub.po && (
-              <tr className="bg-indigo-50/40 dark:bg-indigo-950/20 border-b border-indigo-100 dark:border-indigo-900/40 text-xs font-semibold">
-                <td className="py-2.5 px-3 pl-8 text-indigo-600 dark:text-indigo-400" colSpan={3}>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-slate-400 font-bold">├─</span>
-                    <Package className="w-3.5 h-3.5 text-indigo-500" />
-                    <span className="font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                      Sub PO: {sub.po.po_no}
-                    </span>
-                    <span className="text-[10px] text-slate-500 font-mono">Date: {sub.po.po_date}</span>
-                  </div>
-                </td>
-                <td className="py-2.5 px-3" colSpan={2}>
-                  <span className="text-slate-500 font-normal">Ordered: </span>
-                  <strong className="text-slate-900 dark:text-white">{fmtQty(sub.po.ordered_qty)} {sub.po.uom || main.uom}</strong>
-                </td>
-                <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-700 dark:text-slate-300">
-                  {sub.po.uom || main.uom}
-                </td>
-                <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">
-                  ${fmtAmt(sub.po.unit_price)} / unit
-                </td>
-                <td className="py-2.5 px-3 text-right font-mono font-extrabold text-indigo-600 dark:text-indigo-400" colSpan={2}>
-                  Val: ${fmtAmt(sub.po.total_value)}
-                </td>
-                <td className="py-2.5 px-3" colSpan={5} />
-              </tr>
-            )}
-
-            {/* LEVEL 2: SCHEDULES (CLICK TO TOGGLE SHIPMENTS) */}
-            {sub.schedules && sub.schedules.length > 0 ? (
-              sub.schedules.map((sch, schIdx) => {
-                const schKey = `sch-${idx}-${sch.schedule_id || schIdx}`;
-                const isSchExpanded = !!expandedSchedules[schKey];
-                const hasShipments = sch.shipments && sch.shipments.length > 0;
-
-                return (
-                  <React.Fragment key={schKey}>
-                    {/* SCHEDULE ROW */}
-                    <tr className="bg-sky-50/50 dark:bg-sky-950/30 hover:bg-sky-100/70 dark:hover:bg-sky-900/40 transition-colors border-b border-sky-100 dark:border-sky-900/30 text-[11px]">
-                      <td className="py-2 px-3 pl-12" colSpan={4}>
-                        <div className="flex items-center gap-2">
-                          {hasShipments ? (
-                            <button
-                              onClick={() => toggleScheduleExpand(schKey)}
-                              className="p-0.5 rounded hover:bg-sky-200 dark:hover:bg-sky-800 text-sky-700 dark:text-sky-300 transition-colors cursor-pointer"
-                              title={isSchExpanded ? "Collapse Shipments" : "Expand Shipments"}
-                            >
-                              {isSchExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                            </button>
-                          ) : (
-                            <span className="w-3.5 inline-block" />
-                          )}
-                          <span className="font-mono text-slate-400">│ &nbsp; ├─</span>
-                          <Calendar className="w-3.5 h-3.5 text-sky-500" />
-                          <span
-                            onClick={() => hasShipments && toggleScheduleExpand(schKey)}
-                            className={cn("font-bold font-mono text-slate-800 dark:text-slate-200", hasShipments && "cursor-pointer hover:underline")}
-                          >
-                            Schedule: {sch.schedule_no}
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-mono">Scheduled Date: {sch.scheduled_date}</span>
-                          {hasShipments && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300 border border-sky-300/40">
-                              {sch.shipments!.length} Shipment{sch.shipments!.length > 1 ? 's' : ''} {isSchExpanded ? '▲' : '▼'}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono font-bold text-sky-600 dark:text-sky-400" colSpan={4}>
-                        Scheduled Qty: {fmtQty(sch.scheduled_qty)}
-                      </td>
-                      <td className="py-2 px-3 text-center" colSpan={2}>
-                        {renderOrderStatusBadge(sch.status || 'SCHEDULED')}
-                      </td>
-                      <td className="py-2 px-3" colSpan={4} />
-                    </tr>
-
-                    {/* LEVEL 3: SHIPMENTS (SHOWN ONLY IF SCHEDULE IS EXPANDED) */}
-                    {isSchExpanded && sch.shipments && sch.shipments.map((shipment, sIdx) => {
-                      const shipKey = `ship-${idx}-${schIdx}-${shipment.shipment_id || sIdx}`;
-                      const isShipExpanded = !!expandedShipments[shipKey];
-                      const hasInvoices = shipment.invoices && shipment.invoices.length > 0;
-
-                      return (
-                        <React.Fragment key={shipKey}>
-                          {/* SHIPMENT ROW */}
-                          <tr className="bg-emerald-50/40 dark:bg-emerald-950/30 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40 transition-colors border-b border-emerald-100 dark:border-emerald-900/30 text-xs">
-                            <td className="py-2.5 px-3 pl-16" colSpan={4}>
-                              <div className="flex items-center gap-2">
-                                {hasInvoices ? (
-                                  <button
-                                    onClick={() => toggleShipmentExpand(shipKey)}
-                                    className="p-0.5 rounded hover:bg-emerald-200 dark:hover:bg-emerald-800 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer"
-                                    title={isShipExpanded ? "Collapse Invoices" : "Expand Invoices"}
-                                  >
-                                    {isShipExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                                  </button>
-                                ) : (
-                                  <span className="w-3.5 inline-block" />
-                                )}
-                                <span className="font-mono text-slate-400 font-bold">│ &nbsp; │ &nbsp; ├─</span>
-                                <Truck className="w-3.5 h-3.5 text-emerald-600" />
-                                <span
-                                  onClick={() => hasInvoices && toggleShipmentExpand(shipKey)}
-                                  className={cn("font-bold text-slate-900 dark:text-white font-mono", hasInvoices && "cursor-pointer hover:underline")}
-                                >
-                                  Shipment #{shipment.shipment_no}
-                                </span>
-                                <span className="text-[10px] text-slate-500 font-mono">Date: {shipment.shipment_date}</span>
-                                {hasInvoices && (
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-300/40">
-                                    {shipment.invoices!.length} Invoice{shipment.invoices!.length > 1 ? 's' : ''} {isShipExpanded ? '▲' : '▼'}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 text-[11px]" colSpan={2}>
-                              Container: <strong className="font-mono text-slate-900 dark:text-white">{shipment.container_no || 'N/A'}</strong> | Liner: <strong>{shipment.vessel_liner || 'N/A'}</strong>
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400" colSpan={3}>
-                              Shipped: {fmtQty(shipment.shipped_qty)}
-                            </td>
-                            <td className="py-2.5 px-3 text-center" colSpan={2}>
-                              {renderOrderStatusBadge(shipment.status || 'SHIPPED')}
-                            </td>
-                            <td className="py-2.5 px-3" colSpan={3} />
-                          </tr>
-
-                          {/* LEVEL 4: INVOICES (SHOWN ONLY IF SHIPMENT IS EXPANDED) */}
-                          {isShipExpanded && shipment.invoices && shipment.invoices.map((inv, invIdx) => {
-                            const invKey = `inv-${idx}-${schIdx}-${sIdx}-${inv.invoice_id || invIdx}`;
-                            const isInvExpanded = !!expandedInvoices[invKey];
-                            const hasPayments = inv.payments && inv.payments.length > 0;
-
-                            return (
-                              <React.Fragment key={invKey}>
-                                {/* INVOICE ROW */}
-                                <tr className="bg-amber-50/40 dark:bg-amber-950/30 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 transition-colors border-b border-amber-100 dark:border-amber-900/30 text-[11px]">
-                                  <td className="py-2 px-3 pl-20" colSpan={4}>
-                                    <div className="flex items-center gap-2">
-                                      {hasPayments ? (
-                                        <button
-                                          onClick={() => toggleInvoiceExpand(invKey)}
-                                          className="p-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
-                                          title={isInvExpanded ? "Collapse Payments" : "Expand Payments"}
-                                        >
-                                          {isInvExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                                        </button>
-                                      ) : (
-                                        <span className="w-3.5 inline-block" />
-                                      )}
-                                      <span className="font-mono text-slate-400">│ &nbsp; │ &nbsp; │ &nbsp; ├─</span>
-                                      <FileText className="w-3.5 h-3.5 text-amber-500" />
-                                      <span
-                                        onClick={() => hasPayments && toggleInvoiceExpand(invKey)}
-                                        className={cn("font-bold font-mono text-slate-800 dark:text-slate-200", hasPayments && "cursor-pointer hover:underline")}
-                                      >
-                                        Invoice: #{inv.invoice_no}
-                                      </span>
-                                      <span className="text-[10px] text-slate-400 font-mono">Invoice Date: {inv.invoice_date}</span>
-                                      {hasPayments && (
-                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300 border border-purple-300/40">
-                                          {inv.payments!.length} Payment{inv.payments!.length > 1 ? 's' : ''} {isInvExpanded ? '▲' : '▼'}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="py-2 px-3 text-right font-mono font-extrabold text-emerald-600 dark:text-emerald-400" colSpan={4}>
-                                    Inv Amount: ${fmtAmt(inv.invoice_amount)}
-                                  </td>
-                                  <td className="py-2 px-3 text-center" colSpan={2}>
-                                    {renderOrderStatusBadge(inv.status || 'BILLED')}
-                                  </td>
-                                  <td className="py-2 px-3" colSpan={4} />
-                                </tr>
-
-                                {/* LEVEL 5: PAYMENTS (SHOWN ONLY IF INVOICE IS EXPANDED) */}
-                                {isInvExpanded && inv.payments && inv.payments.map((pmt, pmtIdx) => (
-                                  <tr key={pmt.payment_id || pmtIdx} className="bg-purple-50/30 dark:bg-purple-950/30 border-b border-purple-100 dark:border-purple-900/20 text-[11px]">
-                                    <td className="py-1.5 px-3 pl-24" colSpan={4}>
-                                      <div className="flex items-center gap-2">
-                                        <span className="font-mono text-slate-400">│ &nbsp; │ &nbsp; │ &nbsp; │ &nbsp; └─</span>
-                                        <CreditCard className="w-3 h-3 text-purple-500" />
-                                        <span className="font-bold font-mono text-slate-700 dark:text-slate-300">
-                                          Payment: {pmt.payment_no}
-                                        </span>
-                                        <span className="text-[10px] text-slate-400 font-mono">Payment Date: {pmt.payment_date}</span>
-                                      </div>
-                                    </td>
-                                    <td className="py-1.5 px-3 text-right font-mono font-bold text-purple-700 dark:text-purple-300" colSpan={4}>
-                                      Paid Amount: ${fmtAmt(pmt.paid_amount)}
-                                    </td>
-                                    <td className="py-1.5 px-3 text-center" colSpan={2}>
-                                      {renderOrderStatusBadge(pmt.payment_status || 'RECEIVED')}
-                                    </td>
-                                    <td className="py-1.5 px-3" colSpan={4} />
-                                  </tr>
-                                ))}
-                              </React.Fragment>
-                            );
-                          })}
-                        </React.Fragment>
-                      );
-                    })}
-                  </React.Fragment>
-                );
-              })
-            ) : (
-              /* LEGACY FALLBACK FOR FLAT SHIPMENTS DIRECTLY UNDER SUB */
-              sub.shipments && sub.shipments.map((shipment, sIdx) => {
-                const shipKey = `flat-ship-${idx}-${shipment.shipment_id || sIdx}`;
-                const isShipExpanded = !!expandedShipments[shipKey];
-                const hasInvoices = shipment.invoices && shipment.invoices.length > 0;
-
-                return (
-                  <React.Fragment key={shipKey}>
-                    <tr className="bg-emerald-50/40 dark:bg-emerald-950/30 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40 transition-colors border-b border-emerald-100 dark:border-emerald-900/30 text-xs">
-                      <td className="py-2.5 px-3 pl-12" colSpan={4}>
-                        <div className="flex items-center gap-2">
-                          {hasInvoices ? (
-                            <button
-                              onClick={() => toggleShipmentExpand(shipKey)}
-                              className="p-0.5 rounded hover:bg-emerald-200 dark:hover:bg-emerald-800 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer"
-                              title={isShipExpanded ? "Collapse Invoices" : "Expand Invoices"}
-                            >
-                              {isShipExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                            </button>
-                          ) : (
-                            <span className="w-3.5 inline-block" />
-                          )}
-                          <span className="font-mono text-slate-400 font-bold">│ &nbsp; ├─</span>
-                          <Truck className="w-3.5 h-3.5 text-emerald-600" />
-                          <span
-                            onClick={() => hasInvoices && toggleShipmentExpand(shipKey)}
-                            className={cn("font-bold text-slate-900 dark:text-white font-mono", hasInvoices && "cursor-pointer hover:underline")}
-                          >
-                            Shipment #{shipment.shipment_no}
-                          </span>
-                          <span className="text-[10px] text-slate-500 font-mono">Date: {shipment.shipment_date}</span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 text-[11px]" colSpan={2}>
-                        Container: <strong className="font-mono text-slate-900 dark:text-white">{shipment.container_no || 'N/A'}</strong> | Liner: <strong>{shipment.vessel_liner || 'N/A'}</strong>
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400" colSpan={3}>
-                        Shipped: {fmtQty(shipment.shipped_qty)}
-                      </td>
-                      <td className="py-2.5 px-3 text-center" colSpan={2}>
-                        {renderOrderStatusBadge(shipment.status || 'SHIPPED')}
-                      </td>
-                      <td className="py-2.5 px-3" colSpan={3} />
-                    </tr>
-
-                    {isShipExpanded && shipment.invoices && shipment.invoices.map((inv, invIdx) => {
-                      const invKey = `flat-inv-${idx}-${sIdx}-${inv.invoice_id || invIdx}`;
-                      const isInvExpanded = !!expandedInvoices[invKey];
-                      const hasPayments = inv.payments && inv.payments.length > 0;
-
-                      return (
-                        <React.Fragment key={invKey}>
-                          <tr className="bg-amber-50/40 dark:bg-amber-950/30 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 transition-colors border-b border-amber-100 dark:border-amber-900/30 text-[11px]">
-                            <td className="py-2 px-3 pl-16" colSpan={4}>
-                              <div className="flex items-center gap-2">
-                                {hasPayments ? (
-                                  <button
-                                    onClick={() => toggleInvoiceExpand(invKey)}
-                                    className="p-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
-                                    title={isInvExpanded ? "Collapse Payments" : "Expand Payments"}
-                                  >
-                                    {isInvExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                                  </button>
-                                ) : (
-                                  <span className="w-3.5 inline-block" />
-                                )}
-                                <span className="font-mono text-slate-400">│ &nbsp; │ &nbsp; ├─</span>
-                                <FileText className="w-3.5 h-3.5 text-amber-500" />
-                                <span
-                                  onClick={() => hasPayments && toggleInvoiceExpand(invKey)}
-                                  className={cn("font-bold font-mono text-slate-800 dark:text-slate-200", hasPayments && "cursor-pointer hover:underline")}
-                                >
-                                  Invoice: #{inv.invoice_no}
-                                </span>
-                                <span className="text-[10px] text-slate-400 font-mono">Invoice Date: {inv.invoice_date}</span>
-                              </div>
-                            </td>
-                            <td className="py-2 px-3 text-right font-mono font-extrabold text-emerald-600 dark:text-emerald-400" colSpan={4}>
-                              Inv Amount: ${fmtAmt(inv.invoice_amount)}
-                            </td>
-                            <td className="py-2 px-3 text-center" colSpan={2}>
-                              {renderOrderStatusBadge(inv.status || 'BILLED')}
-                            </td>
-                            <td className="py-2 px-3" colSpan={4} />
-                          </tr>
-
-                          {isInvExpanded && inv.payments && inv.payments.map((pmt, pmtIdx) => (
-                            <tr key={pmt.payment_id || pmtIdx} className="bg-purple-50/30 dark:bg-purple-950/30 border-b border-purple-100 dark:border-purple-900/20 text-[11px]">
-                              <td className="py-1.5 px-3 pl-20" colSpan={4}>
-                                <div className="flex items-center gap-2">
-                                  <span className="font-mono text-slate-400">│ &nbsp; │ &nbsp; │ &nbsp; └─</span>
-                                  <CreditCard className="w-3 h-3 text-purple-500" />
-                                  <span className="font-bold font-mono text-slate-700 dark:text-slate-300">
-                                    Payment: {pmt.payment_no}
-                                  </span>
-                                  <span className="text-[10px] text-slate-400 font-mono">Payment Date: {pmt.payment_date}</span>
-                                </div>
-                              </td>
-                              <td className="py-1.5 px-3 text-right font-mono font-bold text-purple-700 dark:text-purple-300" colSpan={4}>
-                                Paid Amount: ${fmtAmt(pmt.paid_amount)}
-                              </td>
-                              <td className="py-1.5 px-3 text-center" colSpan={2}>
-                                {renderOrderStatusBadge(pmt.payment_status || 'RECEIVED')}
-                              </td>
-                              <td className="py-1.5 px-3" colSpan={4} />
-                            </tr>
-                          ))}
-                        </React.Fragment>
-                      );
-                    })}
-                  </React.Fragment>
-                );
-              })
-            )}
-          </>
+        {isExpanded && (
+          <tr className="bg-slate-50/90 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-700">
+            <td colSpan={14} className="p-3 pl-10">
+              <ExpandedSupplierOrderScheduleTable main={main} sub={sub} />
+            </td>
+          </tr>
         )}
       </React.Fragment>
     );
@@ -795,7 +603,6 @@ export default function SupplierOpenOrderStatusPage() {
 
   return (
     <div className="flex flex-col gap-5 w-full pb-10 text-left">
-      {/* 1. Header Section */}
       <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
@@ -803,70 +610,13 @@ export default function SupplierOpenOrderStatusPage() {
             Supplier Open Order Status Report
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Comprehensive purchase order hierarchy matrix with shipment, schedule, invoice, and payment tracking.
+            Supplier purchase order status by product with schedule, shipment, and invoice drilldown.
           </p>
         </div>
       </div>
 
-      {/* 2. Summary KPI Metrics Cards Header */}
-      {hasApplied && apiSummary && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Total Records</span>
-              <Layers className="w-4 h-4 text-indigo-500" />
-            </div>
-            <p className="text-lg font-black text-slate-900 dark:text-white">
-              {apiSummary.total_records?.toLocaleString('en-US') || 0}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Product Qty</span>
-              <Package className="w-4 h-4 text-emerald-500" />
-            </div>
-            <p className="text-lg font-black text-slate-900 dark:text-white">
-              {fmtQty(apiSummary.total_product_quantity)}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Scheduled Qty</span>
-              <Clock className="w-4 h-4 text-sky-500" />
-            </div>
-            <p className="text-lg font-black text-slate-900 dark:text-white">
-              {fmtQty(apiSummary.total_scheduled_quantity)}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Shipment Qty</span>
-              <Truck className="w-4 h-4 text-amber-500" />
-            </div>
-            <p className="text-lg font-black text-slate-900 dark:text-white">
-              {fmtQty(apiSummary.total_shipment_quantity)}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Balance Qty</span>
-              <Scale className="w-4 h-4 text-rose-500" />
-            </div>
-            <p className="text-lg font-black text-slate-900 dark:text-white">
-              {fmtQty(apiSummary.total_balance_quantity)}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* 3. Standard ERP Filter Card */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs">
         <div className="flex flex-wrap items-end gap-4 sm:gap-5">
-          {/* TYPE */}
           <div className="space-y-1.5 w-full sm:w-[130px] shrink-0">
             <Label className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 tracking-wider">TYPE</Label>
             <Select value={typeFilter} onValueChange={(val) => setTypeFilter(val || '1')}>
@@ -881,7 +631,6 @@ export default function SupplierOpenOrderStatusPage() {
             </Select>
           </div>
 
-          {/* SALES PERSON */}
           <div className="space-y-1.5 w-full sm:w-[170px] shrink-0">
             <Label className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 tracking-wider">SALES PERSON</Label>
             <Select value={salesPersonFilter} onValueChange={(val) => setSalesPersonFilter(val || 'ALL')}>
@@ -897,7 +646,6 @@ export default function SupplierOpenOrderStatusPage() {
             </Select>
           </div>
 
-          {/* SUPPLIER NAME */}
           <div className="space-y-1.5 w-full sm:w-[190px] shrink-0">
             <Label className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 tracking-wider">SUPPLIER NAME</Label>
             <Select value={supplierFilter} onValueChange={(val) => setSupplierFilter(val || 'ALL')}>
@@ -913,7 +661,6 @@ export default function SupplierOpenOrderStatusPage() {
             </Select>
           </div>
 
-          {/* DURATION */}
           <div className="space-y-1.5 w-full sm:w-[160px] shrink-0">
             <Label className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 tracking-wider">DURATION</Label>
             <Select value={durationFilter} onValueChange={(val) => setDurationFilter(val || 'ALL')}>
@@ -930,7 +677,6 @@ export default function SupplierOpenOrderStatusPage() {
             </Select>
           </div>
 
-          {/* Custom Date Inputs */}
           {durationFilter === '7' && (
             <>
               <div className="space-y-1.5 w-full sm:w-[140px] shrink-0">
@@ -954,7 +700,6 @@ export default function SupplierOpenOrderStatusPage() {
             </>
           )}
 
-          {/* APPLY FILTERS BUTTON */}
           <div className="pt-2 sm:pt-0">
             <Button
               onClick={handleApplyFilters}
@@ -969,76 +714,79 @@ export default function SupplierOpenOrderStatusPage() {
         </div>
       </div>
 
-      {/* 4. Main Data Hierarchy Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden flex flex-col">
-        {/* Table Toolbar */}
-        <div className="px-5 py-3.5 bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-5 py-3 bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-800 dark:text-slate-200 tracking-wide uppercase">
-              Supplier Open Order Status Hierarchy Matrix
-            </span>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              ({reportRows.length} records)
+              Supplier Open Order Status
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-8 w-8 rounded-lg"
-              onClick={() => scrollTable('left')}
-              title="Scroll Table Left"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-8 w-8 rounded-lg"
-              onClick={() => scrollTable('right')}
-              title="Scroll Table Right"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </Button>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={tableSearch}
+              onChange={(e) => setTableSearch(e.target.value)}
+              placeholder="Search Supplier PO, Customer PO, schedule, shipment, invoice..."
+              className="h-8 w-64 px-3 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-lg"
+                onClick={() => scrollTable('left')}
+                title="Scroll Table Left"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-lg"
+                onClick={() => scrollTable('right')}
+                title="Scroll Table Right"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
         </div>
 
-        {/* Scrollable Table Area */}
-        <div ref={tableContainerRef} className="overflow-x-auto reports-scrollbar">
-          <table className="w-full text-left text-xs border-collapse min-w-[1400px]">
-            <thead>
-              <tr className="bg-slate-100/80 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 font-extrabold uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-700">
+        <div ref={tableContainerRef} className="overflow-auto max-h-[600px] reports-scrollbar">
+          <table className="w-full text-left text-xs border-collapse min-w-[1280px]">
+            <thead className="sticky top-0 z-10">
+              <tr className="bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-xs text-slate-700 dark:text-slate-300 font-extrabold uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-700">
                 <th className="py-3 px-3 w-10 text-center border-r border-slate-200 dark:border-slate-700"></th>
-                <th className="py-3 px-3 min-w-[120px] text-center border-r border-slate-200 dark:border-slate-700">
-                  PO NO & DATE
+                <th className="py-3 px-3 min-w-[130px] text-center border-r border-slate-200 dark:border-slate-700">
+                  SUPPLIER PO NO
                 </th>
-                <th className="py-3 px-3 min-w-[140px] border-r border-slate-200 dark:border-slate-700">
+                <th className="py-3 px-3 min-w-[140px] text-center border-r border-slate-200 dark:border-slate-700">
+                  CUSTOMER PO NO
+                </th>
+                <th className="py-3 px-3 min-w-[150px] border-r border-slate-200 dark:border-slate-700">
                   SUPPLIER NAME
                 </th>
-                <th className="py-3 px-3 min-w-[140px] border-r border-slate-200 dark:border-slate-700">
+                <th className="py-3 px-3 min-w-[150px] border-r border-slate-200 dark:border-slate-700">
                   CUSTOMER NAME
                 </th>
-                <th className="py-3 px-3 min-w-[160px] border-r border-slate-200 dark:border-slate-700">
+                <th className="py-3 px-3 min-w-[180px] border-r border-slate-200 dark:border-slate-700">
                   PRODUCT / ITEMS
                 </th>
                 <th className="py-3 px-3 min-w-[70px] text-center border-r border-slate-200 dark:border-slate-700">
                   UOM
                 </th>
                 <th className="py-3 px-3 min-w-[100px] text-right border-r border-slate-200 dark:border-slate-700">
-                  PRODUCT QTY
+                  ORDERED QTY
                 </th>
-                <th className="py-3 px-3 min-w-[100px] text-right border-r border-slate-200 dark:border-slate-700">
-                  SCHEDULE QTY
+                <th className="py-3 px-3 min-w-[115px] text-right border-r border-slate-200 dark:border-slate-700">
+                  OVERALL SCHEDULED QTY
                 </th>
-                <th className="py-3 px-3 min-w-[100px] text-right border-r border-slate-200 dark:border-slate-700">
-                  SHIPMENT QTY
+                <th className="py-3 px-3 min-w-[115px] text-right border-r border-slate-200 dark:border-slate-700">
+                  OVERALL SHIPMENT QTY
                 </th>
-                <th className="py-3 px-3 min-w-[100px] text-right border-r border-slate-200 dark:border-slate-700">
-                  BALANCE QTY
-                </th>
-                <th className="py-3 px-3 min-w-[130px] border-r border-slate-200 dark:border-slate-700">
-                  INVOICE NO & DATE
+                <th className="py-3 px-3 min-w-[115px] text-right border-r border-slate-200 dark:border-slate-700">
+                  OVERALL INVOICE QTY
                 </th>
                 <th className="py-3 px-3 min-w-[100px] text-center border-r border-slate-200 dark:border-slate-700">
                   BUSINESS TYPE
@@ -1093,22 +841,15 @@ export default function SupplierOpenOrderStatusPage() {
           </table>
         </div>
 
-        {/* Footer Summary & Pagination */}
         <div className="p-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
           <div className="flex items-center gap-4">
             <span className="font-semibold">
-              Showing <strong className="text-slate-900 dark:text-white">{reportRows.length}</strong> Open Orders
+              Showing <strong className="text-slate-900 dark:text-white">{reportRows.length}</strong>
+              {apiPagination?.total_records ? ` of ${apiPagination.total_records.toLocaleString('en-US')}` : ''} records
             </span>
-            {apiSummary && (
-              <div className="hidden sm:flex items-center gap-4 text-[11px] font-mono border-l border-slate-200 dark:border-slate-700 pl-4">
-                <span>Total Product Qty: <strong>{fmtQty(apiSummary.total_product_quantity)}</strong></span>
-                <span>Total Balance Qty: <strong>{fmtQty(apiSummary.total_balance_quantity)}</strong></span>
-              </div>
-            )}
           </div>
 
           <div className="flex items-center gap-3 ml-auto">
-            {/* Page Size Selector */}
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] font-medium text-slate-500">Rows:</span>
               <Select value={String(pageSize)} onValueChange={(val) => { setPageSize(Number(val)); setPage(1); }}>
@@ -1124,7 +865,6 @@ export default function SupplierOpenOrderStatusPage() {
               </Select>
             </div>
 
-            {/* Page Navigation */}
             <div className="flex items-center gap-1">
               <Button
                 variant="outline"
@@ -1154,116 +894,151 @@ export default function SupplierOpenOrderStatusPage() {
 
       {/* DETAILS MODAL */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 text-left shadow-xl">
-          <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
-            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-amber-50 dark:bg-amber-950/60 flex items-center justify-center shrink-0">
-                <FileCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              </div>
-              <div>
-                <span className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Supplier Open Order Details ({selectedOrder?.main?.po_no || '-'})
-                </span>
-                <p className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                  Comprehensive order status, quantity metrics, and purchase order breakdown
-                </p>
-              </div>
-            </DialogTitle>
-          </DialogHeader>
+        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 text-left shadow-xl">
+          {(() => {
+            const m: any = selectedOrder?.main || {};
+            const s: any = selectedOrder?.sub || {};
+            const suppPoNo = m.supplier_po_no || m.po_no || '-';
+            const custPoNo = m.customer_po_no || '-';
+            const uomLabel = s.po?.uom || m.uom || '';
 
-          <div className="flex flex-col gap-4 py-3 text-xs">
-            {/* Top Metric Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
-                <span className="text-[10px] font-extrabold uppercase text-slate-400 dark:text-slate-500 block mb-0.5">Product Qty</span>
-                <span className="font-extrabold text-sm text-slate-900 dark:text-white">
-                  {fmtQty(selectedOrder?.main?.product_qty)} {selectedOrder?.main?.uom || ''}
-                </span>
-              </div>
-              <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
-                <span className="text-[10px] font-extrabold uppercase text-slate-400 dark:text-slate-500 block mb-0.5">Scheduled Qty</span>
-                <span className="font-extrabold text-sm text-sky-600 dark:text-sky-400">
-                  {fmtQty(selectedOrder?.main?.schedule_qty)} {selectedOrder?.main?.uom || ''}
-                </span>
-              </div>
-              <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
-                <span className="text-[10px] font-extrabold uppercase text-slate-400 dark:text-slate-500 block mb-0.5">Shipment Qty</span>
-                <span className="font-extrabold text-sm text-amber-600 dark:text-amber-400">
-                  {fmtQty(selectedOrder?.main?.shipment_qty)} {selectedOrder?.main?.uom || ''}
-                </span>
-              </div>
-              <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
-                <span className="text-[10px] font-extrabold uppercase text-slate-400 dark:text-slate-500 block mb-0.5">Balance Qty</span>
-                <span className="font-extrabold text-sm text-rose-600 dark:text-rose-400">
-                  {fmtQty(selectedOrder?.main?.balance_qty)} {selectedOrder?.main?.uom || ''}
-                </span>
-              </div>
-            </div>
+            return (
+              <>
+                <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                  <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between gap-2.5 pr-6">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/60 flex items-center justify-center shrink-0">
+                        <FileCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                      </div>
+                      <div>
+                        <span className="text-base font-extrabold text-slate-900 dark:text-white">
+                          Supplier Open Order Details ({suppPoNo})
+                        </span>
+                        <p className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                          Comprehensive supplier PO status, quantity metrics, and item breakdown
+                        </p>
+                      </div>
+                    </div>
+                    {renderOrderStatusBadge(m.order_status)}
+                  </DialogTitle>
+                </DialogHeader>
 
-            {/* Main Information Card */}
-            <div className="bg-slate-50/70 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200/70 dark:border-slate-700/70 space-y-3">
-              <h4 className="font-extrabold text-slate-900 dark:text-white text-xs uppercase tracking-wider">Main Information</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-slate-600 dark:text-slate-300">
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">PO No &amp; Date</span>
-                  <strong className="text-slate-900 dark:text-white font-bold">{selectedOrder?.main?.po_no || '-'}</strong>
-                  {selectedOrder?.main?.po_date && <span className="block text-[10px] text-slate-400 font-mono">{selectedOrder.main.po_date}</span>}
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block mb-1">Status</span>
-                  {renderOrderStatusBadge(selectedOrder?.main?.order_status)}
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Business Type</span>
-                  <strong className="text-slate-900 dark:text-white font-bold uppercase">{selectedOrder?.main?.business_type || '-'}</strong>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Supplier</span>
-                  <strong className="text-slate-900 dark:text-white font-semibold text-xs">
-                    {cleanName(selectedOrder?.main?.supplier_name)}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Customer</span>
-                  <strong className="text-slate-900 dark:text-white font-semibold text-xs">
-                    {cleanName(selectedOrder?.main?.customer_name)}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Product / Item</span>
-                  <strong className="text-slate-900 dark:text-white font-semibold text-xs">
-                    {selectedOrder?.main?.product || '-'}
-                  </strong>
-                  {selectedOrder?.main?.items && <span className="block text-[10px] text-indigo-600 dark:text-indigo-400 font-mono">Item: {selectedOrder.main.items}</span>}
-                </div>
-              </div>
-            </div>
+                <div className="flex flex-col gap-4 py-3 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+                      <span className="text-[10px] font-extrabold uppercase text-slate-400 dark:text-slate-500 block mb-0.5">Order Qty</span>
+                      <span className="font-extrabold text-sm text-slate-900 dark:text-white">
+                        {fmtQty(m.product_qty)} {uomLabel}
+                      </span>
+                    </div>
+                    <div className="bg-sky-50/60 dark:bg-sky-950/30 p-3 rounded-xl border border-sky-200/70 dark:border-sky-800/60">
+                      <span className="text-[10px] font-extrabold uppercase text-sky-600/80 dark:text-sky-400 block mb-0.5">Schedule Qty</span>
+                      <span className="font-extrabold text-sm text-sky-700 dark:text-sky-300">
+                        {fmtQty(m.schedule_qty)} {uomLabel}
+                      </span>
+                    </div>
+                    <div className="bg-amber-50/60 dark:bg-amber-950/30 p-3 rounded-xl border border-amber-200/70 dark:border-amber-800/60">
+                      <span className="text-[10px] font-extrabold uppercase text-amber-600/80 dark:text-amber-400 block mb-0.5">Shipment Qty</span>
+                      <span className="font-extrabold text-sm text-amber-700 dark:text-amber-300">
+                        {fmtQty(m.shipment_qty)} {uomLabel}
+                      </span>
+                    </div>
+                    <div className="bg-emerald-50/60 dark:bg-emerald-950/30 p-3 rounded-xl border border-emerald-200/70 dark:border-emerald-800/60">
+                      <span className="text-[10px] font-extrabold uppercase text-emerald-600/80 dark:text-emerald-400 block mb-0.5">Invoice Qty</span>
+                      <span className="font-extrabold text-sm text-emerald-700 dark:text-emerald-300">
+                        {fmtQty(m.invoice_qty)} {uomLabel}
+                      </span>
+                    </div>
+                    <div className="bg-rose-50/60 dark:bg-rose-950/30 p-3 rounded-xl border border-rose-200/70 dark:border-rose-800/60">
+                      <span className="text-[10px] font-extrabold uppercase text-rose-600/80 dark:text-rose-400 block mb-0.5">Balance Qty</span>
+                      <span className="font-extrabold text-sm text-rose-600 dark:text-rose-400">
+                        {fmtQty(m.balance_qty)} {uomLabel}
+                      </span>
+                    </div>
+                  </div>
 
-            {/* Sub PO Purchase Order Breakdown Card */}
-            {selectedOrder?.sub?.po && (
-              <div className="bg-slate-50/70 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200/70 dark:border-slate-700/70 space-y-3">
-                <h4 className="font-extrabold text-slate-900 dark:text-white text-xs uppercase tracking-wider">Purchase Order Breakdown</h4>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-slate-600 dark:text-slate-300">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Ordered Qty</span>
-                    <strong className="text-slate-900 dark:text-white">{fmtQty(selectedOrder.sub.po.ordered_qty)} {selectedOrder.sub.po.uom || selectedOrder?.main?.uom}</strong>
+                  <div className="bg-slate-50/70 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200/70 dark:border-slate-700/70 space-y-3">
+                    <h4 className="font-extrabold text-slate-900 dark:text-white text-xs uppercase tracking-wider">Main Information</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-slate-600 dark:text-slate-300">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Supplier PO No &amp; Date</span>
+                        <strong className="text-indigo-700 dark:text-indigo-300 font-mono font-bold">{suppPoNo}</strong>
+                        {m.po_date && <span className="block text-[10px] text-slate-400 font-mono">{m.po_date}</span>}
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Customer PO No</span>
+                        <strong className="text-slate-900 dark:text-white font-bold">{custPoNo}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Sales Order No</span>
+                        <strong className="text-slate-900 dark:text-white font-mono">{m.sales_order_no || '-'}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Business Type</span>
+                        <strong className="text-slate-900 dark:text-white font-bold uppercase">{m.business_type || '-'}</strong>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Supplier</span>
+                        <strong className="text-slate-900 dark:text-white font-semibold text-xs">
+                          {cleanName(m.supplier_name)}
+                        </strong>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Customer</span>
+                        <strong className="text-slate-900 dark:text-white font-semibold text-xs">
+                          {cleanName(m.customer_name)}
+                        </strong>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Unit Price</span>
-                    <strong className="text-slate-900 dark:text-white">${fmtAmt(selectedOrder.sub.po.unit_price)}</strong>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Total Value</span>
-                    <strong className="text-indigo-600 dark:text-indigo-400 font-extrabold">${fmtAmt(selectedOrder.sub.po.total_value)}</strong>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">UOM</span>
-                    <strong className="text-slate-900 dark:text-white font-mono">{selectedOrder.sub.po.uom || selectedOrder?.main?.uom || 'KGS'}</strong>
+
+                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 overflow-hidden">
+                    <div className="px-4 py-2.5 bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between">
+                      <h4 className="font-extrabold text-slate-900 dark:text-white text-xs uppercase tracking-wider">Item Details</h4>
+                    </div>
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-700">
+                          <th className="py-2.5 px-3 w-10 text-center">#</th>
+                          <th className="py-2.5 px-3">Item Description</th>
+                          <th className="py-2.5 px-3 w-28">Item Code</th>
+                          <th className="py-2.5 px-3 w-24 text-right">Qty</th>
+                          <th className="py-2.5 px-3 w-20 text-center">UOM</th>
+                          <th className="py-2.5 px-3 w-24 text-right">Price</th>
+                          <th className="py-2.5 px-3 w-28 text-right">Total Value</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr className="border-b last:border-b-0 border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="py-3 px-3 text-center font-mono text-slate-400">1</td>
+                          <td className="py-3 px-3 font-semibold text-slate-900 dark:text-white leading-relaxed">
+                            {m.product || '-'}
+                          </td>
+                          <td className="py-3 px-3 font-mono text-[11px] text-indigo-600 dark:text-indigo-400">
+                            {m.items || '-'}
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                            {fmtQty(s.po?.ordered_qty ?? m.product_qty)}
+                          </td>
+                          <td className="py-3 px-3 text-center">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold border border-indigo-200/70 dark:border-indigo-800">
+                              {uomLabel || 'Mtrs'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
+                            ${fmtAmt(s.po?.unit_price ?? 0)}
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono font-extrabold text-indigo-600 dark:text-indigo-400">
+                            ${fmtAmt(s.po?.total_value ?? 0)}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
+              </>
+            );
+          })()}
 
           <DialogFooter className="border-t border-slate-100 dark:border-slate-800 pt-3">
             <Button

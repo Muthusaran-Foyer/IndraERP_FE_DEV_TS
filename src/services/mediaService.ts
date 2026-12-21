@@ -24,8 +24,28 @@ const BLOCKED_EXTENSIONS = [
 ];
 const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
 
+export interface MediaAssetItem {
+  id: string;
+  media_type: string;
+  category: string;
+  file_type?: string;
+  original_name: string;
+  stored_name?: string;
+  url: string;
+  thumbnail?: string | null;
+  mime_type?: string;
+  extension?: string;
+  size: number;
+  description?: string;
+  uploaded_by_username?: string;
+  created_at?: string;
+}
+
+export const buildAttachmentCategory = (entityType: string, entityId: string | number) =>
+  `${entityType}_${entityId}`;
+
 export const mediaService = {
-  uploadFile: async (file: File): Promise<MediaUploadResponseData> => {
+  uploadFile: async (file: File, category = 'general', description = ''): Promise<MediaUploadResponseData> => {
     if (!file) {
       throw new Error('No file provided for upload.');
     }
@@ -43,51 +63,50 @@ export const mediaService = {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('media', file);
+    formData.append('category', category);
+    if (description) formData.append('description', description);
 
     try {
-      const response = await apiClient.upload<MediaUploadResponse | MediaUploadResponseData>('/media/upload', formData);
-      
-      // Unwrap response if formatted with standard wrapper structure
+      const response = await apiClient.upload<MediaUploadResponse | MediaUploadResponseData>('/api/media/upload/', formData);
       if ('data' in response && response.data) {
         return response.data;
       }
       return response as MediaUploadResponseData;
     } catch (error) {
-      // Fallback try with trailing slash /media/upload/
       try {
         const response = await apiClient.upload<MediaUploadResponse | MediaUploadResponseData>('/media/upload/', formData);
         if ('data' in response && response.data) {
           return response.data;
         }
         return response as MediaUploadResponseData;
-      } catch (err) {
-        // Fallback try with /api/ prefix /api/media/upload/
-        try {
-          const response = await apiClient.upload<MediaUploadResponse | MediaUploadResponseData>('/api/media/upload/', formData);
-          if ('data' in response && response.data) {
-            return response.data;
-          }
-          return response as MediaUploadResponseData;
-        } catch {
-          throw error;
-        }
+      } catch {
+        throw error;
       }
     }
   },
 
+  listByCategory: async (category: string): Promise<MediaAssetItem[]> => {
+    if (!category) return [];
+    const res: any = await apiClient.get(`/api/media/?category=${encodeURIComponent(category)}&page_size=100`);
+    const raw = res?.data?.results ?? res?.results ?? res?.data ?? res;
+    return Array.isArray(raw) ? raw : [];
+  },
+
+  uploadPendingAttachments: async (entityType: string, entityId: string | number | undefined | null, files: File[]) => {
+    if (!entityId || !files || files.length === 0) return;
+    const category = buildAttachmentCategory(entityType, entityId);
+    await Promise.all(files.map((f) => mediaService.uploadFile(f, category)));
+  },
+
   deleteFile: async (id: string | number): Promise<any> => {
     try {
-      return await apiClient.delete(`/media/${id}/`);
+      return await apiClient.delete(`/api/media/${id}/`);
     } catch {
       try {
-        return await apiClient.delete(`/media/delete/${id}/`);
-      } catch {
-        try {
-          return await apiClient.delete(`/api/media/${id}/`);
-        } catch (err) {
-          console.error(`Failed to delete media ${id}:`, err);
-          throw err;
-        }
+        return await apiClient.delete(`/media/${id}/`);
+      } catch (err) {
+        console.error(`Failed to delete media ${id}:`, err);
+        throw err;
       }
     }
   },

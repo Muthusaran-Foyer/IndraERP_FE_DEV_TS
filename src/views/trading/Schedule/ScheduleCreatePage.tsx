@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { dropdownService } from '@/services/dropdownService';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { mediaService } from '@/services/mediaService';
 import { useNavigate, NavLink, useParams, useLocation } from 'react-router-dom';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -121,6 +123,7 @@ export default function TradingScheduleCreatePage() {
   const location = useLocation();
   const { orderData, orderSummary } = location.state || {};
   const isEdit = !!id;
+  const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const queryClient = useQueryClient();
   const { primaryColor } = useStore();
 
@@ -724,7 +727,14 @@ export default function TradingScheduleCreatePage() {
           approvalstatus: "APPROVED"
         };
       });
-      return tradingScheduleService.createSchedule(payloads);
+      const createdRes: any = await tradingScheduleService.createSchedule(payloads);
+      const createdId = Array.isArray(createdRes)
+        ? createdRes[0]?.id
+        : (createdRes?.id ?? createdRes?.data?.id ?? (Array.isArray(createdRes?.data) ? createdRes.data[0]?.id : undefined));
+      if (createdId && pendingAttachments.length > 0) {
+        await mediaService.uploadPendingAttachments('trading_schedule', createdId, pendingAttachments);
+      }
+      return createdRes;
     },
     onSuccess: async (_, variables) => {
       if (variables.orderNo) {
@@ -1332,6 +1342,14 @@ export default function TradingScheduleCreatePage() {
             </div>
           </CardContent>
         </Card>
+
+        <EntityAttachments
+          entityType="trading_schedule"
+          entityId={isEdit ? id : undefined}
+          pendingFiles={pendingAttachments}
+          onPendingFilesChange={setPendingAttachments}
+          title="Schedule Attachments"
+        />
       </form>
     </div>
   );

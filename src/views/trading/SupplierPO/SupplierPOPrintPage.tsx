@@ -304,8 +304,12 @@ export default function SupplierPOPrintPage() {
         const resolvedProduct = productsList.find((p: any) => p.id === pId || String(p.id) === String(pId));
 
         const productName = isObj
-          ? productId.p_name
+          ? (productId.p_name || resolvedProduct?.p_name || "")
           : (resolvedProduct?.p_name || resolvedProduct?.name || "");
+
+        const prodDescription = isObj
+          ? (productId.p_description || resolvedProduct?.p_description || "")
+          : (resolvedProduct?.p_description || "");
 
         const articleNo = item.pd_article_no || (isObj ? productId.p_code : (resolvedProduct?.p_code || resolvedProduct?.code || ""));
 
@@ -328,9 +332,16 @@ export default function SupplierPOPrintPage() {
           ? Number(item.pd_total_amount)
           : (item.total !== undefined && !isNaN(Number(item.total)) && Number(item.total) > 0 ? Number(item.total) : calculatedTotal);
 
-        const descLine = item.supplier_des || productName || articleNo || "";
         const designDetail = item.design_detail || item.pd_design_detail || "";
         const extraRemarks = item.pd_remarks || item.remarks || "";
+        const descLine = [
+          productName || item.supplier_des || articleNo,
+          prodDescription,
+          designDetail,
+        ]
+          .map((s) => String(s || "").trim())
+          .filter(Boolean)
+          .join(" - ");
 
         return {
           no: idx + 1,
@@ -618,16 +629,11 @@ export default function SupplierPOPrintPage() {
                             {product.quantity} {product.uom || "Mtrs"}
                           </td>
                           <td className="border border-[#9da6ad] p-[6px] px-[8px] align-top text-left leading-[16px] break-words whitespace-normal overflow-hidden text-[rgb(97,111,119)]">
-                            <div className="font-semibold text-[rgb(97,111,119)] mb-[4px] leading-[17px] break-words">
+                            <div className="font-semibold text-[rgb(97,111,119)] leading-[17px] break-words">
                               {product.description}
                             </div>
-                            {product.designDetail && (
-                              <div className="text-[10.5px] font-medium text-[rgb(97,111,119)] mb-[3px] leading-[15px] break-words">
-                                {product.designDetail}
-                              </div>
-                            )}
                             {product.remarks && (
-                              <div className="text-[10.5px] font-medium text-[rgb(97,111,119)] leading-[15px] break-words">
+                              <div className="text-[10.5px] font-medium text-[rgb(97,111,119)] mt-[3px] leading-[15px] break-words">
                                 {product.remarks}
                               </div>
                             )}

@@ -432,7 +432,7 @@ export default function ComplaintEditPage() {
 
       for (const file of fileList) {
         try {
-          const mediaData = await mediaService.uploadFile(file);
+          const mediaData = await mediaService.uploadFile(file, 'complaints');
           uploadedAttachments.push({
             id: mediaData.id || `uploaded-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
             file_name: file.name,
@@ -990,22 +990,26 @@ export default function ComplaintEditPage() {
                   Attached Files ({attachments.length})
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {attachments.map((att) => (
+                  {attachments.map((att: any) => (
                     <div
                       key={att.id}
                       className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                     >
                       <div className="flex items-center gap-3 overflow-hidden">
-                        {att.file_type?.startsWith('image/') ? (
+                        {(att.mime_type || att.file_type)?.startsWith('image/') || att.media_type === 'IMAGE' ? (
                           <FileImage className="w-5 h-5 text-blue-500 shrink-0" />
                         ) : (
                           <FileText className="w-5 h-5 text-rose-500 shrink-0" />
                         )}
                         <div className="truncate">
                           <p className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
-                            {att.file_name || att.file || 'Attached file'}
+                            {att.original_name || att.file_name || att.file || 'Attached file'}
                           </p>
-                          <span className="text-[10px] text-slate-400">{att.size || 'Attachment'}</span>
+                          <span className="text-[10px] text-slate-400">
+                            {typeof att.size === 'number'
+                              ? (att.size < 1024 * 1024 ? `${(att.size / 1024).toFixed(1)} KB` : `${(att.size / (1024 * 1024)).toFixed(2)} MB`)
+                              : (att.size || 'Attachment')}
+                          </span>
                         </div>
                       </div>
 

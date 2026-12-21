@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -412,6 +413,13 @@ export default function StorePurchaseOrderOverviewPage() {
                         </div>
                       </div>
                     )}
+
+                    <EntityAttachments
+                      entityType="store_supplier_po"
+                      entityId={order?.id || id}
+                      readOnly
+                      title="Supplier PO Attachments"
+                    />
                   </div>
                 </div>
               )}

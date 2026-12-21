@@ -1,6 +1,7 @@
 import { AuditLogViewer } from '@/components/ui/AuditLogViewer';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, NavLink } from 'react-router-dom';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -716,6 +717,13 @@ export default function TradingCustomerOrderOverviewPage() {
                           </p>
                         </div>
                       )}
+
+                      <EntityAttachments
+                        entityType="trading_customer_order"
+                        entityId={realOrderId || id}
+                        readOnly
+                        title="Order Attachments"
+                      />
                     </div>
                   </div>
                 )}

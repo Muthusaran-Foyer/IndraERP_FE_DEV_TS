@@ -6,6 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
 import { useAuthStore, getLoggedInUserId, resolveCreatedBy } from '@/store/useAuthStore';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { mediaService } from '@/services/mediaService';
 import {
   Plus,
   Trash2,
@@ -162,6 +164,7 @@ export default function StoreOrderCreatePage() {
   const queryClient = useQueryClient();
   const { primaryColor } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const { data: dropdownsData } = useDropdownsQuery();
 
   const blockNegativeKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -250,6 +253,55 @@ export default function StoreOrderCreatePage() {
     const prodRes = dropdownsData?.prodRes;
     return Array.isArray(prodRes) ? prodRes : prodRes?.data || [];
   }, [dropdownsData?.prodRes]);
+
+  const { data: uomData } = useQuery({
+    queryKey: ['uoms'],
+    queryFn: () => dropdownService.getUomDropdown(),
+    staleTime: 1000 * 60 * 5,
+  });
+
+  const uomsList = React.useMemo(() => {
+    return Array.isArray(uomData) ? uomData : (Array.isArray((uomData as any)?.data) ? (uomData as any).data : ((uomData as any)?.results || []));
+  }, [uomData]);
+
+  const resolveUomLabel = (rawUom: any, prod?: any): string => {
+    if (rawUom && typeof rawUom === 'object') {
+      const name = rawUom.uom_name || rawUom.name || rawUom.label || rawUom.uom_code;
+      if (name) return String(name);
+    }
+    const rawStr = rawUom !== undefined && rawUom !== null ? String(rawUom).trim() : '';
+    if (rawStr) {
+      const match = uomsList.find((u: any) => String(u.id) === rawStr || String(u.value) === rawStr);
+      if (match) return match.uom_name || match.name || match.label || match.uom_code || rawStr;
+      if (isNaN(Number(rawStr))) return rawStr;
+    }
+    if (prod?.p_uom && typeof prod.p_uom === 'object') {
+      return String(prod.p_uom.uom_name || prod.p_uom.name || prod.p_uom.label || '');
+    }
+    if (prod?.p_uom !== undefined && prod?.p_uom !== null && prod?.p_uom !== '') {
+      const pStr = String(prod.p_uom).trim();
+      const match = uomsList.find((u: any) => String(u.id) === pStr || String(u.value) === pStr);
+      if (match) return match.uom_name || match.name || match.label || match.uom_code || pStr;
+      if (isNaN(Number(pStr))) return pStr;
+    }
+    return rawStr || prod?.p_packing_quantity_uom || '';
+  };
+
+  const getProductPackingUom = (prod: any): string => {
+    if (!prod) return '';
+    if (prod.p_packing_type && typeof prod.p_packing_type === 'object') {
+      return String(prod.p_packing_type.name || prod.p_packing_type.uom_name || '');
+    }
+    const val =
+      prod.p_packing_type ||
+      prod.p_packing_quantity_uom ||
+      prod.p_packing_uom ||
+      prod.p_packing ||
+      prod.packing ||
+      prod.packing_uom ||
+      '';
+    return val !== undefined && val !== null ? String(val) : '';
+  };
 
   const paymentTermsList = React.useMemo(() => {
     const ptRes = dropdownsData?.ptRes;
@@ -610,8 +662,8 @@ export default function StoreOrderCreatePage() {
             return {
               id: item.id,
               productShortName: prodId,
-              uom: item.uom || 'PCS',
-              packingUom: item.packing || 'Pcs',
+              uom: resolveUomLabel(item.uom, matchedProd) || 'PCS',
+              packingUom: item.packing_uom || item.packing || getProductPackingUom(matchedProd) || 'Pcs',
               price: Number(item.price || item.selling_price || 0),
               quantity: Number(item.quantity || 1),
               discount: Number(item.discount_per || item.discount || 0),
@@ -640,24 +692,63 @@ export default function StoreOrderCreatePage() {
             paymentTerms: String(ptId ?? ''),
             discount: Number(ord.so_discount || 0),
             remarks: ord.so_remarks || '',
-            items: items.map((item: any) => ({
-              id: item.id,
-              productShortName: String(item.product_id?.id || item.product_id || item.productShortName || ''),
-              uom: item.uom || 'PCS',
-              packingUom: item.packing || 'Pcs',
-              price: Number(item.price || item.selling_price || 0),
-              quantity: Number(item.quantity || 1),
-              discount: Number(item.discount_per || item.discount || 0),
-              description: item.order_description || item.description || '',
-              remarks: item.customer_des || item.remarks || '',
-              design: item.design_detail || item.design || '',
-              specification: item.qs_standard && typeof item.qs_standard === 'object' && item.qs_standard.qs_standard ? (() => { try { return JSON.parse(item.qs_standard.qs_standard); } catch { return []; } })() : (item.specification || [])
-            }))
+            items: items.map((item: any) => {
+              const pId = String(item.product_id?.id || item.product_id || item.productShortName || '');
+              const mProd = products.find(p => String(p.id) === pId || p.p_article_no === pId || p.p_name === pId);
+              return {
+                id: item.id,
+                productShortName: pId,
+                uom: resolveUomLabel(item.uom, mProd) || 'PCS',
+                packingUom: item.packing_uom || item.packing || getProductPackingUom(mProd) || 'Pcs',
+                price: Number(item.price || item.selling_price || 0),
+                quantity: Number(item.quantity || 1),
+                discount: Number(item.discount_per || item.discount || 0),
+                description: item.order_description || item.description || '',
+                remarks: item.customer_des || item.remarks || '',
+                design: item.design_detail || item.design || '',
+                specification: item.qs_standard && typeof item.qs_standard === 'object' && item.qs_standard.qs_standard ? (() => { try { return JSON.parse(item.qs_standard.qs_standard); } catch { return []; } })() : (item.specification || [])
+              };
+            })
           };
         }
       }
     }
   }, [orderRes, isEdit, setValue, companies, salesPersons, products]);
+
+  React.useEffect(() => {
+    if (!uomsList || uomsList.length === 0) return;
+    const currentItems = watch('items') || [];
+    currentItems.forEach((it: any, idx: number) => {
+      const rawStr = it?.uom !== undefined && it?.uom !== null ? String(it.uom).trim() : '';
+      if (rawStr && !isNaN(Number(rawStr))) {
+        const match = uomsList.find((u: any) => String(u.id) === rawStr || String(u.value) === rawStr);
+        if (match) {
+          const resolved = match.uom_name || match.name || match.label || match.uom_code || rawStr;
+          setValue(`items.${idx}.uom` as any, resolved);
+          if (initialValuesRef.current?.items?.[idx]) {
+            initialValuesRef.current.items[idx].uom = resolved;
+          }
+        }
+      }
+    });
+  }, [uomsList]);
+
+  React.useEffect(() => {
+    if (!products || products.length === 0) return;
+    const currentItems = watch('items') || [];
+    currentItems.forEach((it: any, idx: number) => {
+      if ((!it?.packingUom || it.packingUom === 'Pcs') && it?.productShortName) {
+        const matchedProd = products.find(p => String(p.id) === String(it.productShortName) || p.p_article_no === it.productShortName || p.p_name === it.productShortName);
+        const fallbackPacking = getProductPackingUom(matchedProd);
+        if (fallbackPacking) {
+          setValue(`items.${idx}.packingUom` as any, fallbackPacking);
+          if (initialValuesRef.current?.items?.[idx]) {
+            initialValuesRef.current.items[idx].packingUom = fallbackPacking;
+          }
+        }
+      }
+    });
+  }, [products]);
 
   // Pre-fill when navigating from Customer Offer
   const { data: custOfferRes } = useQuery({
@@ -974,6 +1065,10 @@ export default function StoreOrderCreatePage() {
   const createMutation = useMutation({
     mutationFn: async (payload: any) => {
       const res = await storeOrderService.create(payload);
+      const createdId = (res as any)?.id ?? (res as any)?.data?.id ?? (res as any)?.data?.data?.id;
+      if (createdId && pendingAttachments.length > 0) {
+        await mediaService.uploadPendingAttachments('store_customer_order', createdId, pendingAttachments);
+      }
       if (supplierOfferIdParam && Number(supplierOfferIdParam) > 0) {
         try {
           await storeSupplierOfferService.patch(Number(supplierOfferIdParam), {
@@ -1026,31 +1121,14 @@ export default function StoreOrderCreatePage() {
 
   const onSubmit = async (data: FormValues) => {
     try {
-      // Validate all numeric fields to prevent negative values and prevent duplicate products
+      // Validate all numeric fields to prevent negative values
       if (data.discount !== undefined && Number(data.discount) < 0) {
         toast.error('Overall discount cannot be negative');
         return;
       }
 
-      const seenProductIds = new Set<string>();
       for (let i = 0; i < (data.items || []).length; i++) {
         const it = data.items[i];
-        if (it.productShortName) {
-          const pVal = String(it.productShortName).trim().toLowerCase();
-          if (seenProductIds.has(pVal)) {
-            const prodObj = products.find(p => String(p.id).toLowerCase() === pVal || String(p.p_article_no || '').toLowerCase() === pVal || String(p.p_name || '').toLowerCase() === pVal);
-            const pName = prodObj?.p_name || prodObj?.name || it.productShortName || `Product #${pVal}`;
-            toast.error(`Duplicate product "${pName}" selected in row ${i + 1}. Each row must have a unique product.`);
-            return;
-          }
-          seenProductIds.add(pVal);
-          const matchedProd = products.find(p => String(p.id).toLowerCase() === pVal || String(p.p_article_no || '').toLowerCase() === pVal || String(p.p_name || '').toLowerCase() === pVal);
-          if (matchedProd) {
-            seenProductIds.add(String(matchedProd.id).toLowerCase());
-            if (matchedProd.p_article_no) seenProductIds.add(String(matchedProd.p_article_no).toLowerCase());
-            if (matchedProd.p_name) seenProductIds.add(String(matchedProd.p_name).toLowerCase());
-          }
-        }
         if (Number(it.price) < 0) {
           toast.error(`Row ${i + 1}: Price cannot be negative`);
           return;
@@ -1094,17 +1172,10 @@ export default function StoreOrderCreatePage() {
       }
 
       if (isEdit && id) {
-        const ord = orderRes?.data || orderRes;
-        const isApproved = (ord?.approvalstatus && String(ord.approvalstatus).toUpperCase() === 'APPROVED') ||
-          String(ord?.approvalstatus) === '1' ||
-          [1, 2].includes(Number(ord?.so_approval));
-        const dataChanged = !initialValuesRef.current || hasOrderDataChanged(data, initialValuesRef.current);
-        if (dataChanged || isApproved) {
-          setPendingSubmitData(data);
-          setReasonError('');
-          setIsAmendmentModalOpen(true);
-          return;
-        }
+        setPendingSubmitData(data);
+        setReasonError('');
+        setIsAmendmentModalOpen(true);
+        return;
       }
 
       await executeSubmit(data);
@@ -1712,7 +1783,9 @@ export default function StoreOrderCreatePage() {
                               setValue(`items.${index}.productShortName`, val);
                               const prod = products.find(p => String(p.id) === val || p.p_article_no === val || p.p_name === val);
                               if (prod) {
-                                setValue(`items.${index}.uom`, prod.p_uom?.name || prod.p_packing_quantity_uom || 'PCS');
+                                setValue(`items.${index}.uom`, resolveUomLabel(prod.p_uom, prod) || 'PCS');
+                                const prodPack = getProductPackingUom(prod);
+                                if (prodPack) setValue(`items.${index}.packingUom`, prodPack);
                                 setValue(`items.${index}.description`, prod.p_description || prod.p_name || '');
                                 if (prod.p_base_price) setValue(`items.${index}.price`, Number(prod.p_base_price));
                                 let productSpecs = getSpecsFromProduct(prod);
@@ -1867,7 +1940,7 @@ export default function StoreOrderCreatePage() {
                                     setSpecModalOpen(true);
                                   }}
                                 >
-                                  <Plus className="h-3.5 w-3.5 text-indigo-600" /> + Add Specs
+                                  <Plus className="h-3.5 w-3.5 text-indigo-600" /> Add Specs
                                 </Button>
                               );
                             }
@@ -1946,6 +2019,14 @@ export default function StoreOrderCreatePage() {
             </div>
           </CardContent>
         </Card>
+
+        <EntityAttachments
+          entityType="store_customer_order"
+          entityId={isEdit ? id : undefined}
+          pendingFiles={pendingAttachments}
+          onPendingFilesChange={setPendingAttachments}
+          title="Order Attachments"
+        />
       </form>
 
       {/* Specifications Modal */}

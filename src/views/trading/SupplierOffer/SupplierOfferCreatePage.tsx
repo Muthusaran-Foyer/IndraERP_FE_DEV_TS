@@ -1321,7 +1321,7 @@ export default function TradingSupplierOfferCreatePage() {
 
             {/* Desktop View (md+) */}
             <div className="hidden md:block overflow-x-auto">
-              <Table className="table-fixed w-full min-w-[900px]">
+              <Table className="table-fixed w-full min-w-[1320px]">
                 <TableHeader>
                   <TableRow className="bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 border-b-slate-200">
                     <TableHead className="w-16 px-4 py-3 text-xs font-semibold text-slate-600 text-center border-r border-slate-200">Sl.</TableHead>

@@ -1,5 +1,6 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { companyMasterService } from '@/services/config/companyMasterService';
 import {
   Search,
@@ -20,8 +21,17 @@ import {
   Clock,
   Edit,
   ArrowLeft,
-  Paperclip
+  Paperclip,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import AccountAttachmentsPanel from './AccountAttachmentsPanel';
 import { useNavigate, NavLink, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -59,14 +69,35 @@ import {
 
 // --- Mock Data ---
 
+const BusinessTypeBadge = ({ type }: { type?: string }) => {
+  const label = (type || '').toLowerCase() === 'store' ? 'Store' : (type ? 'Trading' : '-');
+  if (label === '-') return <span>-</span>;
+  const cls =
+    label === 'Store'
+      ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/30 dark:text-violet-300 dark:border-violet-800'
+      : 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/30 dark:text-sky-300 dark:border-sky-800';
+  return (
+    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${cls}`}>
+      {label}
+    </span>
+  );
+};
+
 const StatusBadge = ({ status }: { status: string }) => {
+  const s = (status || '').toLowerCase();
   let bg = "bg-slate-100 text-slate-700 border-slate-200";
-  if (status === "Confirmed" || status === "Paid" || status === "Delivered") bg = "bg-emerald-50 text-emerald-600 border-emerald-200";
-  if (status === "Shipped" || status === "In Transit") bg = "bg-blue-50 text-blue-600 border-blue-200";
-  if (status === "Part Paid") bg = "bg-amber-50 text-amber-600 border-amber-200";
+  if (["confirmed", "paid", "delivered", "approved", "auto approved", "invoiced"].includes(s)) {
+    bg = "bg-emerald-50 text-emerald-700 border-emerald-200";
+  } else if (["shipped", "in transit", "dispatched", "scheduled"].includes(s)) {
+    bg = "bg-blue-50 text-blue-700 border-blue-200";
+  } else if (["part paid", "partially paid", "pending", "unpaid"].includes(s)) {
+    bg = "bg-amber-50 text-amber-700 border-amber-200";
+  } else if (["cancelled", "rejected"].includes(s)) {
+    bg = "bg-rose-50 text-rose-700 border-rose-200";
+  }
 
   return (
-    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${bg}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${bg}`}>
       {status}
     </span>
   );
@@ -86,27 +117,170 @@ const normalizeTrendData = (rawTrend: any): any[] => {
   return [];
 };
 
-function CustomerOverviewContent({ account, hideHeader, overviewDetails, overviewFinancials, overviewInteractions }: { account: any, hideHeader?: boolean, overviewDetails?: any, overviewFinancials?: any, overviewInteractions?: any }) {
+function CustomerOverviewContent({ account, hideHeader, overviewDetails, overviewFinancials, overviewInteractions, kpiPeriod = 'ytd', setKpiPeriod }: { account: any, hideHeader?: boolean, overviewDetails?: any, overviewFinancials?: any, overviewInteractions?: any, kpiPeriod?: string, setKpiPeriod?: (p: string) => void }) {
   const { primaryColor } = useStore();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [detailTab, setDetailTab] = React.useState<'order' | 'shipments' | 'invoice' | 'analytics' | 'attachments'>('order');
+  const [selectedKpiCurrency, setSelectedKpiCurrency] = React.useState<string>('ALL');
+  const [viewAllType, setViewAllType] = React.useState<'orders' | 'shipments' | 'invoices' | null>(null);
+  const [viewAllPage, setViewAllPage] = React.useState<number>(1);
+  const [viewAllSearch, setViewAllSearch] = React.useState<string>('');
+  const [isAddNoteOpen, setIsAddNoteOpen] = React.useState<boolean>(false);
+  const [noteContent, setNoteContent] = React.useState<string>('');
+  const [isSavingNote, setIsSavingNote] = React.useState<boolean>(false);
+
+  const customerIdNum = Number(account?.id || account?.com_id || 0);
+
+  const { data: viewAllResp, isFetching: isViewAllLoading } = useQuery({
+    queryKey: ['customerOverviewRecords', customerIdNum, viewAllType, viewAllPage, viewAllSearch],
+    queryFn: async () => {
+      if (!customerIdNum || !viewAllType) return null;
+      const res = await companyMasterService.getCustomerOverviewRecords({
+        customer_id: customerIdNum,
+        record_type: viewAllType,
+        page: viewAllPage,
+        page_size: 10,
+        search: viewAllSearch,
+      });
+      return res?.data || res;
+    },
+    enabled: !!customerIdNum && !!viewAllType,
+  });
+
+  const openViewAll = (type: 'orders' | 'shipments' | 'invoices') => {
+    setViewAllType(type);
+    setViewAllPage(1);
+    setViewAllSearch('');
+  };
 
   const details = overviewDetails?.data || overviewDetails;
   const financials = overviewFinancials?.data?.kpi_cards ? overviewFinancials.data : overviewFinancials?.data || overviewFinancials;
   const interactions = overviewInteractions?.data?.timeline ? overviewInteractions.data : overviewInteractions?.data || overviewInteractions;
 
-  const rawPie = financials?.kpi_cards?.payment_breakdown;
+  const payBreakdownByCurr = financials?.kpi_cards?.payment_breakdown_by_currency || {};
+  const activePayInfo =
+    selectedKpiCurrency !== 'ALL' && payBreakdownByCurr[selectedKpiCurrency]
+      ? payBreakdownByCurr[selectedKpiCurrency]
+      : financials?.payments_overview || null;
+
+  const activePayCurrCode = activePayInfo?.currency_code || financials?.kpi_cards?.outstanding_balance?.currency_code || 'INR';
+  const activePayCurrSym = activePayInfo?.currency_symbol || financials?.kpi_cards?.outstanding_balance?.currency_symbol;
+
+  const rawPie = activePayInfo?.breakdown || financials?.kpi_cards?.payment_breakdown;
   const pieData = Array.isArray(rawPie) && rawPie.length > 0 ? rawPie : [
     { name: 'Paid', value: 0, color: '#10b981' },
-    { name: 'Part Paid', value: 0, color: '#f59e0b' },
+    { name: 'Pending', value: 0, color: '#f59e0b' },
     { name: 'Overdue', value: 0, color: '#ef4444' }
   ];
-  const totalReceivablesVal = pieData.reduce((acc: number, curr: any) => acc + (Number(curr.value) || 0), 0);
-  const trendData = normalizeTrendData(financials?.business_trend);
+  const totalPieVal = pieData.reduce((acc: number, curr: any) => acc + (Number(curr.value) || 0), 0);
+  const totalReceivablesNum = activePayInfo?.total_receivables ?? financials?.kpi_cards?.outstanding_balance?.amount ?? 0;
+
+  const rawTrendObj = financials?.business_trend;
+  const activeTrendObj =
+    selectedKpiCurrency !== 'ALL' && rawTrendObj?.by_currency?.[selectedKpiCurrency]
+      ? rawTrendObj.by_currency[selectedKpiCurrency]
+      : rawTrendObj;
+  const trendData = normalizeTrendData(activeTrendObj);
+  const activeTrendCurrCode = activeTrendObj?.currency_code || activePayCurrCode;
+  const activeTrendCurrSym = activeTrendObj?.currency_symbol || activePayCurrSym;
+
+  const formatCompactChartVal = (val: number, code?: string, symbol?: string) => {
+    const sym = getCurrencySym(code, symbol);
+    const abs = Math.abs(val);
+    if (abs >= 1_000_000) return `${sym}${(val / 1_000_000).toFixed(1)}M`;
+    if (abs >= 1_000) return `${sym}${(val / 1_000).toFixed(0)}K`;
+    return `${sym}${val}`;
+  };
+
+  const handleSaveNote = async () => {
+    if (!customerIdNum || !noteContent.trim()) return;
+    setIsSavingNote(true);
+    try {
+      await companyMasterService.createCustomerOverviewNote({
+        customer_id: customerIdNum,
+        content: noteContent.trim(),
+      });
+      toast.success('Note added successfully');
+      setNoteContent('');
+      setIsAddNoteOpen(false);
+      await queryClient.invalidateQueries({ queryKey: ['accountOverviewInteractions'] });
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to add note');
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
+  const getCurrencySym = (code?: string, symbol?: string) => {
+    if (symbol && symbol.trim()) return symbol.trim();
+    const upper = String(code || 'INR').trim().toUpperCase();
+    if (upper === 'EUR' || upper === 'EURO') return '€';
+    if (upper === 'USD') return '$';
+    if (upper === 'GBP') return '£';
+    if (upper === 'INR') return '₹';
+    return upper;
+  };
+
+  const formatRowCurrency = (val: any, currencyCode?: string, currencySymbol?: string) => {
+    const sym = getCurrencySym(currencyCode, currencySymbol);
+    if (val === undefined || val === null || isNaN(Number(val))) return `${sym} 0.00`;
+    const upper = String(currencyCode || 'INR').trim().toUpperCase();
+    const locale = upper === 'INR' ? 'en-IN' : 'en-US';
+    return `${sym} ${Number(val).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
 
   const formatCurrency = (val: any) => {
     if (val === undefined || val === null || isNaN(Number(val))) return '₹ 0';
     return '₹ ' + Number(val).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  };
+
+  const currencyOptions = React.useMemo(() => {
+    const opts: Array<{ code: string; label: string; symbol?: string }> = [{ code: 'ALL', label: 'All Currencies' }];
+    const seen = new Set<string>(['ALL']);
+    const cards = [
+      financials?.kpi_cards?.total_orders,
+      financials?.kpi_cards?.shipments,
+      financials?.kpi_cards?.invoices,
+    ];
+    cards.forEach((card) => {
+      if (Array.isArray(card?.currency_breakdown)) {
+        card.currency_breakdown.forEach((cb: any) => {
+          const code = String(cb.currency || '').trim().toUpperCase();
+          if (!code || seen.has(code)) return;
+          seen.add(code);
+          const sym = getCurrencySym(code, cb.currency_symbol);
+          opts.push({ code, symbol: sym, label: `${code} (${sym})` });
+        });
+      }
+    });
+    return opts;
+  }, [financials]);
+
+  const getKpiDisplay = (kpiCard: any) => {
+    const breakdown: any[] = Array.isArray(kpiCard?.currency_breakdown) ? kpiCard.currency_breakdown : [];
+    if (selectedKpiCurrency !== 'ALL' && breakdown.length > 0) {
+      const matched = breakdown.find(
+        (cb) => String(cb.currency || '').toUpperCase() === selectedKpiCurrency.toUpperCase()
+      );
+      const sym = getCurrencySym(selectedKpiCurrency);
+      return {
+        count: matched ? (matched.order_count ?? matched.count ?? 0) : 0,
+        items: matched
+          ? [matched]
+          : [{ currency: selectedKpiCurrency, currency_symbol: sym, formatted_value: `${sym} 0`, order_count: 0 }],
+      };
+    }
+    if (breakdown.length > 0) {
+      return {
+        count: kpiCard?.count ?? 0,
+        items: breakdown,
+      };
+    }
+    return {
+      count: kpiCard?.count ?? 0,
+      items: [{ currency: 'INR', currency_symbol: '₹', formatted_value: formatCurrency(kpiCard?.amount), order_count: kpiCard?.count ?? 0 }],
+    };
   };
 
   const getTrendSpan = (trend: any) => {
@@ -195,129 +369,220 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
       )}
 
       {/* Customer Header Card */}
-      <div className="bg-white border dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm">
-        <div className="flex flex-col lg:flex-row gap-6">
+      <div className="bg-white border dark:bg-slate-900 dark:border-slate-800 rounded-xl p-3 sm:p-5 shadow-sm">
+        <div className="flex flex-col lg:flex-row gap-4 sm:gap-6">
 
-          <div className="flex items-start gap-5 lg:w-[35%]">
+          <div className="flex flex-col sm:flex-row items-start gap-4 sm:gap-5 lg:w-[38%]">
             {/* Logo */}
-            <div className="w-20 h-20 shrink-0 rounded-lg bg-white border flex flex-col items-center justify-center p-2 shadow-sm">
-              <div className="text-center font-bold text-blue-800 text-sm leading-tight max-w-full truncate">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-lg bg-white border flex flex-col items-center justify-center p-2 shadow-sm">
+              <div className="text-center font-bold text-blue-800 text-xs sm:text-sm leading-tight max-w-full truncate">
                 {details?.display_name || account?.com_displayname || 'Indra'}
               </div>
-              <div className="text-blue-600 text-xs">Textiles</div>
+              <div className="text-blue-600 text-[11px] sm:text-xs">Textiles</div>
             </div>
 
             {/* Main Info */}
-            <div className="space-y-1">
-              <div className="flex items-center gap-3">
-                <h1 className="text-xl font-bold text-slate-800 dark:text-white">{details?.name || account?.com_name || 'N/A'}</h1>
-                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold rounded">
+            <div className="space-y-1 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-base sm:text-xl font-bold text-slate-800 dark:text-white break-words">{details?.name || account?.com_name || 'N/A'}</h1>
+                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold rounded shrink-0">
                   {details?.status || 'Active'}
                 </span>
-                <span className="px-2 py-0.5 bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-bold rounded">
+                <span className="px-2 py-0.5 bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-bold rounded shrink-0">
                   Customer
                 </span>
               </div>
-              <p className="text-xs text-slate-500 font-medium pb-2">{details?.customer_type || account?.com_type || 'Textile Trading Company'}</p>
+              <p className="text-xs text-slate-500 font-medium pb-1.5">{details?.customer_type || account?.com_type || 'Textile Trading Company'}</p>
 
               <div className="space-y-1.5 text-xs text-slate-600 font-medium">
-                <div className="flex items-center gap-2"><MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" /> {details?.address || [account?.com_city, account?.com_state, account?.com_country === 101 ? 'India' : account?.com_country].filter(Boolean).join(', ') || 'N/A'}</div>
-                <div className="flex items-center gap-2"><Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" /> {details?.phone || account?.com_phone || 'N/A'}</div>
-                <div className="flex items-center gap-2 text-blue-600"><Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" /> {details?.email || account?.com_email || 'N/A'}</div>
-                <div className="flex items-center gap-2 text-blue-600"><Globe className="h-3.5 w-3.5 text-slate-400 shrink-0" /> {details?.website || account?.com_web || 'N/A'}</div>
+                <div className="flex items-start gap-2"><MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" /> <span className="break-words">{details?.address || [account?.com_city, account?.com_state, account?.com_country === 101 ? 'India' : account?.com_country].filter(Boolean).join(', ') || 'N/A'}</span></div>
+                <div className="flex items-center gap-2"><Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" /> <span className="break-all">{details?.phone || account?.com_phone || 'N/A'}</span></div>
+                <div className="flex items-center gap-2 text-blue-600"><Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" /> <span className="break-all">{details?.email || account?.com_email || 'N/A'}</span></div>
+                <div className="flex items-center gap-2 text-blue-600"><Globe className="h-3.5 w-3.5 text-slate-400 shrink-0" /> <span className="break-all">{details?.website || account?.com_web || 'N/A'}</span></div>
               </div>
             </div>
           </div>
 
           <div className="hidden lg:block w-px bg-slate-200 my-2"></div>
 
-          <div className="flex-1 flex gap-6 text-xs">
-            <div className="space-y-4">
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Customer Code</span><span className="font-medium">: {details?.customer_code || account?.com_code || 'N/A'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Customer Type</span><span className="font-medium">: {details?.customer_type || account?.com_type || 'Trading'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">GST No</span><span className="font-medium">: {details?.gst_no || account?.com_ustid || 'N/A'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">PAN No</span><span className="font-medium">: {details?.pan_no || account?.tax_no || 'N/A'}</span></div>
+          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6 text-xs border-t lg:border-t-0 pt-3 lg:pt-0">
+            <div className="space-y-2.5 sm:space-y-4">
+              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">Customer Code</span><span className="font-medium break-all">: {details?.customer_code || account?.com_code || 'N/A'}</span></div>
+              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">Customer Type</span><span className="font-medium break-words">: {details?.customer_type || account?.com_type || 'Trading'}</span></div>
+              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">GST No</span><span className="font-medium break-all">: {details?.gst_no || account?.com_ustid || 'N/A'}</span></div>
+              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">PAN No</span><span className="font-medium break-all">: {details?.pan_no || account?.tax_no || 'N/A'}</span></div>
             </div>
-            <div className="space-y-4">
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Primary Contact</span><span className="font-medium">: {details?.primary_contact || 'N/A'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Designation</span><span className="font-medium">: {details?.designation || 'N/A'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Phone</span><span className="font-medium">: {details?.phone || 'N/A'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Email</span><span className="font-medium text-blue-600">: {details?.email || 'N/A'}</span></div>
+            <div className="space-y-2.5 sm:space-y-4">
+              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">Primary Contact</span><span className="font-medium break-words">: {details?.primary_contact || 'N/A'}</span></div>
+              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">Designation</span><span className="font-medium break-words">: {details?.designation || 'N/A'}</span></div>
+              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">Phone</span><span className="font-medium break-all">: {details?.phone || 'N/A'}</span></div>
+              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">Email</span><span className="font-medium text-blue-600 break-all">: {details?.email || 'N/A'}</span></div>
             </div>
           </div>
 
         </div>
       </div>
 
-      {/* KPI Cards Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {/* Card 1: Total Orders */}
-        <div className="bg-white border p-3 rounded-xl shadow-sm flex flex-col gap-1.5 justify-center relative overflow-hidden h-25">
-          <div className="flex items-center gap-1.5 text-slate-600">
-            <FileText className="h-4 w-4 text-blue-500 p-0.5 border border-blue-200 bg-blue-50 rounded" />
-            <span className="text-[10px] font-bold uppercase tracking-tight">Total Orders (YTD)</span>
-          </div>
-          <div className="flex justify-between items-end">
-            <div className="flex flex-col">
-              <h3 className="text-lg font-bold leading-none">
-                {financials?.kpi_cards?.total_orders?.count ?? 0}
-              </h3>
-              <span className="text-[10px] text-slate-500 font-medium">
-                {financials?.kpi_cards?.total_orders?.amount !== undefined ? formatCurrency(financials.kpi_cards.total_orders.amount) : '₹ 0'}
-              </span>
+      {/* KPI Period & Currency Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          Key Metrics ({kpiPeriod === 'all' ? 'All Time' : kpiPeriod === 'ytd' ? `YTD ${new Date().getFullYear()}` : kpiPeriod})
+        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          {setKpiPeriod && (
+            <div className="flex items-center gap-2">
+              <label htmlFor="customer-kpi-period" className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Period:
+              </label>
+              <select
+                id="customer-kpi-period"
+                value={kpiPeriod}
+                onChange={(e) => setKpiPeriod(e.target.value)}
+                className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="ytd">YTD ({new Date().getFullYear()})</option>
+                {(Array.isArray(financials?.available_years) ? financials.available_years : [])
+                  .filter((yr: number) => Number(yr) !== new Date().getFullYear())
+                  .map((yr: number) => (
+                    <option key={yr} value={String(yr)}>
+                      {yr}
+                    </option>
+                  ))}
+                <option value="all">All Time</option>
+              </select>
             </div>
-            {financials?.kpi_cards?.total_orders?.trend !== undefined ? (
-              getTrendSpan(financials.kpi_cards.total_orders.trend)
-            ) : null}
+          )}
+          <div className="flex items-center gap-2">
+            <label htmlFor="customer-kpi-currency" className="text-xs font-medium text-slate-600 dark:text-slate-400">
+              Currency:
+            </label>
+            <select
+              id="customer-kpi-currency"
+              value={selectedKpiCurrency}
+              onChange={(e) => setSelectedKpiCurrency(e.target.value)}
+              className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              {currencyOptions.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
+      </div>
+
+      {/* KPI Cards Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {/* Card 1: Total Orders */}
+        {(() => {
+          const disp = getKpiDisplay(financials?.kpi_cards?.total_orders);
+          const periodSuffix = kpiPeriod === 'all' ? 'All Time' : kpiPeriod === 'ytd' ? 'YTD' : kpiPeriod;
+          return (
+            <div className="bg-white dark:bg-slate-900 dark:border-slate-800 border p-3.5 rounded-xl shadow-sm flex flex-col gap-2 justify-between relative min-h-[104px]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                  <FileText className="h-4 w-4 text-blue-500 p-0.5 border border-blue-200 bg-blue-50 rounded shrink-0" />
+                  <span className="text-[10px] font-bold uppercase tracking-tight">Total Orders ({periodSuffix})</span>
+                </div>
+                {financials?.kpi_cards?.total_orders?.trend !== undefined
+                  ? getTrendSpan(financials.kpi_cards.total_orders.trend)
+                  : null}
+              </div>
+              <div className="flex flex-col gap-1">
+                <h3 className="text-lg font-bold leading-none text-slate-900 dark:text-white">{disp.count}</h3>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  {disp.items.map((cb: any, idx: number) => (
+                    <span
+                      key={cb.currency || idx}
+                      className="inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      <span>{cb.formatted_value}</span>
+                      {selectedKpiCurrency === 'ALL' && disp.items.length > 1 && cb.order_count !== undefined && (
+                        <span className="text-[10px] text-slate-500">({cb.order_count})</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Card 2: Shipments */}
-        <div className="bg-white border p-3 rounded-xl shadow-sm flex flex-col gap-1.5 justify-center relative overflow-hidden h-25">
-          <div className="flex items-center gap-1.5 text-slate-600">
-            <Package className="h-4 w-4 text-amber-500 p-0.5 border border-amber-200 bg-amber-50 rounded" />
-            <span className="text-[10px] font-bold uppercase tracking-tight">Shipments (YTD)</span>
-          </div>
-          <div className="flex justify-between items-end">
-            <div className="flex flex-col">
-              <h3 className="text-lg font-bold leading-none">
-                {financials?.kpi_cards?.shipments?.count ?? 0}
-              </h3>
-              <span className="text-[10px] text-slate-500 font-medium">
-                {financials?.kpi_cards?.shipments?.amount !== undefined ? formatCurrency(financials.kpi_cards.shipments.amount) : '₹ 0'}
-              </span>
+        {(() => {
+          const disp = getKpiDisplay(financials?.kpi_cards?.shipments);
+          const periodSuffix = kpiPeriod === 'all' ? 'All Time' : kpiPeriod === 'ytd' ? 'YTD' : kpiPeriod;
+          return (
+            <div className="bg-white dark:bg-slate-900 dark:border-slate-800 border p-3.5 rounded-xl shadow-sm flex flex-col gap-2 justify-between relative min-h-[104px]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                  <Package className="h-4 w-4 text-amber-500 p-0.5 border border-amber-200 bg-amber-50 rounded shrink-0" />
+                  <span className="text-[10px] font-bold uppercase tracking-tight">Shipments ({periodSuffix})</span>
+                </div>
+                {financials?.kpi_cards?.shipments?.trend !== undefined
+                  ? getTrendSpan(financials.kpi_cards.shipments.trend)
+                  : null}
+              </div>
+              <div className="flex flex-col gap-1">
+                <h3 className="text-lg font-bold leading-none text-slate-900 dark:text-white">{disp.count}</h3>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  {disp.items.map((cb: any, idx: number) => (
+                    <span
+                      key={cb.currency || idx}
+                      className="inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      <span>{cb.formatted_value}</span>
+                      {selectedKpiCurrency === 'ALL' && disp.items.length > 1 && cb.order_count !== undefined && (
+                        <span className="text-[10px] text-slate-500">({cb.order_count})</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
             </div>
-            {financials?.kpi_cards?.shipments?.trend !== undefined ? (
-              getTrendSpan(financials.kpi_cards.shipments.trend)
-            ) : null}
-          </div>
-        </div>
+          );
+        })()}
 
         {/* Card 3: Invoices */}
-        <div className="bg-white border p-3 rounded-xl shadow-sm flex flex-col gap-1.5 justify-center relative overflow-hidden h-25">
-          <div className="flex items-center gap-1.5 text-slate-600">
-            <FileSpreadsheet className="h-4 w-4 text-purple-500 p-0.5 border border-purple-200 bg-purple-50 rounded" />
-            <span className="text-[10px] font-bold uppercase tracking-tight">Invoices (YTD)</span>
-          </div>
-          <div className="flex justify-between items-end">
-            <div className="flex flex-col">
-              <h3 className="text-lg font-bold leading-none">
-                {financials?.kpi_cards?.invoices?.count ?? 0}
-              </h3>
-              <span className="text-[10px] text-slate-500 font-medium">
-                {financials?.kpi_cards?.invoices?.amount !== undefined ? formatCurrency(financials.kpi_cards.invoices.amount) : '₹ 0'}
-              </span>
+        {(() => {
+          const disp = getKpiDisplay(financials?.kpi_cards?.invoices);
+          const periodSuffix = kpiPeriod === 'all' ? 'All Time' : kpiPeriod === 'ytd' ? 'YTD' : kpiPeriod;
+          return (
+            <div className="bg-white dark:bg-slate-900 dark:border-slate-800 border p-3.5 rounded-xl shadow-sm flex flex-col gap-2 justify-between relative min-h-[104px]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                  <FileSpreadsheet className="h-4 w-4 text-purple-500 p-0.5 border border-purple-200 bg-purple-50 rounded shrink-0" />
+                  <span className="text-[10px] font-bold uppercase tracking-tight">Invoices ({periodSuffix})</span>
+                </div>
+                {financials?.kpi_cards?.invoices?.trend !== undefined
+                  ? getTrendSpan(financials.kpi_cards.invoices.trend)
+                  : null}
+              </div>
+              <div className="flex flex-col gap-1">
+                <h3 className="text-lg font-bold leading-none text-slate-900 dark:text-white">{disp.count}</h3>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  {disp.items.map((cb: any, idx: number) => (
+                    <span
+                      key={cb.currency || idx}
+                      className="inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      <span>{cb.formatted_value}</span>
+                      {selectedKpiCurrency === 'ALL' && disp.items.length > 1 && cb.order_count !== undefined && (
+                        <span className="text-[10px] text-slate-500">({cb.order_count})</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
             </div>
-            {financials?.kpi_cards?.invoices?.trend !== undefined ? (
-              getTrendSpan(financials.kpi_cards.invoices.trend)
-            ) : null}
-          </div>
-        </div>
+          );
+        })()}
 
         {/* Card 4: Last Order Info */}
-        <div className="bg-white border p-3 rounded-xl shadow-sm flex flex-col gap-1.5 justify-center relative overflow-hidden h-25">
-          <div className="flex items-center gap-1.5 text-slate-600">
-            <Clock className="h-4 w-4 text-emerald-500 p-0.5 border border-emerald-200 bg-emerald-50 rounded" />
+        <div className="bg-white dark:bg-slate-900 dark:border-slate-800 border p-3.5 rounded-xl shadow-sm flex flex-col gap-2 justify-between relative min-h-[104px]">
+          <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+            <Clock className="h-4 w-4 text-emerald-500 p-0.5 border border-emerald-200 bg-emerald-50 rounded shrink-0" />
             <span className="text-[10px] font-bold uppercase tracking-tight">Last Order</span>
           </div>
           <div className="flex justify-between flex-col items-start leading-tight">
@@ -332,8 +597,8 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
       </div>
 
       {/* Detail Tabs Selector */}
-      <div className="border-b border-slate-200 dark:border-slate-800 pb-px mt-4 mb-2">
-        <div className="flex gap-6">
+      <div className="border-b border-slate-200 dark:border-slate-800 pb-px mt-4 mb-2 overflow-x-auto">
+        <div className="flex gap-4 sm:gap-6 whitespace-nowrap min-w-max">
           {(['order', 'shipments', 'invoice', 'analytics', 'attachments'] as const).map((tab) => {
             const label = tab === 'order' ? 'Order' : (tab === 'attachments' ? 'Attachments' : tab.charAt(0).toUpperCase() + tab.slice(1));
             const isActive = detailTab === tab;
@@ -363,31 +628,46 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
           <div className="bg-white dark:bg-slate-900 dark:border-slate-800 border rounded-xl shadow-sm overflow-hidden flex flex-col">
             <div className="flex items-center justify-between p-3 border-b dark:border-slate-800">
               <h3 className="font-bold text-sm">Latest Orders</h3>
-              <a href="#" className="text-xs text-blue-600 dark:text-blue-400 font-medium">View All</a>
+              <button type="button" onClick={() => openViewAll('orders')} className="text-xs text-blue-600 dark:text-blue-400 font-medium hover:underline">View All</button>
             </div>
             <div className="flex-1 overflow-x-auto">
-              <Table>
+              <Table className="min-w-[840px]">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent border-b dark:border-slate-800">
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500">Order No</TableHead>
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500">Order Date</TableHead>
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right">Amount (₹)</TableHead>
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right pr-4">Status</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Order No</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Business Type</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Order Date</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Customer PO No</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Supplier SC No</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Supplier Name</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right whitespace-nowrap">Amount</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right pr-4 whitespace-nowrap">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {financials?.latest_orders ? (
+                  {financials?.latest_orders?.length ? (
                     financials.latest_orders.map((o: any, i: number) => (
                       <TableRow key={i} className="border-b-0 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <TableCell className="py-2.5 text-blue-600 dark:text-blue-400 font-medium">{o.order_no}</TableCell>
-                        <TableCell className="py-2.5">{o.order_date}</TableCell>
-                        <TableCell className="py-2.5 text-right">{formatCurrency(o.amount)}</TableCell>
-                        <TableCell className="py-2.5 text-right pr-4"><StatusBadge status="Confirmed" /></TableCell>
+                        <TableCell className="py-2.5 text-blue-600 dark:text-blue-400 font-medium whitespace-nowrap">{o.order_no}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap"><BusinessTypeBadge type={o.business_type || o.module} /></TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap">{o.order_date || '-'}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap">{o.customer_po_no || '-'}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap">{o.supplier_sc_no || '-'}</TableCell>
+                        <TableCell className="py-2.5 max-w-[200px] truncate" title={o.supplier_name || ''}>{o.supplier_name || '-'}</TableCell>
+                        <TableCell className="py-2.5 text-right whitespace-nowrap font-medium">
+                          <span>{formatRowCurrency(o.amount, o.currency_code, o.currency_symbol)}</span>
+                          {o.currency_code && (
+                            <span className="ml-1.5 px-1 py-0.5 text-[9px] font-bold rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              {o.currency_code}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2.5 text-right pr-4 whitespace-nowrap"><StatusBadge status={o.status || 'Auto Approved'} /></TableCell>
                       </TableRow>
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center py-4 text-slate-500">No orders found</TableCell>
+                      <TableCell colSpan={8} className="text-center py-4 text-slate-500">No orders found</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
@@ -400,31 +680,44 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
           <div className="bg-white dark:bg-slate-900 dark:border-slate-800 border rounded-xl shadow-sm overflow-hidden flex flex-col">
             <div className="flex items-center justify-between p-3 border-b dark:border-slate-800">
               <h3 className="font-bold text-sm">Recent Shipments</h3>
-              <a href="#" className="text-xs text-blue-600 dark:text-blue-400 font-medium">View All</a>
+              <button type="button" onClick={() => openViewAll('shipments')} className="text-xs text-blue-600 dark:text-blue-400 font-medium hover:underline">View All</button>
             </div>
             <div className="flex-1 overflow-x-auto">
-              <Table>
+              <Table className="min-w-[740px]">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent border-b dark:border-slate-800">
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500">Shipment No</TableHead>
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500">Ship Date</TableHead>
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right">Amount (₹)</TableHead>
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right pr-4">Status</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Shipment No</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Business Type</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Order No</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Ship Date</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Carrier</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right whitespace-nowrap">Amount</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right pr-4 whitespace-nowrap">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {financials?.recent_shipments ? (
+                  {financials?.recent_shipments?.length ? (
                     financials.recent_shipments.map((o: any, i: number) => (
                       <TableRow key={i} className="border-b-0 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <TableCell className="py-2.5 text-blue-600 dark:text-blue-400 font-medium">{o.shipment_no}</TableCell>
-                        <TableCell className="py-2.5">{o.ship_date}</TableCell>
-                        <TableCell className="py-2.5 text-right">{formatCurrency(o.amount)}</TableCell>
-                        <TableCell className="py-2.5 text-right pr-4"><StatusBadge status={o.status || 'Delivered'} /></TableCell>
+                        <TableCell className="py-2.5 text-blue-600 dark:text-blue-400 font-medium whitespace-nowrap">{o.shipment_no}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap"><BusinessTypeBadge type={o.business_type || o.module} /></TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">{o.order_no || '-'}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap">{o.ship_date || '-'}</TableCell>
+                        <TableCell className="py-2.5 max-w-[180px] truncate" title={o.carrier || ''}>{o.carrier || '-'}</TableCell>
+                        <TableCell className="py-2.5 text-right whitespace-nowrap font-medium">
+                          <span>{formatRowCurrency(o.amount, o.currency_code, o.currency_symbol)}</span>
+                          {o.currency_code && (
+                            <span className="ml-1.5 px-1 py-0.5 text-[9px] font-bold rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              {o.currency_code}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2.5 text-right pr-4 whitespace-nowrap"><StatusBadge status={o.status || 'Auto Approved'} /></TableCell>
                       </TableRow>
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center py-4 text-slate-500">No shipments found</TableCell>
+                      <TableCell colSpan={7} className="text-center py-4 text-slate-500">No shipments found</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
@@ -437,31 +730,44 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
           <div className="bg-white dark:bg-slate-900 dark:border-slate-800 border rounded-xl shadow-sm overflow-hidden flex flex-col">
             <div className="flex items-center justify-between p-3 border-b dark:border-slate-800">
               <h3 className="font-bold text-sm">Recent Invoices</h3>
-              <a href="#" className="text-xs text-blue-600 dark:text-blue-400 font-medium">View All</a>
+              <button type="button" onClick={() => openViewAll('invoices')} className="text-xs text-blue-600 dark:text-blue-400 font-medium hover:underline">View All</button>
             </div>
             <div className="flex-1 overflow-x-auto">
-              <Table>
+              <Table className="min-w-[720px]">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent border-b dark:border-slate-800">
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500">Invoice No</TableHead>
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500">Invoice Date</TableHead>
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right">Amount (₹)</TableHead>
-                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right pr-4">Status</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Invoice No</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Business Type</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Shipment ID</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Order No</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 whitespace-nowrap">Invoice Date</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right whitespace-nowrap">Amount</TableHead>
+                    <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right pr-4 whitespace-nowrap">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {financials?.recent_invoices ? (
+                  {financials?.recent_invoices?.length ? (
                     financials.recent_invoices.map((o: any, i: number) => (
                       <TableRow key={i} className="border-b-0 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <TableCell className="py-2.5 text-blue-600 dark:text-blue-400 font-medium">{o.invoice_no}</TableCell>
-                        <TableCell className="py-2.5">{o.invoice_date}</TableCell>
-                        <TableCell className="py-2.5 text-right">{formatCurrency(o.amount)}</TableCell>
-                        <TableCell className="py-2.5 text-right pr-4"><StatusBadge status={o.status || 'Paid'} /></TableCell>
+                        <TableCell className="py-2.5 text-blue-600 dark:text-blue-400 font-medium whitespace-nowrap">{o.invoice_no}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap"><BusinessTypeBadge type={o.business_type || o.module} /></TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">{o.shipment_no || '-'}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">{o.order_no || '-'}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap">{o.invoice_date || '-'}</TableCell>
+                        <TableCell className="py-2.5 text-right whitespace-nowrap font-medium">
+                          <span>{formatRowCurrency(o.amount, o.currency_code, o.currency_symbol)}</span>
+                          {o.currency_code && (
+                            <span className="ml-1.5 px-1 py-0.5 text-[9px] font-bold rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              {o.currency_code}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2.5 text-right pr-4 whitespace-nowrap"><StatusBadge status={o.status || 'Unpaid'} /></TableCell>
                       </TableRow>
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center py-4 text-slate-500">No invoices found</TableCell>
+                      <TableCell colSpan={7} className="text-center py-4 text-slate-500">No invoices found</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
@@ -477,12 +783,14 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
               {/* Payments Overview Pie */}
               <div className="bg-white dark:bg-slate-900 dark:border-slate-800 border rounded-xl shadow-sm overflow-hidden flex flex-col">
                 <div className="flex items-center justify-between p-3 border-b dark:border-slate-800">
-                  <h3 className="font-bold text-sm">Payments Overview</h3>
-                  <a href="#" className="text-xs text-blue-600 dark:text-blue-400 font-medium">View All</a>
+                  <h3 className="font-bold text-sm">
+                    Payments Overview
+                    <span className="ml-1.5 text-[10px] font-semibold text-slate-400">({activePayCurrCode})</span>
+                  </h3>
                 </div>
                 <div className="p-4 flex-1 flex flex-col justify-center gap-4">
-                  <div className="flex gap-4 items-center">
-                    <div className="w-[100px] h-[100px]">
+                  <div className="flex flex-col sm:flex-row gap-4 items-center">
+                    <div className="w-[100px] h-[100px] shrink-0">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
@@ -499,19 +807,19 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
                               <Cell key={`cell-${index}`} fill={entry.color} />
                             ))}
                           </Pie>
-                          <Tooltip formatter={(val: number) => `₹ ${val.toLocaleString()}`} />
+                          <Tooltip formatter={(val: number) => formatRowCurrency(val, activePayCurrCode, activePayCurrSym)} />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
-                    <div className="flex-1 space-y-2">
+                    <div className="flex-1 w-full space-y-2">
                       {pieData.map(d => (
-                        <div key={d.name} className="flex justify-between items-center text-xs">
-                          <div className="flex items-center gap-2">
-                            <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: d.color }}></div>
-                            <span className="font-medium text-slate-700 dark:text-slate-300">{d.name}</span>
+                        <div key={d.name} className="flex justify-between items-center gap-2 text-xs">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: d.color }}></div>
+                            <span className="font-medium text-slate-700 dark:text-slate-300 truncate">{d.name}</span>
                           </div>
-                          <div className="text-[10px] text-slate-500 w-[70px] text-right">
-                            {formatCurrency(d.value)} ({totalReceivablesVal > 0 ? Math.round(d.value / totalReceivablesVal * 100) : 0}%)
+                          <div className="text-[10px] text-slate-500 whitespace-nowrap text-right">
+                            {formatRowCurrency(d.value, activePayCurrCode, activePayCurrSym)} ({totalPieVal > 0 ? Math.round(d.value / totalPieVal * 100) : 0}%)
                           </div>
                         </div>
                       ))}
@@ -520,7 +828,7 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
 
                   <div className="pt-3 mt-1 border-t dark:border-slate-800 flex justify-between items-center text-xs bg-slate-50 dark:bg-slate-900/50 p-2 rounded">
                     <span className="font-bold text-slate-700 dark:text-slate-300">Total Receivables</span>
-                    <span className="font-bold text-sm">{outstandingVal}</span>
+                    <span className="font-bold text-sm">{formatRowCurrency(totalReceivablesNum, activePayCurrCode, activePayCurrSym)}</span>
                   </div>
                 </div>
               </div>
@@ -528,16 +836,23 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
               {/* Business Trend Line Chart */}
               <div className="bg-white dark:bg-slate-900 dark:border-slate-800 border rounded-xl shadow-sm overflow-hidden flex flex-col">
                 <div className="flex items-center justify-between p-3 border-b dark:border-slate-800">
-                  <h3 className="font-bold text-sm">Business Trend <span className="font-normal text-slate-500">(Last 12 Months)</span></h3>
-                  <a href="#" className="text-xs text-blue-600 dark:text-blue-400 font-medium">View Report</a>
+                  <h3 className="font-bold text-sm">
+                    Business Trend <span className="font-normal text-slate-500">(Last 12 Months)</span>
+                    <span className="ml-1.5 text-[10px] font-semibold text-slate-400">({activeTrendCurrCode})</span>
+                  </h3>
                 </div>
-                <div className="p-3 flex-1 h-[200px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={trendData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                <div className="p-3 flex-1 min-h-[200px]">
+                  <ResponsiveContainer width="100%" height={200}>
+                    <LineChart data={trendData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                       <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#64748b' }} dy={10} />
-                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#64748b' }} tickFormatter={(val) => `${val}Cr`} />
-                      <Tooltip formatter={(val: number) => [`${val} Cr`, '']} />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 10, fill: '#64748b' }}
+                        tickFormatter={(val) => formatCompactChartVal(Number(val), activeTrendCurrCode, activeTrendCurrSym)}
+                      />
+                      <Tooltip formatter={(val: number) => [formatRowCurrency(val, activeTrendCurrCode, activeTrendCurrSym), '']} />
                       <Legend iconType="circle" wrapperStyle={{ fontSize: '10px' }} />
                       <Line type="monotone" dataKey="orders" name="Orders" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
                       <Line type="monotone" dataKey="payments" name="Payments" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
@@ -550,7 +865,6 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
               <div className="bg-white dark:bg-slate-900 dark:border-slate-800 border rounded-xl shadow-sm overflow-hidden flex flex-col">
                 <div className="flex items-center justify-between p-3 border-b dark:border-slate-800">
                   <h3 className="font-bold text-sm">Top Products</h3>
-                  <a href="#" className="text-xs text-blue-600 dark:text-blue-400 font-medium">View All</a>
                 </div>
                 <div className="flex-1 overflow-x-auto">
                   <Table>
@@ -558,16 +872,18 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
                       <TableRow className="hover:bg-transparent border-b dark:border-slate-800">
                         <TableHead className="text-[10px] h-8 font-bold text-slate-500">Product</TableHead>
                         <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right">Qty Sold</TableHead>
-                        <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right pr-4">Amount (₹)</TableHead>
+                        <TableHead className="text-[10px] h-8 font-bold text-slate-500 text-right pr-4">Amount</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {financials?.top_products ? (
+                      {financials?.top_products?.length ? (
                         financials.top_products.map((p: any, i: number) => (
                           <TableRow key={i} className="border-b-0 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/50">
                             <TableCell className="py-2.5 font-medium text-slate-700 dark:text-slate-300 max-w-[150px] truncate" title={p.product_name}>{p.product_name}</TableCell>
-                            <TableCell className="py-2.5 text-right">{Number(p.qty_sold).toLocaleString()}</TableCell>
-                            <TableCell className="py-2.5 text-right pr-4">{formatCurrency(p.amount)}</TableCell>
+                            <TableCell className="py-2.5 text-right whitespace-nowrap">{Number(p.qty_sold).toLocaleString()}</TableCell>
+                            <TableCell className="py-2.5 text-right pr-4 whitespace-nowrap font-medium">
+                              {formatRowCurrency(p.amount, p.currency_code, p.currency_symbol)}
+                            </TableCell>
                           </TableRow>
                         ))
                       ) : (
@@ -586,7 +902,15 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
               <div className="bg-white dark:bg-slate-900 dark:border-slate-800 border rounded-xl shadow-sm overflow-hidden flex flex-col">
                 <div className="flex items-center justify-between p-3 border-b dark:border-slate-800">
                   <h3 className="font-bold text-sm">Notes</h3>
-                  <a href="#" className="text-xs text-blue-600 dark:text-blue-400 font-medium">View All</a>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2.5 text-xs gap-1"
+                    onClick={() => setIsAddNoteOpen(true)}
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add
+                  </Button>
                 </div>
                 <div className="p-4 flex-1 flex flex-col">
                   {interactions?.notes ? (
@@ -686,6 +1010,227 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
           <AccountAttachmentsPanel accountId={details?.id || account?.id} />
         )}
       </div>
+
+      {/* Add Note Dialog */}
+      <Dialog open={isAddNoteOpen} onOpenChange={setIsAddNoteOpen}>
+        <DialogContent className="max-w-md w-[95vw] p-4 sm:p-6 gap-4">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">Add Customer Note</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <textarea
+              value={noteContent}
+              onChange={(e) => setNoteContent(e.target.value)}
+              rows={4}
+              placeholder="Write a note about this customer..."
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsAddNoteOpen(false)}
+                disabled={isSavingNote}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSaveNote}
+                disabled={isSavingNote || !noteContent.trim()}
+              >
+                {isSavingNote ? 'Saving...' : 'Save Note'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* View All Paginated Records Dialog */}
+      <Dialog open={!!viewAllType} onOpenChange={(open) => { if (!open) setViewAllType(null); }}>
+        <DialogContent className="max-w-5xl w-[95vw] max-h-[85vh] flex flex-col p-4 sm:p-6 gap-4">
+          <DialogHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pr-6">
+            <DialogTitle className="text-base sm:text-lg font-bold">
+              {viewAllType === 'orders' ? 'All Orders' : viewAllType === 'shipments' ? 'All Shipments' : 'All Invoices'}
+            </DialogTitle>
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                value={viewAllSearch}
+                onChange={(e) => {
+                  setViewAllSearch(e.target.value);
+                  setViewAllPage(1);
+                }}
+                placeholder="Search records..."
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-auto border rounded-lg dark:border-slate-800">
+            {isViewAllLoading ? (
+              <div className="p-6 space-y-2">
+                {[...Array(5)].map((_, idx) => (
+                  <Skeleton key={idx} className="h-8 w-full" />
+                ))}
+              </div>
+            ) : viewAllType === 'orders' ? (
+              <Table className="min-w-[840px]">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent border-b dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900">
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Order No</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Business Type</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Order Date</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Customer PO No</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Supplier SC No</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Supplier Name</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 text-right whitespace-nowrap">Amount</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 text-right pr-4 whitespace-nowrap">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {viewAllResp?.results?.length ? (
+                    viewAllResp.results.map((o: any, i: number) => (
+                      <TableRow key={i} className="text-xs hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <TableCell className="py-2.5 text-blue-600 dark:text-blue-400 font-medium whitespace-nowrap">{o.order_no}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap"><BusinessTypeBadge type={o.business_type || o.module} /></TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap">{o.order_date || '-'}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap">{o.customer_po_no || '-'}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap">{o.supplier_sc_no || '-'}</TableCell>
+                        <TableCell className="py-2.5 max-w-[200px] truncate" title={o.supplier_name || ''}>{o.supplier_name || '-'}</TableCell>
+                        <TableCell className="py-2.5 text-right whitespace-nowrap font-medium">
+                          <span>{formatRowCurrency(o.amount, o.currency_code, o.currency_symbol)}</span>
+                          {o.currency_code && (
+                            <span className="ml-1.5 px-1 py-0.5 text-[9px] font-bold rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              {o.currency_code}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2.5 text-right pr-4 whitespace-nowrap"><StatusBadge status={o.status || 'Auto Approved'} /></TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center py-8 text-slate-500 text-xs">No orders found</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            ) : viewAllType === 'shipments' ? (
+              <Table className="min-w-[740px]">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent border-b dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900">
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Shipment No</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Business Type</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Order No</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Ship Date</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Carrier</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 text-right whitespace-nowrap">Amount</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 text-right pr-4 whitespace-nowrap">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {viewAllResp?.results?.length ? (
+                    viewAllResp.results.map((o: any, i: number) => (
+                      <TableRow key={i} className="text-xs hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <TableCell className="py-2.5 text-blue-600 dark:text-blue-400 font-medium whitespace-nowrap">{o.shipment_no}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap"><BusinessTypeBadge type={o.business_type || o.module} /></TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">{o.order_no || '-'}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap">{o.ship_date || '-'}</TableCell>
+                        <TableCell className="py-2.5 max-w-[180px] truncate" title={o.carrier || ''}>{o.carrier || '-'}</TableCell>
+                        <TableCell className="py-2.5 text-right whitespace-nowrap font-medium">
+                          <span>{formatRowCurrency(o.amount, o.currency_code, o.currency_symbol)}</span>
+                          {o.currency_code && (
+                            <span className="ml-1.5 px-1 py-0.5 text-[9px] font-bold rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              {o.currency_code}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2.5 text-right pr-4 whitespace-nowrap"><StatusBadge status={o.status || 'Auto Approved'} /></TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-8 text-slate-500 text-xs">No shipments found</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            ) : (
+              <Table className="min-w-[720px]">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent border-b dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900">
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Invoice No</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Business Type</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Shipment ID</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Order No</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 whitespace-nowrap">Invoice Date</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 text-right whitespace-nowrap">Amount</TableHead>
+                    <TableHead className="text-[10px] h-9 font-bold text-slate-500 text-right pr-4 whitespace-nowrap">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {viewAllResp?.results?.length ? (
+                    viewAllResp.results.map((o: any, i: number) => (
+                      <TableRow key={i} className="text-xs hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <TableCell className="py-2.5 text-blue-600 dark:text-blue-400 font-medium whitespace-nowrap">{o.invoice_no}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap"><BusinessTypeBadge type={o.business_type || o.module} /></TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">{o.shipment_no || '-'}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">{o.order_no || '-'}</TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap">{o.invoice_date || '-'}</TableCell>
+                        <TableCell className="py-2.5 text-right whitespace-nowrap font-medium">
+                          <span>{formatRowCurrency(o.amount, o.currency_code, o.currency_symbol)}</span>
+                          {o.currency_code && (
+                            <span className="ml-1.5 px-1 py-0.5 text-[9px] font-bold rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              {o.currency_code}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2.5 text-right pr-4 whitespace-nowrap"><StatusBadge status={o.status || 'Unpaid'} /></TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-8 text-slate-500 text-xs">No invoices found</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-600 dark:text-slate-400">
+            <span>
+              Total: <strong className="text-slate-800 dark:text-slate-200">{viewAllResp?.total_count ?? 0}</strong> records
+              {' '}(Page <strong className="text-slate-800 dark:text-slate-200">{viewAllResp?.page ?? viewAllPage}</strong> of <strong className="text-slate-800 dark:text-slate-200">{viewAllResp?.total_pages ?? 1}</strong>)
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 px-2.5 text-xs"
+                disabled={viewAllPage <= 1 || isViewAllLoading}
+                onClick={() => setViewAllPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft className="h-3.5 w-3.5 mr-1" /> Prev
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 px-2.5 text-xs"
+                disabled={viewAllPage >= (viewAllResp?.total_pages ?? 1) || isViewAllLoading}
+                onClick={() => setViewAllPage((p) => p + 1)}
+              >
+                Next <ChevronRight className="h-3.5 w-3.5 ml-1" />
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -743,7 +1288,21 @@ function SupplierOverviewContent({ account, hideHeader, overviewDetails, overvie
   const outstandingVal = outstandingAmountRaw || '₹ 0';
   const overdueVal = overdueAmountRaw || 'Overdue: ₹ 0';
 
-  const StatusBadge = ({ status }: { status: string }) => {
+  const BusinessTypeBadge = ({ type }: { type?: string }) => {
+  const label = (type || '').toLowerCase() === 'store' ? 'Store' : (type ? 'Trading' : '-');
+  if (label === '-') return <span>-</span>;
+  const cls =
+    label === 'Store'
+      ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/30 dark:text-violet-300 dark:border-violet-800'
+      : 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/30 dark:text-sky-300 dark:border-sky-800';
+  return (
+    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${cls}`}>
+      {label}
+    </span>
+  );
+};
+
+const StatusBadge = ({ status }: { status: string }) => {
     const isSuccess = ["Confirmed", "Paid", "Delivered"].includes(status);
     const isInfo = ["Shipped", "In Transit"].includes(status);
     const colorClass = isSuccess ? "bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900/30" : (isInfo ? "bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-950/20 dark:text-blue-400 dark:border-blue-900/30" : "bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-900/30");
@@ -1234,7 +1793,7 @@ function SupplierOverviewContent({ account, hideHeader, overviewDetails, overvie
 
 
 
-function CombinedOverviewContent({ account, overviewDetails, overviewFinancials, overviewInteractions, activeTab, setActiveTab }: { account: any, overviewDetails?: any, overviewFinancials?: any, overviewInteractions?: any, activeTab: 'customer' | 'supplier', setActiveTab: (tab: 'customer' | 'supplier') => void }) {
+function CombinedOverviewContent({ account, overviewDetails, overviewFinancials, overviewInteractions, activeTab, setActiveTab, kpiPeriod, setKpiPeriod }: { account: any, overviewDetails?: any, overviewFinancials?: any, overviewInteractions?: any, activeTab: 'customer' | 'supplier', setActiveTab: (tab: 'customer' | 'supplier') => void, kpiPeriod?: string, setKpiPeriod?: (p: string) => void }) {
   const navigate = useNavigate();
 
   return (
@@ -1288,7 +1847,7 @@ function CombinedOverviewContent({ account, overviewDetails, overviewFinancials,
 
       <div className="-mx-2 -mt-4">
         {activeTab === 'customer' ? (
-          <CustomerOverviewContent account={account} hideHeader={true} overviewDetails={overviewDetails} overviewFinancials={overviewFinancials} overviewInteractions={overviewInteractions} />
+          <CustomerOverviewContent account={account} hideHeader={true} overviewDetails={overviewDetails} overviewFinancials={overviewFinancials} overviewInteractions={overviewInteractions} kpiPeriod={kpiPeriod} setKpiPeriod={setKpiPeriod} />
         ) : (
           <SupplierOverviewContent account={account} hideHeader={true} overviewDetails={overviewDetails} overviewFinancials={overviewFinancials} overviewInteractions={overviewInteractions} />
         )}
@@ -1368,6 +1927,7 @@ function AccountOverviewSkeleton() {
 export default function AccountOverview() {
   const { id } = useParams();
   const [activeTab, setActiveTab] = React.useState<'customer' | 'supplier'>('customer');
+  const [kpiPeriod, setKpiPeriod] = React.useState<string>('ytd');
 
   const { data: account, isLoading: isAccountLoading } = useQuery({
     queryKey: ['account', id],
@@ -1414,14 +1974,15 @@ export default function AccountOverview() {
   });
 
   const { data: overviewFinancials, isLoading: isFinancialsLoading } = useQuery({
-    queryKey: ['accountOverviewFinancials', id, activeTab],
+    queryKey: ['accountOverviewFinancials', id, activeTab, kpiPeriod],
     queryFn: async () => {
       if (!id) return null;
       const toDate = new Date().toISOString().split('T')[0];
       const fromDate = new Date(new Date().setFullYear(new Date().getFullYear() - 1)).toISOString().split('T')[0];
       const payload: any = {
         from_date: fromDate,
-        to_date: toDate
+        to_date: toDate,
+        period: kpiPeriod
       };
       if (activeTab === 'supplier') {
         payload.supplier_id = parseInt(String(id), 10);
@@ -1433,6 +1994,7 @@ export default function AccountOverview() {
         : await companyMasterService.getCustomerOverviewFinancials(payload);
       return response?.data || response;
     },
+    placeholderData: (prev: any) => prev,
     enabled: !!id
   });
 
@@ -1464,12 +2026,12 @@ export default function AccountOverview() {
   }
 
   if (Number(account?.cust_supp) === 2) {
-    return <CombinedOverviewContent account={account} overviewDetails={overviewDetails} overviewFinancials={overviewFinancials} overviewInteractions={overviewInteractions} activeTab={activeTab} setActiveTab={setActiveTab} />;
+    return <CombinedOverviewContent account={account} overviewDetails={overviewDetails} overviewFinancials={overviewFinancials} overviewInteractions={overviewInteractions} activeTab={activeTab} setActiveTab={setActiveTab} kpiPeriod={kpiPeriod} setKpiPeriod={setKpiPeriod} />;
   }
 
   if (Number(account?.cust_supp) === 1) {
     return <SupplierOverviewContent account={account} overviewDetails={overviewDetails} overviewFinancials={overviewFinancials} overviewInteractions={overviewInteractions} />;
   }
 
-  return <CustomerOverviewContent account={account} overviewDetails={overviewDetails} overviewFinancials={overviewFinancials} overviewInteractions={overviewInteractions} />;
+  return <CustomerOverviewContent account={account} overviewDetails={overviewDetails} overviewFinancials={overviewFinancials} overviewInteractions={overviewInteractions} kpiPeriod={kpiPeriod} setKpiPeriod={setKpiPeriod} />;
 }

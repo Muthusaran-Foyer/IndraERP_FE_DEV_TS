@@ -6,6 +6,8 @@ import * as z from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { apiClient } from '@/lib/api-client';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { mediaService } from '@/services/mediaService';
 import {
   Plus,
   Trash2,
@@ -144,13 +146,7 @@ const orderSchema = z.object({
       customerSpec: z.string().optional(),
       supplierSpec: z.string().optional()
     })).optional()
-  })).min(1, 'At least one item is required')
-    .refine((items) => {
-      const selected = items.map(item => item.articleNo).filter(Boolean);
-      return new Set(selected).size === selected.length;
-    }, {
-      message: 'Duplicate products are not allowed. Each product can only be selected once.',
-    }),
+  })).min(1, 'At least one item is required'),
 });
 
 type FormValues = z.infer<typeof orderSchema>;
@@ -200,6 +196,7 @@ export default function TradingCustomerOrderCreatePage() {
   const isEdit = !!id;
   const { primaryColor } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
 
   const [specModalOpen, setSpecModalOpen] = useState(false);
   const [activeSpecIndex, setActiveSpecIndex] = useState<number | null>(null);
@@ -278,6 +275,36 @@ export default function TradingCustomerOrderCreatePage() {
     if (prod.uom && isNaN(Number(prod.uom))) return String(prod.uom);
     if (prod.p_packing_quantity_uom) return String(prod.p_packing_quantity_uom);
     return 'PCS';
+  };
+
+  const resolveUomLabel = (rawUom: any, prod?: any): string => {
+    if (rawUom && typeof rawUom === 'object') {
+      const name = rawUom.uom_name || rawUom.name || rawUom.label || rawUom.uom_code;
+      if (name) return String(name);
+    }
+    const rawStr = rawUom !== undefined && rawUom !== null ? String(rawUom).trim() : '';
+    if (rawStr) {
+      const match = uomsList.find((u: any) => String(u.id) === rawStr || String(u.value) === rawStr);
+      if (match) return match.uom_name || match.name || match.label || match.uom_code || rawStr;
+      if (isNaN(Number(rawStr))) return rawStr;
+    }
+    return prod ? getProductUom(prod) : rawStr;
+  };
+
+  const getProductPackingUom = (prod: any): string => {
+    if (!prod) return '';
+    if (prod.p_packing_type && typeof prod.p_packing_type === 'object') {
+      return String(prod.p_packing_type.name || prod.p_packing_type.uom_name || '');
+    }
+    const val =
+      prod.p_packing_type ||
+      prod.p_packing_quantity_uom ||
+      prod.p_packing_uom ||
+      prod.p_packing ||
+      prod.packing ||
+      prod.packing_uom ||
+      '';
+    return val !== undefined && val !== null ? String(val) : '';
   };
 
   const companiesList = useMemo(() => {
@@ -581,11 +608,11 @@ export default function TradingCustomerOrderCreatePage() {
           }
           const finalLineTotal = amount > 0 ? amount : (gross * (1 - disc / 100));
 
-          const uom = item.qd_uom || item.uom || (isObj ? item.qd_product_id.p_uom?.uom_name : '') || 'PCS';
+          const matchedProd = fullProducts.find(p => String(p.id) === String(prodId));
+          const uom = resolveUomLabel(item.qd_uom || item.uom, matchedProd) || (isObj ? item.qd_product_id.p_uom?.uom_name : '') || 'PCS';
           const packingUom = item.qd_packing_uom || item.packing_uom || '';
           const remarks = item.qd_remarks || item.remarks || '';
-          const design = item.qd_design || item.design || '';
-          const matchedProd = fullProducts.find(p => String(p.id) === String(prodId));
+          const design = item.qd_design || item.design_detail || item.design || '';
           const prodSpecs = getSpecsFromProduct(matchedProd);
 
           return {
@@ -615,6 +642,41 @@ export default function TradingCustomerOrderCreatePage() {
       toast.error('Failed to fetch quotation details');
     }
   };
+
+  useEffect(() => {
+    if (!uomsList || uomsList.length === 0) return;
+    const currentItems = watch('items') || [];
+    currentItems.forEach((it: any, idx: number) => {
+      const rawStr = it?.uom !== undefined && it?.uom !== null ? String(it.uom).trim() : '';
+      if (rawStr && !isNaN(Number(rawStr))) {
+        const match = uomsList.find((u: any) => String(u.id) === rawStr || String(u.value) === rawStr);
+        if (match) {
+          const resolved = match.uom_name || match.name || match.label || match.uom_code || rawStr;
+          setValue(`items.${idx}.uom` as any, resolved);
+          if (initialValuesRef.current?.items?.[idx]) {
+            initialValuesRef.current.items[idx].uom = resolved;
+          }
+        }
+      }
+    });
+  }, [uomsList]);
+
+  useEffect(() => {
+    if (!fullProducts || fullProducts.length === 0) return;
+    const currentItems = watch('items') || [];
+    currentItems.forEach((it: any, idx: number) => {
+      if (!it?.packingUom && it?.articleNo) {
+        const matchedProd = fullProducts.find((p: any) => String(p.id) === String(it.articleNo));
+        const fallbackPacking = getProductPackingUom(matchedProd);
+        if (fallbackPacking) {
+          setValue(`items.${idx}.packingUom` as any, fallbackPacking);
+          if (initialValuesRef.current?.items?.[idx]) {
+            initialValuesRef.current.items[idx].packingUom = fallbackPacking;
+          }
+        }
+      }
+    });
+  }, [fullProducts]);
 
   useEffect(() => {
     if (watchSalesPerson) {
@@ -814,14 +876,14 @@ export default function TradingCustomerOrderCreatePage() {
 
             return {
               articleNo: prodId,
-              uom: item.uom || '',
-              packingUom: item.packing_uom || '',
+              uom: resolveUomLabel(item.uom, matchedProd),
+              packingUom: item.packing_uom || item.packing || getProductPackingUom(matchedProd) || '',
               description: item.order_description || item.product_id?.p_name || '',
               quantity: parseFloat(item.quantity || '0') || 1,
               price: parseFloat(item.price || '0') || 0,
               discountPercentage: parseFloat(item.discount || '0') || 0,
               remarks: item.remarks || '',
-              design: item.design || '',
+              design: item.design_detail || item.design || '',
               total: (parseFloat(item.quantity) || 0) * (parseFloat(item.price) || 0) * (1 - (parseFloat(item.discount) || 0) / 100),
               specification: finalSpecs
             };
@@ -911,12 +973,6 @@ export default function TradingCustomerOrderCreatePage() {
       }
     }
 
-    const selectedProducts = data.items.map(item => String(item.articleNo || '').trim()).filter(Boolean);
-    if (new Set(selectedProducts).size !== selectedProducts.length) {
-      toast.error('Duplicate products are not allowed. Each product can only be selected once.');
-      return;
-    }
-
     if (!isEdit) {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -929,16 +985,10 @@ export default function TradingCustomerOrderCreatePage() {
     }
 
     if (isEdit && id) {
-      const isApproved = (orderData?.approvalstatus && String(orderData.approvalstatus).toUpperCase() === 'APPROVED') ||
-        String(orderData?.approvalstatus) === '1' ||
-        [1, 2].includes(Number(orderData?.so_approval));
-      const dataChanged = !initialValuesRef.current || hasOrderDataChanged(data, initialValuesRef.current);
-      if (dataChanged || isApproved) {
-        setPendingSubmitData(data);
-        setReasonError('');
-        setIsAmendmentModalOpen(true);
-        return;
-      }
+      setPendingSubmitData(data);
+      setReasonError('');
+      setIsAmendmentModalOpen(true);
+      return;
     }
 
     await executeSubmit(data);
@@ -1019,6 +1069,7 @@ export default function TradingCustomerOrderCreatePage() {
             currency_id: resolvedTradingCurrencyId,
             order_description: item.description || "",
             remarks: item.remarks || "",
+            design_detail: item.design || "",
             design: item.design || "",
             agen_trad_po: (data.salesCode && data.salesCode !== 'Auto-generated') ? data.salesCode : (data.customerPoNo || "PO"),
             qs_standard: {
@@ -1040,7 +1091,11 @@ export default function TradingCustomerOrderCreatePage() {
         await tradingOrderService.updateOrder(id, fullPayload);
         toast.success(reasonForAmendment ? 'Trading customer order amended successfully!' : 'Trading customer order updated successfully!');
       } else {
-        await tradingOrderService.createOrder(fullPayload);
+        const createdRes: any = await tradingOrderService.createOrder(fullPayload);
+        const createdId = createdRes?.id ?? createdRes?.data?.id ?? createdRes?.data?.data?.id;
+        if (createdId && pendingAttachments.length > 0) {
+          await mediaService.uploadPendingAttachments('trading_customer_order', createdId, pendingAttachments);
+        }
         toast.success('Trading customer order created successfully!');
       }
 
@@ -1916,7 +1971,7 @@ export default function TradingCustomerOrderCreatePage() {
                             }}
                           >
                             <Plus className="h-3.5 w-3.5 text-indigo-600" />
-                            + Add Specs
+                            Add Specs
                           </Button>
                         );
                       }
@@ -2001,6 +2056,14 @@ export default function TradingCustomerOrderCreatePage() {
           </div>
         </CardContent>
       </Card>
+
+      <EntityAttachments
+        entityType="trading_customer_order"
+        entityId={isEdit ? id : undefined}
+        pendingFiles={pendingAttachments}
+        onPendingFilesChange={setPendingAttachments}
+        title="Order Attachments"
+      />
     </form>
 
     {/* Specification Dialog */}

@@ -6,6 +6,8 @@ import { tradingShipmentService } from '@/services/trading/tradingShipmentServic
 import { tradingOrderService } from '@/services/trading/tradingOrderService';
 import { productCatalogService } from '@/services/config/productCatalogService';
 import { tradingScheduleService } from '@/services/trading/tradingScheduleService';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { mediaService } from '@/services/mediaService';
 import {
   ArrowLeft,
   Save,
@@ -52,6 +54,7 @@ export default function OneOneInvoiceCreatePage() {
   const location = useLocation();
   const shipmentDataState = location.state?.shipmentData;
   const isEdit = !!id;
+  const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const { primaryColor } = useStore();
 
   const [formData, setFormData] = useState<Partial<Invoice>>({
@@ -734,7 +737,12 @@ export default function OneOneInvoiceCreatePage() {
 
   const createMutation = useMutation({
     mutationFn: async (payload: any) => {
-      return await tradingOneOneInvoiceService.createInvoice(payload);
+      const res: any = await tradingOneOneInvoiceService.createInvoice(payload);
+      const createdId = res?.id ?? res?.data?.id ?? res?.data?.data?.id;
+      if (createdId && pendingAttachments.length > 0) {
+        await mediaService.uploadPendingAttachments('trading_invoice', createdId, pendingAttachments);
+      }
+      return res;
     },
     onSuccess: () => {
       toast.success('Invoice created successfully');
@@ -1234,7 +1242,7 @@ export default function OneOneInvoiceCreatePage() {
 
             {/* Desktop View (md+) */}
             <div className="hidden md:block overflow-x-auto">
-              <Table className="table-fixed w-full min-w-[1000px]">
+              <Table className="table-fixed w-full min-w-[1720px]">
                 <TableHeader>
                   <TableRow className="bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 border-b-slate-200">
                     <TableHead className="w-16 px-4 py-3 text-xs font-semibold text-slate-600 text-center border-r border-slate-200">Sl.</TableHead>
@@ -1306,6 +1314,14 @@ export default function OneOneInvoiceCreatePage() {
             </div>
           </CardContent>
         </Card>
+
+        <EntityAttachments
+          entityType="trading_invoice"
+          entityId={isEdit ? id : undefined}
+          pendingFiles={pendingAttachments}
+          onPendingFilesChange={setPendingAttachments}
+          title="Invoice Attachments"
+        />
       </form>
     </div>
   );

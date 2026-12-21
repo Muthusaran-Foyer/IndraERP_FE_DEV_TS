@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { companyMasterService } from '@/services/config/companyMasterService';
 import {
   Plus,
@@ -82,7 +83,6 @@ export default function ContactsPage() {
   const navigate = useNavigate();
 
   const [contacts, setContacts] = useState<ContactItem[]>([]);
-  const [loading, setLoading] = useState(true);
 
   // Debounced search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -142,101 +142,86 @@ export default function ContactsPage() {
     fetchKPI();
   }, [fetchKPI, refreshKey]);
 
-  // MAIN DATA FETCHING EFFECT: Only runs on debouncedSearch, currentPage, or refreshKey changes
-  // Uses AbortController to cleanly cancel any pending in-flight request
-  useEffect(() => {
-    const controller = new AbortController();
-    let isCancelled = false;
-
-    const loadContacts = async () => {
-      setLoading(true);
-      try {
-        const trimmed = debouncedSearch.trim();
-        let response: any;
-        if (trimmed !== '') {
-          response = await companyMasterService.searchContacts(trimmed, currentPage, controller.signal);
-        } else {
-          response = await companyMasterService.getAdditionalContacts(currentPage, controller.signal);
-        }
-
-        if (isCancelled) return;
-
-        const rawResults = Array.isArray(response)
-          ? response
-          : (response?.results || response?.data?.results || response?.data || []);
-
-        const count = response?.count ?? response?.data?.count ?? (Array.isArray(response) ? response.length : rawResults.length);
-        setTotalCount(count);
-
-        const mapped: ContactItem[] = rawResults.map((c: any) => {
-          let titleVal = c.title || '';
-          if (titleVal === '0') titleVal = 'Mr.';
-          else if (titleVal === '1') titleVal = 'Ms.';
-          else if (titleVal === '2') titleVal = 'Mrs.';
-          else if (titleVal === '3') titleVal = 'Dr.';
-
-          let companyName = '-';
-          let companyId = '';
-          let companyType = '';
-
-          if (c.com) {
-            if (typeof c.com === 'object') {
-              companyName = c.com.com_displayname || c.com.com_name || '-';
-              companyId = String(c.com.id || '');
-              if (c.com.cust_supp === 0) companyType = 'Customer';
-              else if (c.com.cust_supp === 1) companyType = 'Supplier';
-              else if (c.com.cust_supp === 2) companyType = 'Both';
-            } else {
-              companyId = String(c.com);
-              companyName = c.com_displayname || c.com_name || `Company #${c.com}`;
-            }
-          } else if (c.com_displayname || c.com_name) {
-            companyName = c.com_displayname || c.com_name;
-          }
-
-          const fullName = `${titleVal ? titleVal + ' ' : ''}${c.first_name || ''} ${c.last_name || ''}`.trim() || 'No Name';
-
-          return {
-            id: String(c.id),
-            title: titleVal,
-            firstName: c.first_name || '',
-            lastName: c.last_name || '',
-            name: fullName,
-            jobTitle: c.job_title || '-',
-            company: companyName,
-            companyId,
-            companyType,
-            email: c.email || '-',
-            phone: c.phone || '',
-            mobile: c.mobile || '',
-            fax: c.fax || '',
-            remarks: c.remarks || '',
-            createdAt: c.created_date ? c.created_date.split('T')[0] : (c.created_at ? c.created_at.split('T')[0] : '-'),
-          };
-        });
-
-        setContacts(mapped);
-      } catch (err: any) {
-        if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED' || isCancelled) {
-          return; // Aborted request, silently ignore
-        }
-        console.error('Failed to fetch contacts:', err);
-        toast.error('Failed to load contacts');
-        setContacts([]);
-      } finally {
-        if (!isCancelled) {
-          setLoading(false);
-        }
+  const { data: contactsResp, isLoading: loading, isError: isContactsError } = useQuery({
+    queryKey: ['marketingContacts', debouncedSearch, currentPage, refreshKey],
+    queryFn: async () => {
+      const trimmed = debouncedSearch.trim();
+      if (trimmed !== '') {
+        return await companyMasterService.searchContacts(trimmed, currentPage);
       }
-    };
+      return await companyMasterService.getAdditionalContacts(currentPage);
+    },
+    placeholderData: (prev: any) => prev,
+  });
 
-    loadContacts();
+  useEffect(() => {
+    if (isContactsError) {
+      toast.error('Failed to load contacts');
+      setContacts([]);
+    }
+  }, [isContactsError]);
 
-    return () => {
-      isCancelled = true;
-      controller.abort();
-    };
-  }, [debouncedSearch, currentPage, refreshKey]);
+  useEffect(() => {
+    if (!contactsResp) return;
+    const rawResults = Array.isArray(contactsResp)
+      ? contactsResp
+      : (contactsResp?.results || contactsResp?.data?.results || contactsResp?.data || []);
+
+    const count =
+      contactsResp?.count ??
+      contactsResp?.data?.count ??
+      (Array.isArray(contactsResp) ? contactsResp.length : rawResults.length);
+    setTotalCount(count);
+
+    const mapped: ContactItem[] = rawResults.map((c: any) => {
+      let titleVal = c.title || '';
+      if (titleVal === '0') titleVal = 'Mr.';
+      else if (titleVal === '1') titleVal = 'Ms.';
+      else if (titleVal === '2') titleVal = 'Mrs.';
+      else if (titleVal === '3') titleVal = 'Dr.';
+
+      let companyName = '-';
+      let companyId = '';
+      let companyType = '';
+
+      if (c.com) {
+        if (typeof c.com === 'object') {
+          companyName = c.com.com_displayname || c.com.com_name || '-';
+          companyId = String(c.com.id || '');
+          if (c.com.cust_supp === 0) companyType = 'Customer';
+          else if (c.com.cust_supp === 1) companyType = 'Supplier';
+          else if (c.com.cust_supp === 2) companyType = 'Both';
+        } else {
+          companyId = String(c.com);
+          companyName = c.com_displayname || c.com_name || `Company #${c.com}`;
+        }
+      } else if (c.com_displayname || c.com_name) {
+        companyName = c.com_displayname || c.com_name;
+      }
+
+      const fullName = `${titleVal ? titleVal + ' ' : ''}${c.first_name || ''} ${c.last_name || ''}`.trim() || 'No Name';
+
+      return {
+        id: String(c.id),
+        title: titleVal,
+        firstName: c.first_name || '',
+        lastName: c.last_name || '',
+        name: fullName,
+        jobTitle: c.job_title || '-',
+        company: companyName,
+        companyId,
+        companyType,
+        email: c.email || '-',
+        phone: c.phone || '',
+        mobile: c.mobile || '',
+        fax: c.fax || '',
+        remarks: c.remarks || '',
+        createdAt: c.created_date ? c.created_date.split('T')[0] : (c.created_at ? c.created_at.split('T')[0] : '-'),
+      };
+    });
+
+    setContacts(mapped);
+  }, [contactsResp]);
 
   // Delete Contact Handler
   const handleDeleteContact = async (id: string) => {

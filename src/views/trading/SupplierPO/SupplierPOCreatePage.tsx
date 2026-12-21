@@ -4,6 +4,8 @@ import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { mediaService } from '@/services/mediaService';
 import {
   Save,
   ArrowLeft,
@@ -100,6 +102,7 @@ import { supplierPOService } from '@/services/trading/supplierPOService';
 import { companyMasterService } from '@/services/config/companyMasterService';
 
 const itemSchema = z.object({
+  id: z.any().optional(),
   articleNo: z.string({ message: 'Article is required' }).min(1, 'Article is required'),
   uom: z.string({ message: 'UOM is required' }).min(1, 'UOM is required'),
   description: z.string().optional(),
@@ -155,6 +158,7 @@ export default function TradingSupplierPOCreatePage() {
   const { primaryColor } = useStore();
   const queryClient = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const [extraProducts, setExtraProducts] = useState<any[]>([]);
 
   // Amendment modal state
@@ -224,7 +228,7 @@ export default function TradingSupplierPOCreatePage() {
 
   const productsList = useMemo(() => {
     return fullProducts.map((item: any) => ({
-      label: `${item.p_name || item.name} (${item.p_code || item.code || 'N/A'})`,
+      label: `${item.p_article_no || item.p_code || item.code || 'N/A'}-${item.p_name || item.name}`,
       value: item.value !== undefined ? String(item.value) : String(item.id)
     }));
   }, [fullProducts]);
@@ -250,11 +254,13 @@ export default function TradingSupplierPOCreatePage() {
     }
 
     if (productObj) {
+      if (productObj.p_uom__uom_name) return String(productObj.p_uom__uom_name);
       if (productObj.p_uom && typeof productObj.p_uom === 'object') {
         return productObj.p_uom.uom_name || productObj.p_uom.name || productObj.p_uom.uom_code || 'PCS';
       }
-      if (productObj.p_uom) {
-        const matched = uomsList.find((u: any) => String(u.id) === String(productObj.p_uom) || String(u.value) === String(productObj.p_uom));
+      const rawPUom = productObj.p_uom ?? productObj.p_uom_id;
+      if (rawPUom) {
+        const matched = uomsList.find((u: any) => String(u.id) === String(rawPUom) || String(u.value) === String(rawPUom));
         if (matched) {
           return matched.uom_name || matched.name || matched.uom_code || matched.label || 'PCS';
         }
@@ -424,35 +430,20 @@ export default function TradingSupplierPOCreatePage() {
     });
   }, [watchItems]);
 
-  const isMaxProductsReached = useMemo(() => {
-    return productsList.length > 0 && (watchItems?.length || 0) >= productsList.length;
-  }, [productsList.length, watchItems?.length]);
+  const isMaxProductsReached = false;
 
-  const canAddRowComputed = canAddRow && !isMaxProductsReached;
+  const canAddRowComputed = canAddRow;
 
   const handleAddLine = () => {
     if (!canAddRow) {
       toast.error("Please fill Article, PO Qty and Price in the current row(s) before adding a new row.");
       return;
     }
-    if (isMaxProductsReached) {
-      toast.error("All available products have already been added.");
-      return;
-    }
     append({ articleNo: '', uom: '', description: '', poQty: '' as any, price: '' as any, totalAmt: '' as any, design: '', remarks: '' });
   };
 
-  const getAvailableProducts = (rowIndex: number) => {
-    const currentVal = String(watchItems?.[rowIndex]?.articleNo || '');
-    const selectedOtherProductIds = new Set(
-      (watchItems || [])
-        .map((item: any, idx: number) => (idx !== rowIndex ? String(item?.articleNo || '') : ''))
-        .filter((val: string) => val !== '')
-    );
-
-    return productsList.filter(
-      (prod: any) => String(prod.value) === currentVal || !selectedOtherProductIds.has(String(prod.value))
-    );
+  const getAvailableProducts = (_rowIndex: number) => {
+    return productsList;
   };
 
   const calculateTotal = useMemo(() => {
@@ -525,14 +516,15 @@ export default function TradingSupplierPOCreatePage() {
             const resolvedUom = getResolvedUomName(item.pd_uom, product, uoms);
 
             return {
+              id: item.id,
               articleNo: String(productId || ''),
               uom: resolvedUom,
-              description: String(item.supplier_des || item.pd_product_id?.p_name || product?.p_name || ''),
+              description: String(item.pd_product_id?.p_description || product?.p_description || item.pd_product_id?.p_name || product?.p_name || item.supplier_des || ''),
               poQty: parseFloat(item.pd_quantity) || 1,
               price: parseFloat(item.pd_unit_price) || 0,
               totalAmt: (parseFloat(item.pd_quantity) || 0) * (parseFloat(item.pd_unit_price) || 0),
               design: String(item.design_detail || ''),
-              remarks: String(item.remarks || item.order_description || '')
+              remarks: String(item.supplier_des || item.remarks || item.order_description || '')
             };
           });
           replace(mappedItems);
@@ -792,25 +784,11 @@ export default function TradingSupplierPOCreatePage() {
       }
     }
 
-    // Check for duplicate products
-    const articleIds = data.items.map(it => String(it.articleNo).trim());
-    const hasDuplicates = articleIds.some((id, idx) => articleIds.indexOf(id) !== idx);
-    if (hasDuplicates) {
-      toast.error("Duplicate products found in PO items. Each product can only be selected once.");
-      return;
-    }
-
     if (isEdit) {
-      const initial = initialValuesRef.current;
-      const isApproved = initial?.approvalstatus === 'APPROVED' || initial?.po_approval_status === 1;
-      const isChanged = hasOrderDataChanged(data);
-
-      if (isChanged || isApproved || initial?.is_amended) {
-        setPendingSubmitData(data);
-        setReasonError('');
-        setIsAmendmentModalOpen(true);
-        return;
-      }
+      setPendingSubmitData(data);
+      setReasonError('');
+      setIsAmendmentModalOpen(true);
+      return;
     }
 
     await executeSubmit(data);
@@ -856,7 +834,7 @@ export default function TradingSupplierPOCreatePage() {
         so_sc_date: data.scDate ? formatDateSafe(data.scDate) : null,
         so_cus_pono: cusPoRef.current || initial?.so_cus_pono || initial?.po_cus_pono || undefined,
         po_cus_pono: cusPoRef.current || initial?.po_cus_pono || initial?.so_cus_pono || undefined,
-        po_approver: null,
+        po_approver: isEdit ? (initial?.po_approver ?? null) : null,
         com_key: Number(localStorage.getItem('com_key') || localStorage.getItem('company_id')) || 1,
         po_status: true,
         q_catalog_id: Number(data.catalogSelection),
@@ -885,21 +863,16 @@ export default function TradingSupplierPOCreatePage() {
             resolvedUomId = uoms.length > 0 ? (uoms[0].id || 1) : 1;
           }
 
-          const origLine = initial?.PD_PIDinTblPurchaseorderdetailsTrading?.find((l: any) => {
-            const prodId = typeof l.pd_product_id === 'object' ? l.pd_product_id?.id : l.pd_product_id;
-            return String(prodId) === String(item.articleNo);
-          });
-
           return {
-            ...(origLine?.id ? { id: origLine.id } : (item.id ? { id: item.id } : {})),
+            ...(item.id ? { id: item.id } : {}),
             pd_product_id: Number(item.articleNo),
-            pd_article_no: selectedProd?.p_code || "ART",
+            pd_article_no: selectedProd?.p_article_no || selectedProd?.p_code || "ART",
             pd_uom: Number(resolvedUomId),
             pd_quantity: Number(item.poQty),
             pd_unit_price: String(item.price),
             pd_total_amount: String(item.poQty * item.price),
             pd_delivery_date: data.deliveryDate ? data.deliveryDate.toISOString() : new Date().toISOString(),
-            supplier_des: item.description || "",
+            supplier_des: item.remarks || item.description || "",
             design_detail: item.design || ""
           };
         })
@@ -909,7 +882,11 @@ export default function TradingSupplierPOCreatePage() {
         await supplierPOService.updatePO(id!, payload);
         toast.success(reasonForAmendment ? 'Purchase order amended successfully!' : 'Purchase order updated successfully!');
       } else {
-        await supplierPOService.createPO(payload);
+        const createdRes: any = await supplierPOService.createPO(payload);
+        const createdId = createdRes?.id ?? createdRes?.data?.id ?? createdRes?.data?.data?.id;
+        if (createdId && pendingAttachments.length > 0) {
+          await mediaService.uploadPendingAttachments('trading_supplier_po', createdId, pendingAttachments);
+        }
         toast.success('Purchase order created successfully!');
       }
 
@@ -1414,19 +1391,19 @@ return (
 
           {/* Desktop View (md+) */}
           <div className="hidden md:block overflow-x-auto">
-            <Table className="table-fixed w-full min-w-[1000px]">
+            <Table className="table-fixed w-full min-w-[1444px]">
               <TableHeader>
                 <TableRow className="bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 border-b-slate-200">
-                  <TableHead className="w-16 px-4 py-3 text-xs font-semibold text-slate-600 text-center border-r border-slate-200">Sl.</TableHead>
-                  <TableHead className="px-4 py-3 text-xs font-semibold text-slate-600 w-[250px]">Article <span className="text-red-500">*</span></TableHead>
-                  <TableHead className="w-24 px-4 py-3 text-xs font-semibold text-slate-600">UOM</TableHead>
-                  <TableHead className="w-48 px-4 py-3 text-xs font-semibold text-slate-600">Description</TableHead>
-                  <TableHead className="w-24 text-right px-4 py-3 text-xs font-semibold text-slate-600">PO Qty</TableHead>
-                  <TableHead className="w-28 text-right px-4 py-3 text-xs font-semibold text-slate-600">Price</TableHead>
-                  <TableHead className="w-32 text-right px-4 py-3 text-xs font-semibold text-slate-600 pr-4">Total Amt</TableHead>
-                  <TableHead className="w-32 px-4 py-3 text-xs font-semibold text-slate-600">Design</TableHead>
-                  <TableHead className="w-32 px-4 py-3 text-xs font-semibold text-slate-600">Remarks</TableHead>
-                  <TableHead className="w-16 text-center px-4 py-3 text-xs font-semibold text-slate-600">Action</TableHead>
+                  <TableHead className="w-[52px] px-2 py-3 text-xs font-semibold text-slate-600 text-center border-r border-slate-200">Sl.</TableHead>
+                  <TableHead className="px-3 py-3 text-xs font-semibold text-slate-600 w-[320px]">Article <span className="text-red-500">*</span></TableHead>
+                  <TableHead className="w-[88px] px-2 py-3 text-xs font-semibold text-slate-600 text-center">UOM</TableHead>
+                  <TableHead className="w-[240px] px-3 py-3 text-xs font-semibold text-slate-600">Description</TableHead>
+                  <TableHead className="w-[120px] text-right px-3 py-3 text-xs font-semibold text-slate-600">PO Qty</TableHead>
+                  <TableHead className="w-[115px] text-right px-3 py-3 text-xs font-semibold text-slate-600">Price</TableHead>
+                  <TableHead className="w-[130px] text-right px-3 py-3 text-xs font-semibold text-slate-600">Total Amt</TableHead>
+                  <TableHead className="w-[165px] px-3 py-3 text-xs font-semibold text-slate-600">Design</TableHead>
+                  <TableHead className="w-[150px] px-3 py-3 text-xs font-semibold text-slate-600">Remarks</TableHead>
+                  <TableHead className="w-[64px] text-center px-2 py-3 text-xs font-semibold text-slate-600">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1453,7 +1430,7 @@ return (
                               if (val) {
                                 const selectedProd = fullProducts.find(p => String(p.id) === val);
                                 if (selectedProd) {
-                                  const resolvedUom = getResolvedUomName(selectedProd.p_uom || selectedProd.uom, selectedProd, uoms);
+                                  const resolvedUom = getResolvedUomName(selectedProd.p_uom || selectedProd.p_uom_id || selectedProd.uom, selectedProd, uoms);
                                   setValue(`items.${index}.uom` as any, resolvedUom, { shouldValidate: true, shouldDirty: true });
                                   setValue(`items.${index}.description` as any, selectedProd.p_description || selectedProd.description || selectedProd.p_name || '', { shouldDirty: true });
                                   
@@ -1636,6 +1613,14 @@ return (
           </div>
         </CardContent>
       </Card>
+
+      <EntityAttachments
+        entityType="trading_supplier_po"
+        entityId={isEdit ? id : undefined}
+        pendingFiles={pendingAttachments}
+        onPendingFilesChange={setPendingAttachments}
+        title="Supplier PO Attachments"
+      />
     </form>
 
     {/* Amendment Confirmation Dialog Modal */}

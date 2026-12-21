@@ -162,9 +162,14 @@ export default function AccountsPage() {
       header: 'Account ID',
       width: 100,
       render: (c: any) => (
-        <span className="text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300">
+        <button
+          type="button"
+          onClick={() => navigate(`/marketing/accounts/overview/${c.id}`)}
+          className="text-[11px] font-mono font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer text-left"
+          title="View Account Overview"
+        >
           {c.com_code || c.id}
-        </span>
+        </button>
       )
     },
     {

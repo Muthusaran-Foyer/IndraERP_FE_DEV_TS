@@ -49,6 +49,207 @@ const cleanName = (val?: string) => {
   return cleaned || '-';
 };
 
+interface ExpandedDetailRow {
+  product_name: string;
+  product_code?: string;
+  uom: string;
+  supplier_po_id?: string;
+  supplier_po_date?: string;
+  schedule_id: string;
+  scheduled_date: string;
+  schedule_qty: number;
+  shipment_id: string;
+  shipment_date: string;
+  shipment_qty: number | null;
+  invoice_id: string;
+  invoice_date: string;
+  invoice_qty: number | null;
+  invoice_value: number | null;
+}
+
+const ExpandedOrderScheduleTable: React.FC<{
+  main: any;
+  sub: any;
+}> = ({ main, sub }) => {
+  const detailId = main?.detail_id;
+  const businessType = String(main?.business_type || 'trading').toLowerCase();
+
+  const { data: fetchedRows, isLoading } = useQuery({
+    queryKey: ['customerOpenOrderLineDetails', detailId, businessType, main?.master_order_id, main?.product_id],
+    queryFn: () =>
+      reportsService.getCustomerOpenOrderStatusDetails({
+        detail_id: detailId,
+        business_type: businessType,
+        master_order_id: main?.master_order_id ?? null,
+        po_id: main?.po_id ?? sub?.po?.po_id ?? null,
+        product_id: main?.product_id ?? null,
+      }),
+    enabled: !!detailId,
+    staleTime: 2 * 60 * 1000,
+  });
+
+  const rows: ExpandedDetailRow[] = React.useMemo(() => {
+    if (Array.isArray(fetchedRows) && fetchedRows.length > 0) {
+      return fetchedRows;
+    }
+    const schedules: any[] = Array.isArray(sub?.schedules) ? sub.schedules : [];
+    const fallback: ExpandedDetailRow[] = [];
+    schedules.forEach((sch) => {
+      const ships: any[] = Array.isArray(sch.shipments) ? sch.shipments : [];
+      if (ships.length === 0) {
+        fallback.push({
+          product_name: main?.product || '-',
+          uom: main?.uom || 'Mtrs',
+          schedule_id: sch.schedule_no || '-',
+          scheduled_date: sch.scheduled_date || '-',
+          schedule_qty: Number(sch.scheduled_qty || 0),
+          shipment_id: '-',
+          shipment_date: '-',
+          shipment_qty: null,
+          invoice_id: '-',
+          invoice_date: '-',
+          invoice_qty: null,
+          invoice_value: null,
+        });
+      } else {
+        ships.forEach((sh) => {
+          const invs: any[] = Array.isArray(sh.invoices) ? sh.invoices : [];
+          if (invs.length === 0) {
+            fallback.push({
+              product_name: main?.product || '-',
+              uom: main?.uom || 'Mtrs',
+              schedule_id: sch.schedule_no || '-',
+              scheduled_date: sch.scheduled_date || '-',
+              schedule_qty: Number(sch.scheduled_qty || 0),
+              shipment_id: sh.shipment_no || '-',
+              shipment_date: sh.shipment_date || '-',
+              shipment_qty: Number(sh.shipped_qty || 0),
+              invoice_id: '-',
+              invoice_date: '-',
+              invoice_qty: null,
+              invoice_value: null,
+            });
+          } else {
+            invs.forEach((inv) => {
+              const hasInv = inv.invoice_no && inv.invoice_no !== 'N/A' && inv.invoice_no !== '-';
+              fallback.push({
+                product_name: main?.product || '-',
+                uom: main?.uom || 'Mtrs',
+                schedule_id: sch.schedule_no || '-',
+                scheduled_date: sch.scheduled_date || '-',
+                schedule_qty: Number(sch.scheduled_qty || 0),
+                shipment_id: sh.shipment_no || '-',
+                shipment_date: sh.shipment_date || '-',
+                shipment_qty: Number(sh.shipped_qty || 0),
+                invoice_id: hasInv ? inv.invoice_no : '-',
+                invoice_date: inv.invoice_date || '-',
+                invoice_qty: hasInv ? Number(inv.invoice_qty ?? sh.shipped_qty ?? 0) : null,
+                invoice_value: hasInv ? Number(inv.invoice_amount || 0) : null,
+              });
+            });
+          }
+        });
+      }
+    });
+    return fallback;
+  }, [fetchedRows, sub, main]);
+
+  if (isLoading) {
+    return (
+      <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-5 px-4 flex items-center justify-center gap-2 text-xs text-slate-500">
+        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+        <span>Loading schedule, shipment, and invoice details...</span>
+      </div>
+    );
+  }
+
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 py-4 px-4 text-center text-xs text-slate-400">
+        No schedules created for this item yet.
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
+      <table className="w-full text-left text-xs border-collapse">
+        <thead>
+          <tr className="bg-indigo-50/70 dark:bg-indigo-950/40 text-slate-700 dark:text-slate-300 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-700">
+            <th className="py-2 px-3 border-r border-slate-200/70 dark:border-slate-700/70">Product Name</th>
+            <th className="py-2 px-3 w-20 text-center border-r border-slate-200/70 dark:border-slate-700/70">UOM</th>
+            <th className="py-2 px-3 w-36 border-r border-slate-200/70 dark:border-slate-700/70">Supplier PO ID</th>
+            <th className="py-2 px-3 w-36 border-r border-slate-200/70 dark:border-slate-700/70">Schedule ID</th>
+            <th className="py-2 px-3 w-28 text-right border-r border-slate-200/70 dark:border-slate-700/70">Schedule Qty</th>
+            <th className="py-2 px-3 w-36 border-r border-slate-200/70 dark:border-slate-700/70">Shipment ID</th>
+            <th className="py-2 px-3 w-28 text-right border-r border-slate-200/70 dark:border-slate-700/70">Shipment Qty</th>
+            <th className="py-2 px-3 w-36 border-r border-slate-200/70 dark:border-slate-700/70">Invoice ID</th>
+            <th className="py-2 px-3 w-28 text-right border-r border-slate-200/70 dark:border-slate-700/70">Invoice Qty</th>
+            <th className="py-2 px-3 w-32 text-right">Invoice Value</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {rows.map((fr, fIdx) => (
+            <tr key={fIdx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+              <td className="py-2 px-3 font-medium text-slate-800 dark:text-slate-200 border-r border-slate-100 dark:border-slate-800 max-w-[240px]">
+                <div className="truncate" title={fr.product_name}>{fr.product_name || '-'}</div>
+                {(fr.product_code || main?.items) && (fr.product_code || main?.items) !== 'N/A' && (
+                  <span className="inline-block text-[10px] font-mono text-indigo-600 dark:text-indigo-400">
+                    Item: {fr.product_code || main?.items}
+                  </span>
+                )}
+              </td>
+              <td className="py-2 px-3 text-center font-mono font-semibold text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800">
+                {fr.uom || 'Mtrs'}
+              </td>
+              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800">
+                <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400">
+                  {fr.supplier_po_id && fr.supplier_po_id !== 'N/A' ? fr.supplier_po_id : '-'}
+                </span>
+                {fr.supplier_po_date && fr.supplier_po_date !== 'N/A' && fr.supplier_po_date !== '-' && (
+                  <span className="block text-[10px] text-slate-400 font-mono">{fr.supplier_po_date}</span>
+                )}
+              </td>
+              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800">
+                <span className="font-mono font-bold text-sky-700 dark:text-sky-400">{fr.schedule_id}</span>
+                {fr.scheduled_date && fr.scheduled_date !== 'N/A' && fr.scheduled_date !== '-' && (
+                  <span className="block text-[10px] text-slate-400 font-mono">{fr.scheduled_date}</span>
+                )}
+              </td>
+              <td className="py-2 px-3 text-right font-mono font-bold text-sky-700 dark:text-sky-400 border-r border-slate-100 dark:border-slate-800">
+                {fmtQty(fr.schedule_qty)}
+              </td>
+              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800">
+                <span className="font-mono font-bold text-amber-700 dark:text-amber-400">{fr.shipment_id}</span>
+                {fr.shipment_date && fr.shipment_date !== 'N/A' && fr.shipment_date !== '-' && (
+                  <span className="block text-[10px] text-slate-400 font-mono">{fr.shipment_date}</span>
+                )}
+              </td>
+              <td className="py-2 px-3 text-right font-mono font-bold text-amber-700 dark:text-amber-400 border-r border-slate-100 dark:border-slate-800">
+                {fr.shipment_qty !== null ? fmtQty(fr.shipment_qty) : '-'}
+              </td>
+              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800">
+                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                  {fr.invoice_id && fr.invoice_id !== 'N/A' ? fr.invoice_id : '-'}
+                </span>
+                {fr.invoice_date && fr.invoice_date !== 'N/A' && fr.invoice_date !== '-' && (
+                  <span className="block text-[10px] text-slate-400 font-mono">{fr.invoice_date}</span>
+                )}
+              </td>
+              <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 border-r border-slate-100 dark:border-slate-800">
+                {fr.invoice_qty !== null ? fmtQty(fr.invoice_qty) : '-'}
+              </td>
+              <td className="py-2 px-3 text-right font-mono font-extrabold text-slate-900 dark:text-white">
+                {fr.invoice_value !== null ? `$${fmtAmt(fr.invoice_value)}` : '-'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
 export default function CustomerOpenOrderStatusPage() {
   const { primaryColor } = useStore();
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -154,6 +355,18 @@ export default function CustomerOpenOrderStatusPage() {
     return 'ALL';
   };
 
+  const [tableSearch, setTableSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = tableSearch.trim();
+      setDebouncedSearch(trimmed);
+      setPage(1);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [tableSearch]);
+
   // Query for POST /api/reports/customer-open-order-status/
   const { data: reportResponse, isLoading } = useQuery({
     queryKey: [
@@ -164,6 +377,7 @@ export default function CustomerOpenOrderStatusPage() {
       activeDuration,
       activeStartDate,
       activeEndDate,
+      debouncedSearch,
       page,
       pageSize
     ],
@@ -175,10 +389,14 @@ export default function CustomerOpenOrderStatusPage() {
           : activeType === '3' || activeType === 'store'
             ? 'store'
             : 'all',
-        order_status: 'OPEN',
+        order_status: debouncedSearch ? 'ALL' : 'OPEN',
         page: page,
         page_size: pageSize
       };
+
+      if (debouncedSearch) {
+        payload.search = debouncedSearch;
+      }
 
       if (activeDuration === '7') {
         if (activeStartDate) payload.from_date = activeStartDate;
@@ -251,16 +469,11 @@ export default function CustomerOpenOrderStatusPage() {
     }));
   };
 
-  // Summary Metrics from API
-  const apiSummary: OpenOrderStatusSummary | null = useMemo(() => {
-    return (reportResponse?.summary as any) || (reportResponse?.data?.summary as any) || null;
-  }, [reportResponse]);
-
   const apiPagination = useMemo(() => {
     return reportResponse?.pagination || reportResponse?.data?.pagination || null;
   }, [reportResponse]);
 
-  // Normalized items mapping to { main, sub } format
+  // Normalized items mapping flat API 1 rows (or legacy { main, sub }) into consistent row objects
   const reportRows: OpenOrderStatusItem[] = useMemo(() => {
     const rawData = Array.isArray(reportResponse?.results)
       ? reportResponse.results
@@ -275,40 +488,64 @@ export default function CustomerOpenOrderStatusPage() {
         return item as OpenOrderStatusItem;
       }
 
-      // Fallback normalizer for flat items
+      const orderedQty = Number(item.ordered_qty ?? item.product_qty ?? item.quantity ?? 0);
+      const schedQty = Number(item.overall_scheduled_qty ?? item.schedule_qty ?? 0);
+      const shipQty = Number(item.overall_shipment_qty ?? item.shipment_qty ?? 0);
+      const invQty = Number(item.overall_invoice_qty ?? item.invoice_qty ?? 0);
+
       return {
         main: {
-          po_no: item.po_no || item.sub_po || item.po_number || `PO-${idx + 1}`,
-          po_date: item.po_date || item.ertex_etd || '-',
-          invoice_no: item.invoice_no || item.inv_no || '-',
-          inv_date: item.inv_date || item.invoice_date || '-',
+          detail_id: item.detail_id,
+          po_id: item.po_id,
+          master_order_id: item.master_order_id,
+          product_id: item.product_id,
+          po_no: item.customer_po_no && item.customer_po_no !== 'N/A' ? item.customer_po_no : (item.our_po_no || item.po_no || `PO-${idx + 1}`),
+          customer_po_no: item.customer_po_no || item.po_no || '-',
+          our_po_no: item.our_po_no || item.supplier_po_no || '-',
+          po_date: item.po_date || '-',
+          invoice_no: item.invoice_no || '-',
+          inv_date: item.inv_date || '-',
           product: item.product || item.product_name || '-',
           items: item.items || item.item_code || '-',
-          product_qty: Number(item.product_qty ?? item.quantity ?? 0),
-          schedule_qty: Number(item.schedule_qty ?? item.quantity ?? 0),
-          shipment_qty: Number(item.shipment_qty ?? item.quantity ?? 0),
-          balance_qty: Number(item.balance_qty ?? 0),
-          uom: String(item.uom || 'KGS'),
+          product_qty: orderedQty,
+          schedule_qty: schedQty,
+          shipment_qty: shipQty,
+          invoice_qty: invQty,
+          balance_qty: Number(item.balance_qty ?? Math.max(0, orderedQty - shipQty)),
+          uom: String(item.uom || 'Mtrs'),
           customer_name: item.customer_name || '-',
           supplier_name: item.supplier_name || '-',
           business_type: item.business_type || 'TRADING',
           order_status: item.order_status || (item.is_pending ? 'OPEN' : 'CLOSED')
-        },
+        } as any,
         sub: item.sub || {
           po: {
-            po_id: idx + 1,
-            po_no: item.po_no || item.sub_po || `PO-${idx + 1}`,
-            po_date: item.po_date || item.ertex_etd || '-',
-            ordered_qty: Number(item.product_qty ?? item.quantity ?? 0),
+            po_id: item.po_id || idx + 1,
+            po_no: item.our_po_no || item.po_no || `PO-${idx + 1}`,
+            po_date: item.po_date || '-',
+            ordered_qty: orderedQty,
             unit_price: Number(item.unit_price ?? 0),
-            total_value: Number(item.total_value ?? item.value ?? item.value_eur ?? 0),
-            uom: String(item.uom || 'KGS')
+            total_value: Number(item.total_value ?? 0),
+            uom: String(item.uom || 'Mtrs')
           },
-          shipments: []
+          schedules: []
         }
       };
     });
   }, [reportResponse]);
+
+  const filteredReportRows = reportRows;
+
+  React.useEffect(() => {
+    if (debouncedSearch && reportRows.length > 0 && reportRows.length <= 20) {
+      const nextExpanded: Record<string, boolean> = {};
+      reportRows.forEach((_, idx) => {
+        const rowId = `row-${idx}`;
+        nextExpanded[rowId] = true;
+      });
+      setExpandedRows(nextExpanded);
+    }
+  }, [debouncedSearch, reportRows]);
 
   const renderOrderStatusBadge = (status?: string) => {
     const s = (status || '').toUpperCase().trim();
@@ -362,24 +599,24 @@ export default function CustomerOpenOrderStatusPage() {
             </button>
           </td>
 
+          {/* OUR PO NO */}
+          <td className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/60 font-bold">
+            {(main as any).our_po_no && (main as any).our_po_no !== 'N/A' && (main as any).our_po_no !== '-' ? (
+              <span className="inline-block px-2.5 py-1 rounded text-xs border font-mono font-bold bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-300 whitespace-nowrap">
+                {(main as any).our_po_no}
+              </span>
+            ) : (
+              <span className="text-slate-400 text-[11px]">-</span>
+            )}
+          </td>
+
           {/* CUSTOMER PO NO & DATE */}
           <td className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/60 font-bold">
-            <span className="inline-block px-2.5 py-1 rounded text-xs border font-bold bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-300 whitespace-nowrap">
+            <span className="inline-block px-2 py-0.5 rounded text-[11px] border font-bold bg-slate-50 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 whitespace-nowrap">
               {(main as any).customer_po_no && (main as any).customer_po_no !== 'N/A' ? (main as any).customer_po_no : (main.po_no || '-')}
             </span>
             {main.po_date && (
               <span className="block text-[10px] text-slate-400 font-mono mt-0.5">{main.po_date}</span>
-            )}
-          </td>
-
-          {/* OUR PO NO */}
-          <td className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/60 font-bold">
-            {(main as any).supplier_po_no && (main as any).supplier_po_no !== 'N/A' ? (
-              <span className="inline-block px-2 py-0.5 rounded text-[11px] border font-mono font-bold bg-slate-50 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 whitespace-nowrap">
-                {(main as any).supplier_po_no}
-              </span>
-            ) : (
-              <span className="text-slate-400 text-[11px]">-</span>
             )}
           </td>
 
@@ -429,19 +666,26 @@ export default function CustomerOpenOrderStatusPage() {
             {fmtQty(main.shipment_qty)}
           </td>
 
-          {/* BALANCE QTY */}
-          <td className="py-3 px-3 text-right border-r border-slate-200/80 dark:border-slate-700/60 font-black text-rose-600 dark:text-rose-400">
-            <div>{fmtQty(main.balance_qty)}</div>
-            {Number(main.product_qty || 0) > 0 && (
-              <div className="mt-1 h-1 w-full bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-emerald-500 rounded-full"
-                  style={{
-                    width: `${Math.min(100, Math.round((Number(main.shipment_qty || 0) / Number(main.product_qty)) * 100))}%`
-                  }}
-                />
-              </div>
-            )}
+          {/* OVERALL INVOICE QTY */}
+          <td className="py-3 px-3 text-right border-r border-slate-200/80 dark:border-slate-700/60 font-black text-emerald-700 dark:text-emerald-400">
+            {(() => {
+              const directInvQty = (main as any).invoice_qty;
+              const invQty =
+                directInvQty !== undefined && directInvQty !== null
+                  ? Number(directInvQty)
+                  : (sub?.schedules || []).reduce((acc, sch) => {
+                      return (
+                        acc +
+                        (sch.shipments || []).reduce((sAcc, sh) => {
+                          const hasInv = (sh.invoices || []).some(
+                            (inv) => inv.invoice_no && inv.invoice_no !== 'N/A'
+                          );
+                          return sAcc + (hasInv ? Number(sh.shipped_qty || 0) : 0);
+                        }, 0)
+                      );
+                    }, 0);
+              return fmtQty(invQty);
+            })()}
           </td>
 
           {/* BUSINESS TYPE */}
@@ -471,344 +715,13 @@ export default function CustomerOpenOrderStatusPage() {
           </td>
         </tr>
 
-        {/* ── EXPANDED HIERARCHY TREE NODES (INTERACTIVE DRILL DOWN: PO -> SCHEDULE -> SHIPMENT -> INVOICE -> PAYMENT) ── */}
-        {isExpanded && sub && (
-          <>
-            {/* LEVEL 1: SUB PO ROW */}
-            {sub.po && (
-              <tr className="bg-indigo-50/40 dark:bg-indigo-950/20 border-b border-indigo-100 dark:border-indigo-900/40 text-xs font-semibold">
-                <td className="py-2.5 px-3 pl-8 text-indigo-600 dark:text-indigo-400" colSpan={3}>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-slate-400 font-bold">├─</span>
-                    <Package className="w-3.5 h-3.5 text-indigo-500" />
-                    <span className="font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                      Sub PO: {sub.po.po_no}
-                    </span>
-                    <span className="text-[10px] text-slate-500 font-mono">Date: {sub.po.po_date}</span>
-                  </div>
-                </td>
-                <td className="py-2.5 px-3" colSpan={2}>
-                  <span className="text-slate-500 font-normal">Ordered: </span>
-                  <strong className="text-slate-900 dark:text-white">{fmtQty(sub.po.ordered_qty)} {sub.po.uom || main.uom}</strong>
-                </td>
-                <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-700 dark:text-slate-300">
-                  {sub.po.uom || main.uom}
-                </td>
-                <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">
-                  ${fmtAmt(sub.po.unit_price)} / unit
-                </td>
-                <td className="py-2.5 px-3 text-right font-mono font-extrabold text-indigo-600 dark:text-indigo-400" colSpan={2}>
-                  Val: ${fmtAmt(sub.po.total_value)}
-                </td>
-                <td className="py-2.5 px-3" colSpan={4} />
-              </tr>
-            )}
-
-            {/* LEVEL 2: SCHEDULES (CLICK TO TOGGLE SHIPMENTS) */}
-            {sub.schedules && sub.schedules.length > 0 ? (
-              sub.schedules.map((sch, schIdx) => {
-                const schKey = `sch-${idx}-${sch.schedule_id || schIdx}`;
-                const isSchExpanded = !!expandedSchedules[schKey];
-                const hasShipments = sch.shipments && sch.shipments.length > 0;
-
-                return (
-                  <React.Fragment key={schKey}>
-                    {/* SCHEDULE ROW */}
-                    <tr className="bg-sky-50/50 dark:bg-sky-950/30 hover:bg-sky-100/70 dark:hover:bg-sky-900/40 transition-colors border-b border-sky-100 dark:border-sky-900/30 text-[11px]">
-                      <td className="py-2 px-3 pl-12" colSpan={4}>
-                        <div className="flex items-center gap-2">
-                          {hasShipments ? (
-                            <button
-                              onClick={() => toggleScheduleExpand(schKey)}
-                              className="p-0.5 rounded hover:bg-sky-200 dark:hover:bg-sky-800 text-sky-700 dark:text-sky-300 transition-colors cursor-pointer"
-                              title={isSchExpanded ? "Collapse Shipments" : "Expand Shipments"}
-                            >
-                              {isSchExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                            </button>
-                          ) : (
-                            <span className="w-3.5 inline-block" />
-                          )}
-                          <span className="font-mono text-slate-400">│ &nbsp; ├─</span>
-                          <Calendar className="w-3.5 h-3.5 text-sky-500" />
-                          <span
-                            onClick={() => hasShipments && toggleScheduleExpand(schKey)}
-                            className={cn("font-bold font-mono text-slate-800 dark:text-slate-200", hasShipments && "cursor-pointer hover:underline")}
-                          >
-                            Schedule: {sch.schedule_no}
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-mono">Scheduled Date: {sch.scheduled_date}</span>
-                          {hasShipments && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300 border border-sky-300/40">
-                              {sch.shipments!.length} Shipment{sch.shipments!.length > 1 ? 's' : ''} {isSchExpanded ? '▲' : '▼'}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono font-bold text-sky-600 dark:text-sky-400" colSpan={4}>
-                        Scheduled Qty: {fmtQty(sch.scheduled_qty)}
-                      </td>
-                      <td className="py-2 px-3 text-center" colSpan={2}>
-                        {renderOrderStatusBadge(sch.status || 'SCHEDULED')}
-                      </td>
-                      <td className="py-2 px-3" colSpan={4} />
-                    </tr>
-
-                    {/* LEVEL 3: SHIPMENTS (SHOWN ONLY IF SCHEDULE IS EXPANDED) */}
-                    {isSchExpanded && sch.shipments && sch.shipments.map((shipment, sIdx) => {
-                      const shipKey = `ship-${idx}-${schIdx}-${shipment.shipment_id || sIdx}`;
-                      const isShipExpanded = !!expandedShipments[shipKey];
-                      const hasInvoices = shipment.invoices && shipment.invoices.length > 0;
-
-                      return (
-                        <React.Fragment key={shipKey}>
-                          {/* SHIPMENT ROW */}
-                          <tr className="bg-emerald-50/40 dark:bg-emerald-950/30 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40 transition-colors border-b border-emerald-100 dark:border-emerald-900/30 text-xs">
-                            <td className="py-2.5 px-3 pl-16" colSpan={4}>
-                              <div className="flex items-center gap-2">
-                                {hasInvoices ? (
-                                  <button
-                                    onClick={() => toggleShipmentExpand(shipKey)}
-                                    className="p-0.5 rounded hover:bg-emerald-200 dark:hover:bg-emerald-800 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer"
-                                    title={isShipExpanded ? "Collapse Invoices" : "Expand Invoices"}
-                                  >
-                                    {isShipExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                                  </button>
-                                ) : (
-                                  <span className="w-3.5 inline-block" />
-                                )}
-                                <span className="font-mono text-slate-400 font-bold">│ &nbsp; │ &nbsp; ├─</span>
-                                <Truck className="w-3.5 h-3.5 text-emerald-600" />
-                                <span
-                                  onClick={() => hasInvoices && toggleShipmentExpand(shipKey)}
-                                  className={cn("font-bold text-slate-900 dark:text-white font-mono", hasInvoices && "cursor-pointer hover:underline")}
-                                >
-                                  Shipment #{shipment.shipment_no}
-                                </span>
-                                <span className="text-[10px] text-slate-500 font-mono">Date: {shipment.shipment_date}</span>
-                                {hasInvoices && (
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-300/40">
-                                    {shipment.invoices!.length} Invoice{shipment.invoices!.length > 1 ? 's' : ''} {isShipExpanded ? '▲' : '▼'}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 text-[11px]" colSpan={2}>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span>Container: <strong className="font-mono text-slate-900 dark:text-white">{shipment.container_no || 'N/A'}</strong></span>
-                                {hasInvoices && shipment.invoices!.map((inv: any, iIdx: number) => (
-                                  <span
-                                    key={inv.invoice_id || iIdx}
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-mono text-[10px] font-bold border border-amber-300/50"
-                                  >
-                                    Inv: {inv.invoice_no} ({fmtQty(inv.invoice_qty ?? shipment.shipped_qty)})
-                                  </span>
-                                ))}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400" colSpan={3}>
-                              Shipped: {fmtQty(shipment.shipped_qty)}
-                            </td>
-                            <td className="py-2.5 px-3 text-center" colSpan={2}>
-                              {renderOrderStatusBadge(shipment.status || 'SHIPPED')}
-                            </td>
-                            <td className="py-2.5 px-3" colSpan={3} />
-                          </tr>
-
-                          {/* LEVEL 4: INVOICES (SHOWN ONLY IF SHIPMENT IS EXPANDED) */}
-                          {isShipExpanded && shipment.invoices && shipment.invoices.map((inv, invIdx) => {
-                            const invKey = `inv-${idx}-${schIdx}-${sIdx}-${inv.invoice_id || invIdx}`;
-                            const isInvExpanded = !!expandedInvoices[invKey];
-                            const hasPayments = inv.payments && inv.payments.length > 0;
-
-                            return (
-                              <React.Fragment key={invKey}>
-                                {/* INVOICE ROW */}
-                                <tr className="bg-amber-50/40 dark:bg-amber-950/30 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 transition-colors border-b border-amber-100 dark:border-amber-900/30 text-[11px]">
-                                  <td className="py-2 px-3 pl-20" colSpan={4}>
-                                    <div className="flex items-center gap-2">
-                                      {hasPayments ? (
-                                        <button
-                                          onClick={() => toggleInvoiceExpand(invKey)}
-                                          className="p-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
-                                          title={isInvExpanded ? "Collapse Payments" : "Expand Payments"}
-                                        >
-                                          {isInvExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                                        </button>
-                                      ) : (
-                                        <span className="w-3.5 inline-block" />
-                                      )}
-                                      <span className="font-mono text-slate-400">│ &nbsp; │ &nbsp; │ &nbsp; ├─</span>
-                                      <FileText className="w-3.5 h-3.5 text-amber-500" />
-                                      <span
-                                        onClick={() => hasPayments && toggleInvoiceExpand(invKey)}
-                                        className={cn("font-bold font-mono text-slate-800 dark:text-slate-200", hasPayments && "cursor-pointer hover:underline")}
-                                      >
-                                        Invoice: #{inv.invoice_no}
-                                      </span>
-                                      <span className="text-[10px] text-slate-400 font-mono">Invoice Date: {inv.invoice_date}</span>
-                                      {hasPayments && (
-                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300 border border-purple-300/40">
-                                          {inv.payments!.length} Payment{inv.payments!.length > 1 ? 's' : ''} {isInvExpanded ? '▲' : '▼'}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="py-2 px-3 text-right font-mono font-extrabold text-emerald-600 dark:text-emerald-400" colSpan={4}>
-                                    Inv Qty: {fmtQty((inv as any).invoice_qty ?? shipment.shipped_qty)} &bull; Inv Amt: ${fmtAmt(inv.invoice_amount)}
-                                  </td>
-                                  <td className="py-2 px-3 text-center" colSpan={2}>
-                                    {renderOrderStatusBadge(inv.status || 'BILLED')}
-                                  </td>
-                                  <td className="py-2 px-3" colSpan={4} />
-                                </tr>
-
-                                {/* LEVEL 5: PAYMENTS (SHOWN ONLY IF INVOICE IS EXPANDED) */}
-                                {isInvExpanded && inv.payments && inv.payments.map((pmt, pmtIdx) => (
-                                  <tr key={pmt.payment_id || pmtIdx} className="bg-purple-50/30 dark:bg-purple-950/30 border-b border-purple-100 dark:border-purple-900/20 text-[11px]">
-                                    <td className="py-1.5 px-3 pl-24" colSpan={4}>
-                                      <div className="flex items-center gap-2">
-                                        <span className="font-mono text-slate-400">│ &nbsp; │ &nbsp; │ &nbsp; │ &nbsp; └─</span>
-                                        <CreditCard className="w-3 h-3 text-purple-500" />
-                                        <span className="font-bold font-mono text-slate-700 dark:text-slate-300">
-                                          Payment: {pmt.payment_no}
-                                        </span>
-                                        <span className="text-[10px] text-slate-400 font-mono">Payment Date: {pmt.payment_date}</span>
-                                      </div>
-                                    </td>
-                                    <td className="py-1.5 px-3 text-right font-mono font-bold text-purple-700 dark:text-purple-300" colSpan={4}>
-                                      Paid Amount: ${fmtAmt(pmt.paid_amount)}
-                                    </td>
-                                    <td className="py-1.5 px-3 text-center" colSpan={2}>
-                                      {renderOrderStatusBadge(pmt.payment_status || 'RECEIVED')}
-                                    </td>
-                                    <td className="py-1.5 px-3" colSpan={4} />
-                                  </tr>
-                                ))}
-                              </React.Fragment>
-                            );
-                          })}
-                        </React.Fragment>
-                      );
-                    })}
-                  </React.Fragment>
-                );
-              })
-            ) : (
-              /* LEGACY FALLBACK FOR FLAT SHIPMENTS DIRECTLY UNDER SUB */
-              sub.shipments && sub.shipments.map((shipment, sIdx) => {
-                const shipKey = `flat-ship-${idx}-${shipment.shipment_id || sIdx}`;
-                const isShipExpanded = !!expandedShipments[shipKey];
-                const hasInvoices = shipment.invoices && shipment.invoices.length > 0;
-
-                return (
-                  <React.Fragment key={shipKey}>
-                    <tr className="bg-emerald-50/40 dark:bg-emerald-950/30 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40 transition-colors border-b border-emerald-100 dark:border-emerald-900/30 text-xs">
-                      <td className="py-2.5 px-3 pl-12" colSpan={4}>
-                        <div className="flex items-center gap-2">
-                          {hasInvoices ? (
-                            <button
-                              onClick={() => toggleShipmentExpand(shipKey)}
-                              className="p-0.5 rounded hover:bg-emerald-200 dark:hover:bg-emerald-800 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer"
-                              title={isShipExpanded ? "Collapse Invoices" : "Expand Invoices"}
-                            >
-                              {isShipExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                            </button>
-                          ) : (
-                            <span className="w-3.5 inline-block" />
-                          )}
-                          <span className="font-mono text-slate-400 font-bold">│ &nbsp; ├─</span>
-                          <Truck className="w-3.5 h-3.5 text-emerald-600" />
-                          <span
-                            onClick={() => hasInvoices && toggleShipmentExpand(shipKey)}
-                            className={cn("font-bold text-slate-900 dark:text-white font-mono", hasInvoices && "cursor-pointer hover:underline")}
-                          >
-                            Shipment #{shipment.shipment_no}
-                          </span>
-                          <span className="text-[10px] text-slate-500 font-mono">Date: {shipment.shipment_date}</span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 text-[11px]" colSpan={2}>
-                        Container: <strong className="font-mono text-slate-900 dark:text-white">{shipment.container_no || 'N/A'}</strong> | Liner: <strong>{shipment.vessel_liner || 'N/A'}</strong>
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400" colSpan={3}>
-                        Shipped: {fmtQty(shipment.shipped_qty)}
-                      </td>
-                      <td className="py-2.5 px-3 text-center" colSpan={2}>
-                        {renderOrderStatusBadge(shipment.status || 'SHIPPED')}
-                      </td>
-                      <td className="py-2.5 px-3" colSpan={3} />
-                    </tr>
-
-                    {isShipExpanded && shipment.invoices && shipment.invoices.map((inv, invIdx) => {
-                      const invKey = `flat-inv-${idx}-${sIdx}-${inv.invoice_id || invIdx}`;
-                      const isInvExpanded = !!expandedInvoices[invKey];
-                      const hasPayments = inv.payments && inv.payments.length > 0;
-
-                      return (
-                        <React.Fragment key={invKey}>
-                          <tr className="bg-amber-50/40 dark:bg-amber-950/30 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 transition-colors border-b border-amber-100 dark:border-amber-900/30 text-[11px]">
-                            <td className="py-2 px-3 pl-16" colSpan={4}>
-                              <div className="flex items-center gap-2">
-                                {hasPayments ? (
-                                  <button
-                                    onClick={() => toggleInvoiceExpand(invKey)}
-                                    className="p-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
-                                    title={isInvExpanded ? "Collapse Payments" : "Expand Payments"}
-                                  >
-                                    {isInvExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                                  </button>
-                                ) : (
-                                  <span className="w-3.5 inline-block" />
-                                )}
-                                <span className="font-mono text-slate-400">│ &nbsp; │ &nbsp; ├─</span>
-                                <FileText className="w-3.5 h-3.5 text-amber-500" />
-                                <span
-                                  onClick={() => hasPayments && toggleInvoiceExpand(invKey)}
-                                  className={cn("font-bold font-mono text-slate-800 dark:text-slate-200", hasPayments && "cursor-pointer hover:underline")}
-                                >
-                                  Invoice: #{inv.invoice_no}
-                                </span>
-                                <span className="text-[10px] text-slate-400 font-mono">Invoice Date: {inv.invoice_date}</span>
-                              </div>
-                            </td>
-                            <td className="py-2 px-3 text-right font-mono font-extrabold text-emerald-600 dark:text-emerald-400" colSpan={4}>
-                              Inv Amount: ${fmtAmt(inv.invoice_amount)}
-                            </td>
-                            <td className="py-2 px-3 text-center" colSpan={2}>
-                              {renderOrderStatusBadge(inv.status || 'BILLED')}
-                            </td>
-                            <td className="py-2 px-3" colSpan={4} />
-                          </tr>
-
-                          {isInvExpanded && inv.payments && inv.payments.map((pmt, pmtIdx) => (
-                            <tr key={pmt.payment_id || pmtIdx} className="bg-purple-50/30 dark:bg-purple-950/30 border-b border-purple-100 dark:border-purple-900/20 text-[11px]">
-                              <td className="py-1.5 px-3 pl-20" colSpan={4}>
-                                <div className="flex items-center gap-2">
-                                  <span className="font-mono text-slate-400">│ &nbsp; │ &nbsp; │ &nbsp; └─</span>
-                                  <CreditCard className="w-3 h-3 text-purple-500" />
-                                  <span className="font-bold font-mono text-slate-700 dark:text-slate-300">
-                                    Payment: {pmt.payment_no}
-                                  </span>
-                                  <span className="text-[10px] text-slate-400 font-mono">Payment Date: {pmt.payment_date}</span>
-                                </div>
-                              </td>
-                              <td className="py-1.5 px-3 text-right font-mono font-bold text-purple-700 dark:text-purple-300" colSpan={4}>
-                                Paid Amount: ${fmtAmt(pmt.paid_amount)}
-                              </td>
-                              <td className="py-1.5 px-3 text-center" colSpan={2}>
-                                {renderOrderStatusBadge(pmt.payment_status || 'RECEIVED')}
-                              </td>
-                              <td className="py-1.5 px-3" colSpan={4} />
-                            </tr>
-                          ))}
-                        </React.Fragment>
-                      );
-                    })}
-                  </React.Fragment>
-                );
-              })
-            )}
-          </>
+        {/* ── EXPANDED DRILLDOWN: 2ND API SCHEDULE -> SHIPMENT -> INVOICE DETAILS TABLE ── */}
+        {isExpanded && (
+          <tr className="bg-slate-50/90 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-700">
+            <td colSpan={14} className="p-3 pl-10">
+              <ExpandedOrderScheduleTable main={main} sub={sub} />
+            </td>
+          </tr>
         )}
       </React.Fragment>
     );
@@ -829,62 +742,7 @@ export default function CustomerOpenOrderStatusPage() {
         </div>
       </div>
 
-      {/* 2. Summary KPI Metrics Cards Header */}
-      {hasApplied && apiSummary && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Total Records</span>
-              <Layers className="w-4 h-4 text-indigo-500" />
-            </div>
-            <p className="text-lg font-black text-slate-900 dark:text-white">
-              {apiSummary.total_records?.toLocaleString('en-US') || 0}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Product Qty</span>
-              <Package className="w-4 h-4 text-emerald-500" />
-            </div>
-            <p className="text-lg font-black text-slate-900 dark:text-white">
-              {fmtQty(apiSummary.total_product_quantity)}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Scheduled Qty</span>
-              <Clock className="w-4 h-4 text-sky-500" />
-            </div>
-            <p className="text-lg font-black text-slate-900 dark:text-white">
-              {fmtQty(apiSummary.total_scheduled_quantity)}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Shipment Qty</span>
-              <Truck className="w-4 h-4 text-amber-500" />
-            </div>
-            <p className="text-lg font-black text-slate-900 dark:text-white">
-              {fmtQty(apiSummary.total_shipment_quantity)}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Balance Qty</span>
-              <Scale className="w-4 h-4 text-rose-500" />
-            </div>
-            <p className="text-lg font-black text-slate-900 dark:text-white">
-              {fmtQty(apiSummary.total_balance_quantity)}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* 3. Standard ERP Filter Card */}
+      {/* 2. Standard ERP Filter Card */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs">
         <div className="flex flex-wrap items-end gap-4 sm:gap-5">
           {/* TYPE */}
@@ -993,49 +851,55 @@ export default function CustomerOpenOrderStatusPage() {
       {/* 4. Main Data Hierarchy Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden flex flex-col">
         {/* Table Toolbar */}
-        <div className="px-5 py-3.5 bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-5 py-3 bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-800 dark:text-slate-200 tracking-wide uppercase">
-              Customer Open Order Status Hierarchy Matrix
-            </span>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              ({reportRows.length} records)
+              Customer Open Order Status
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-8 w-8 rounded-lg"
-              onClick={() => scrollTable('left')}
-              title="Scroll Table Left"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-8 w-8 rounded-lg"
-              onClick={() => scrollTable('right')}
-              title="Scroll Table Right"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </Button>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={tableSearch}
+              onChange={(e) => setTableSearch(e.target.value)}
+              placeholder="Search Sales Order, PO, schedule, shipment, invoice..."
+              className="h-8 w-64 px-3 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-lg"
+                onClick={() => scrollTable('left')}
+                title="Scroll Table Left"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-lg"
+                onClick={() => scrollTable('right')}
+                title="Scroll Table Right"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
         </div>
 
         {/* Scrollable Table Area */}
-        <div ref={tableContainerRef} className="overflow-auto max-h-[580px] reports-scrollbar">
-          <table className="w-full text-left text-xs border-collapse min-w-[1520px]">
+        <div ref={tableContainerRef} className="overflow-auto max-h-[600px] reports-scrollbar">
+          <table className="w-full text-left text-xs border-collapse min-w-[1280px]">
             <thead className="sticky top-0 z-10">
               <tr className="bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-xs text-slate-700 dark:text-slate-300 font-extrabold uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-700">
                 <th className="py-3 px-3 w-10 text-center border-r border-slate-200 dark:border-slate-700"></th>
-                <th className="py-3 px-3 min-w-[140px] text-center border-r border-slate-200 dark:border-slate-700">
-                  CUSTOMER PO NO & DATE
-                </th>
                 <th className="py-3 px-3 min-w-[120px] text-center border-r border-slate-200 dark:border-slate-700">
                   OUR PO NO
+                </th>
+                <th className="py-3 px-3 min-w-[140px] text-center border-r border-slate-200 dark:border-slate-700">
+                  CUSTOMER PO NO
                 </th>
                 <th className="py-3 px-3 min-w-[150px] border-r border-slate-200 dark:border-slate-700">
                   CUSTOMER NAME
@@ -1050,16 +914,16 @@ export default function CustomerOpenOrderStatusPage() {
                   UOM
                 </th>
                 <th className="py-3 px-3 min-w-[100px] text-right border-r border-slate-200 dark:border-slate-700">
-                  PRODUCT QTY
+                  ORDERED QTY
                 </th>
-                <th className="py-3 px-3 min-w-[100px] text-right border-r border-slate-200 dark:border-slate-700">
-                  SCHEDULE QTY
+                <th className="py-3 px-3 min-w-[115px] text-right border-r border-slate-200 dark:border-slate-700">
+                  OVERALL SCHEDULED QTY
                 </th>
-                <th className="py-3 px-3 min-w-[100px] text-right border-r border-slate-200 dark:border-slate-700">
-                  SHIPMENT QTY
+                <th className="py-3 px-3 min-w-[115px] text-right border-r border-slate-200 dark:border-slate-700">
+                  OVERALL SHIPMENT QTY
                 </th>
-                <th className="py-3 px-3 min-w-[100px] text-right border-r border-slate-200 dark:border-slate-700">
-                  BALANCE QTY
+                <th className="py-3 px-3 min-w-[115px] text-right border-r border-slate-200 dark:border-slate-700">
+                  OVERALL INVOICE QTY
                 </th>
                 <th className="py-3 px-3 min-w-[100px] text-center border-r border-slate-200 dark:border-slate-700">
                   BUSINESS TYPE
@@ -1094,7 +958,7 @@ export default function CustomerOpenOrderStatusPage() {
                     ))}
                   </tr>
                 ))
-              ) : reportRows.length === 0 ? (
+              ) : filteredReportRows.length === 0 ? (
                 <tr>
                   <td colSpan={14} className="py-12 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
@@ -1108,24 +972,19 @@ export default function CustomerOpenOrderStatusPage() {
                   </td>
                 </tr>
               ) : (
-                reportRows.map((row, idx) => renderTreeRows(row, idx))
+                filteredReportRows.map((row, idx) => renderTreeRows(row, idx))
               )}
             </tbody>
           </table>
         </div>
 
-        {/* Footer Summary & Pagination */}
+        {/* Footer Pagination */}
         <div className="p-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
           <div className="flex items-center gap-4">
             <span className="font-semibold">
-              Showing <strong className="text-slate-900 dark:text-white">{reportRows.length}</strong> Open Orders
+              Showing <strong className="text-slate-900 dark:text-white">{filteredReportRows.length}</strong>
+              {apiPagination?.total_records ? ` of ${apiPagination.total_records.toLocaleString('en-US')}` : ''} records
             </span>
-            {apiSummary && (
-              <div className="hidden sm:flex items-center gap-4 text-[11px] font-mono border-l border-slate-200 dark:border-slate-700 pl-4">
-                <span>Total Product Qty: <strong>{fmtQty(apiSummary.total_product_quantity)}</strong></span>
-                <span>Total Balance Qty: <strong>{fmtQty(apiSummary.total_balance_quantity)}</strong></span>
-              </div>
-            )}
           </div>
 
           <div className="flex items-center gap-3 ml-auto">
@@ -1180,16 +1039,20 @@ export default function CustomerOpenOrderStatusPage() {
             const m: any = selectedOrder?.main || {};
             const s: any = selectedOrder?.sub || {};
             const schedules: any[] = Array.isArray(s.schedules) ? s.schedules : [];
-            const invoiceQty = schedules.reduce((acc, sch) => {
-              const ships: any[] = Array.isArray(sch.shipments) ? sch.shipments : [];
-              return acc + ships.reduce((sAcc, sh) => {
-                const hasInv = Array.isArray(sh.invoices) && sh.invoices.some((inv: any) => inv.invoice_no && inv.invoice_no !== 'N/A');
-                return sAcc + (hasInv ? Number(sh.shipped_qty || 0) : 0);
-              }, 0);
-            }, 0) || (m.invoice_no && m.invoice_no !== 'N/A' && m.invoice_no !== '-' ? Number(m.shipment_qty || 0) : 0);
+            const directInvQty = m.invoice_qty;
+            const invoiceQty =
+              directInvQty !== undefined && directInvQty !== null
+                ? Number(directInvQty)
+                : schedules.reduce((acc, sch) => {
+                    const ships: any[] = Array.isArray(sch.shipments) ? sch.shipments : [];
+                    return acc + ships.reduce((sAcc, sh) => {
+                      const hasInv = Array.isArray(sh.invoices) && sh.invoices.some((inv: any) => inv.invoice_no && inv.invoice_no !== 'N/A');
+                      return sAcc + (hasInv ? Number(sh.shipped_qty || 0) : 0);
+                    }, 0);
+                  }, 0) || (m.invoice_no && m.invoice_no !== 'N/A' && m.invoice_no !== '-' ? Number(m.shipment_qty || 0) : 0);
 
             const custPoNo = m.customer_po_no && m.customer_po_no !== 'N/A' ? m.customer_po_no : (m.po_no || '-');
-            const ourPoNo = m.supplier_po_no && m.supplier_po_no !== 'N/A' ? m.supplier_po_no : (s.po?.supplier_po_no || '-');
+            const ourPoNo = m.our_po_no && m.our_po_no !== 'N/A' ? m.our_po_no : (m.supplier_po_no && m.supplier_po_no !== 'N/A' ? m.supplier_po_no : (s.po?.supplier_po_no || '-'));
             const uomLabel = s.po?.uom || m.uom || '';
 
             return (

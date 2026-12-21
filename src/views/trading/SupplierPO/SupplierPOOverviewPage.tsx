@@ -1,6 +1,7 @@
 import { AuditLogViewer } from '@/components/ui/AuditLogViewer';
 import { useState, useMemo } from 'react';
 import { useParams, useNavigate, NavLink } from 'react-router-dom';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -308,8 +309,8 @@ export default function TradingSupplierPOOverviewPage() {
       const pId = isObj ? productId.id : productId;
       const resolvedProduct = productsList.find((p: any) => p.id === pId || String(p.id) === String(pId));
 
-      const productCode = isObj ? productId.p_code : (resolvedProduct?.p_code || resolvedProduct?.code || `PROD-${pId}`);
-      const productName = isObj ? productId.p_name : (resolvedProduct?.p_name || resolvedProduct?.name || 'N/A');
+      const productCode = (isObj ? productId.p_article_no : resolvedProduct?.p_article_no) || item.pd_article_no || (isObj ? productId.p_code : (resolvedProduct?.p_code || resolvedProduct?.code)) || `PROD-${pId}`;
+      const productName = (isObj ? productId.p_name : (resolvedProduct?.p_name || resolvedProduct?.name)) || item.supplier_des || 'N/A';
       let productUom = 'PCS';
       if (item.pd_uom && typeof item.pd_uom === 'object') {
         productUom = item.pd_uom.uom_name || item.pd_uom.name || item.pd_uom.uom_code || 'PCS';
@@ -333,7 +334,7 @@ export default function TradingSupplierPOOverviewPage() {
         ...item,
         id: item.id || String(pId),
         articleNo: productCode,
-        description: item.supplier_des || productName || 'N/A',
+        description: productName,
         quantity: q,
         pricePerUnit: p,
         total: q * p,
@@ -652,6 +653,13 @@ export default function TradingSupplierPOOverviewPage() {
                           <p className="text-xs text-slate-650 dark:text-slate-300 leading-relaxed">{po.po_termsand_conditions}</p>
                         </Card>
                       )}
+
+                      <EntityAttachments
+                        entityType="trading_supplier_po"
+                        entityId={po?.id || id}
+                        readOnly
+                        title="Supplier PO Attachments"
+                      />
                     </div>
                   </div>
                 )}
@@ -786,9 +794,9 @@ export default function TradingSupplierPOOverviewPage() {
                                     </TableHeader>
                                     <TableBody>
                                       {lines.map((line: any, lIdx: number) => {
-                                        const pObj = line.product_id || line.pd_product_id || {};
-                                        const pCode = pObj.p_article_no || pObj.p_code || line.articleNo || '';
-                                        const pName = pObj.p_name || line.supplier_des || line.description || '';
+                                        const pObj = (typeof line.product_id === 'object' && line.product_id) || (typeof line.pd_product_id === 'object' && line.pd_product_id) || {};
+                                        const pCode = pObj.p_article_no || line.pd_article_no || line.pd_product_code || pObj.p_code || line.articleNo || '-';
+                                        const pName = line.pd_product_name || pObj.p_name || line.supplier_des || line.description || line.design_detail || '-';
                                         const qtyNum = parseFloat(line.quantity || line.pd_quantity) || 0;
                                         const priceNum = parseFloat(line.price || line.pd_unit_price) || 0;
                                         const total = qtyNum * priceNum;
@@ -1038,9 +1046,10 @@ export default function TradingSupplierPOOverviewPage() {
                       </TableHeader>
                       <TableBody>
                         {(selectedAmendment.lines || selectedAmendment.PD_PIDinTblPurchaseorderdetailsTrading || []).map((line: any, idx: number) => {
-                          const pObj = line.product_id || line.pd_product_id || {};
-                          const pArticle = pObj.p_article_no || pObj.p_code || line.articleNo || '-';
-                          const pName = pObj.p_name || line.supplier_des || line.description || '-';
+                          const pObj = (typeof line.product_id === 'object' && line.product_id) || (typeof line.pd_product_id === 'object' && line.pd_product_id) || {};
+                          const pArticle = pObj.p_article_no || line.pd_article_no || line.pd_product_code || pObj.p_code || line.articleNo || '-';
+                          const pName = line.pd_product_name || pObj.p_name || line.supplier_des || line.description || line.design_detail || '-';
+                          const pUom = line.pd_uom_name || (typeof line.pd_uom === 'object' ? line.pd_uom?.uom_name : null) || line.uom || 'PCS';
                           const qtyNum = parseFloat(line.quantity || line.pd_quantity) || 0;
                           const priceNum = parseFloat(line.price || line.pd_unit_price) || 0;
                           const lineTotal = qtyNum * priceNum;
@@ -1049,8 +1058,8 @@ export default function TradingSupplierPOOverviewPage() {
                             <TableRow key={line.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 dark:border-slate-800">
                               <TableCell className="text-xs font-mono text-slate-400">{idx + 1}</TableCell>
                               <TableCell className="text-xs font-bold text-slate-800 dark:text-slate-200">{pArticle}</TableCell>
-                              <TableCell className="text-xs text-slate-700 dark:text-slate-300 font-medium max-w-[260px] truncate">{pName}</TableCell>
-                              <TableCell className="text-xs text-slate-500 dark:text-slate-400 text-center">{line.uom || 'PCS'}</TableCell>
+                              <TableCell className="text-xs text-slate-700 dark:text-slate-300 font-medium max-w-[260px] truncate" title={pName}>{pName}</TableCell>
+                              <TableCell className="text-xs text-slate-500 dark:text-slate-400 text-center">{pUom}</TableCell>
                               <TableCell className="text-xs font-semibold text-slate-800 dark:text-slate-200 text-right">{qtyNum.toLocaleString()}</TableCell>
                               <TableCell className="text-xs text-slate-800 dark:text-slate-200 text-right">{priceNum.toFixed(4)}</TableCell>
                               <TableCell className="text-xs font-black text-slate-900 dark:text-white text-right">

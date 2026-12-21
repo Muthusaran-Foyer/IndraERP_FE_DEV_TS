@@ -712,20 +712,8 @@ export default function StoreCustomerOfferCreatePage() {
         return;
       }
 
-      const seenProdIds = new Set<string>();
       for (let i = 0; i < (data.items || []).length; i++) {
         const it = data.items[i];
-        if (it.articleNo) {
-          const pId = String(it.articleNo).trim();
-          if (seenProdIds.has(pId)) {
-            const prodObj = fullProducts.find((p: any) => String(p.id) === pId);
-            const pName = prodObj?.p_name || prodObj?.name || it.description || `Product #${pId}`;
-            toast.error(`Duplicate product "${pName}" selected in row ${i + 1}. Each row must have a unique product.`);
-            setIsSubmitting(false);
-            return;
-          }
-          seenProdIds.add(pId);
-        }
         if (Number(it.quantity) <= 0) {
           toast.error(`Row ${i + 1}: Quantity must be greater than 0`);
           setIsSubmitting(false);

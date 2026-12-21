@@ -1019,27 +1019,6 @@ export default function StoreSupplierOfferCreatePage() {
 
       const validItems = data.items.filter(item => item.articleNo && String(item.articleNo).trim() !== '');
 
-      // Prevent duplicate product selection across all rows
-      const seenIds = new Set<string>();
-      const seenShorts = new Set<string>();
-      for (let i = 0; i < validItems.length; i++) {
-        const item = validItems[i];
-        const idVal = String(item.articleNo || '').trim();
-        const shortVal = String(item.productShortName || '').trim().toLowerCase();
-        if (idVal && seenIds.has(idVal)) {
-          toast.error(`Duplicate product selected in row ${i + 1}. Each row must have a unique product.`);
-          setIsSubmitting(false);
-          return;
-        }
-        if (shortVal && seenShorts.has(shortVal)) {
-          toast.error(`Duplicate product "${item.productShortName}" selected in row ${i + 1}. Each row must have a unique product.`);
-          setIsSubmitting(false);
-          return;
-        }
-        if (idVal) seenIds.add(idVal);
-        if (shortVal) seenShorts.add(shortVal);
-      }
-
       const formattedItems = validItems.map(item => {
         const matchedProd = fullProducts.find((p: any) => String(p.id) === String(item.articleNo));
         const rawCatId = matchedProd?.p_category?.id ?? matchedProd?.category_id ?? (typeof matchedProd?.p_category === 'number' ? matchedProd?.p_category : 0);

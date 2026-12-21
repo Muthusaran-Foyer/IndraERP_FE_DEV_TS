@@ -6,6 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
 import { useAuthStore, getLoggedInUserId, resolveCreatedBy } from '@/store/useAuthStore';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { mediaService } from '@/services/mediaService';
 import {
   Plus,
   Trash2,
@@ -112,6 +114,7 @@ export default function StorePurchaseOrderCreatePage() {
   const queryClient = useQueryClient();
   const { primaryColor } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const { data: dropdownsData } = useDropdownsQuery();
   const [storeOrders, setStoreOrders] = useState<any[]>([]);
 
@@ -202,7 +205,7 @@ export default function StorePurchaseOrderCreatePage() {
 
   const products = useMemo(() => {
     return fullProducts.map((item: any) => ({
-      label: `${item.p_code || item.p_article_no || ''} - ${item.p_name || item.name || String(item.id)}`.replace(/^- /, ''),
+      label: `${item.p_article_no || item.p_code || ''}-${item.p_name || item.name || String(item.id)}`.replace(/^-/, ''),
       value: String(item.id)
     }));
   }, [fullProducts]);
@@ -234,18 +237,20 @@ export default function StorePurchaseOrderCreatePage() {
       if (found) return String(found.uom_name || found.name || found.code || '');
     }
     if (prodObj) {
-      if (prodObj.p_uom) {
-        if (typeof prodObj.p_uom === 'object') {
-          const name = prodObj.p_uom.uom_name || prodObj.p_uom.name || prodObj.p_uom.code;
+      if (prodObj.p_uom__uom_name) return String(prodObj.p_uom__uom_name);
+      const rawPUom = prodObj.p_uom ?? prodObj.p_uom_id;
+      if (rawPUom) {
+        if (typeof rawPUom === 'object') {
+          const name = rawPUom.uom_name || rawPUom.name || rawPUom.code;
           if (name) return String(name);
-          if (prodObj.p_uom.id) {
-            const found = uoms.find((u: any) => String(u.id) === String(prodObj.p_uom.id));
+          if (rawPUom.id) {
+            const found = uoms.find((u: any) => String(u.id) === String(rawPUom.id));
             if (found) return String(found.uom_name || found.name || found.code || '');
           }
         } else {
-          const found = uoms.find((u: any) => String(u.id) === String(prodObj.p_uom));
+          const found = uoms.find((u: any) => String(u.id) === String(rawPUom));
           if (found) return String(found.uom_name || found.name || found.code || '');
-          if (isNaN(Number(prodObj.p_uom))) return String(prodObj.p_uom);
+          if (isNaN(Number(rawPUom))) return String(rawPUom);
         }
       }
       if (prodObj.p_packing_quantity_uom) {
@@ -594,7 +599,14 @@ export default function StorePurchaseOrderCreatePage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (payload: any) => storePurchaseOrderService.create(payload),
+    mutationFn: async (payload: any) => {
+      const res: any = await storePurchaseOrderService.create(payload);
+      const createdId = res?.id ?? res?.data?.id ?? res?.data?.data?.id;
+      if (createdId && pendingAttachments.length > 0) {
+        await mediaService.uploadPendingAttachments('store_supplier_po', createdId, pendingAttachments);
+      }
+      return res;
+    },
     onSuccess: () => {
       toast.success('Store Purchase Order created successfully!');
       queryClient.invalidateQueries({ queryKey: ['storePurchaseOrders'] });
@@ -708,12 +720,6 @@ export default function StorePurchaseOrderCreatePage() {
   };
 
   const onSubmit = async (data: FormValues) => {
-    const selectedArticles = data.items.map(it => String(it.articleNo).trim().toLowerCase()).filter(Boolean);
-    if (new Set(selectedArticles).size !== selectedArticles.length) {
-      toast.error('Duplicate products are not allowed. Please select unique products for each row.');
-      return;
-    }
-
     for (let i = 0; i < data.items.length; i++) {
       const it = data.items[i];
       if (Number(it.quantity || 0) < 0 || Number(it.price || 0) < 0) {
@@ -758,12 +764,10 @@ export default function StorePurchaseOrderCreatePage() {
         });
       }
 
-      if (isChanged) {
-        setPendingSubmitData(data);
-        setReasonError('');
-        setIsAmendmentModalOpen(true);
-        return;
-      }
+      setPendingSubmitData(data);
+      setReasonError('');
+      setIsAmendmentModalOpen(true);
+      return;
     }
 
     await executeSubmit(data);
@@ -1163,13 +1167,13 @@ export default function StorePurchaseOrderCreatePage() {
                         <TableCell className="px-4 py-3 text-xs text-slate-400 font-bold text-center border-r font-mono">{index + 1}</TableCell>
                         <TableCell className="p-2.5 w-[300px] max-w-[300px]">
                           <CustomSearchSelect
-                            options={rowProductOptionsMap[index] ?? products}
+                            options={products}
                             value={watch(`items.${index}.articleNo`)}
                             onChange={(val) => {
                               const article = fullProducts.find(a => String(a.id) === val);
                               if (article) {
                                 setValue(`items.${index}.articleNo` as any, String(article.id), { shouldValidate: true });
-                                setValue(`items.${index}.uom` as any, resolveUomName(article.p_uom, article));
+                                setValue(`items.${index}.uom` as any, resolveUomName(article.p_uom || article.p_uom_id, article));
                                 setValue(`items.${index}.description` as any, article.p_description || article.p_name || '');
                                 if (article.p_base_price) {
                                   setValue(`items.${index}.price` as any, Number(article.p_base_price));
@@ -1295,6 +1299,14 @@ export default function StorePurchaseOrderCreatePage() {
             </div>
           </CardContent>
         </Card>
+
+        <EntityAttachments
+          entityType="store_supplier_po"
+          entityId={isEdit ? id : undefined}
+          pendingFiles={pendingAttachments}
+          onPendingFilesChange={setPendingAttachments}
+          title="Supplier PO Attachments"
+        />
       </form>
 
       {/* Amendment Confirmation Dialog Modal */}

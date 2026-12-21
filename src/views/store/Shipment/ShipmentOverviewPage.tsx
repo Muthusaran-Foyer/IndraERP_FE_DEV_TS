@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -613,6 +614,13 @@ export default function StoreShipmentOverviewPage() {
                         </div>
                       </div>
                     </div>
+
+                    <EntityAttachments
+                      entityType="store_shipment"
+                      entityId={id}
+                      readOnly
+                      title="Shipment Attachments"
+                    />
                   </div>
                 </div>
               )}

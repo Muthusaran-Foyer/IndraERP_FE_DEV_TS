@@ -6,6 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
 import { useAuthStore, getLoggedInUserId, resolveCreatedBy } from '@/store/useAuthStore';
+import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { mediaService } from '@/services/mediaService';
 import {
   Trash2,
   Save,
@@ -119,6 +121,7 @@ export default function StoreScheduleCreatePage() {
   const queryClient = useQueryClient();
   const { primaryColor } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const { data: dropdownsData } = useDropdownsQuery();
   const [storeOrders, setStoreOrders] = useState<any[]>([]);
   const [resolvedOrderId, setResolvedOrderId] = useState<number | null>(null);
@@ -890,7 +893,13 @@ export default function StoreScheduleCreatePage() {
         cleanPayload = payload;
       }
 
-      const res = await storeScheduleService.create(cleanPayload);
+      const res: any = await storeScheduleService.create(cleanPayload);
+      const createdId = Array.isArray(res)
+        ? res[0]?.id
+        : (res?.id ?? res?.data?.id ?? (Array.isArray(res?.data) ? res.data[0]?.id : undefined));
+      if (createdId && pendingAttachments.length > 0) {
+        await mediaService.uploadPendingAttachments('store_schedule', createdId, pendingAttachments);
+      }
 
       // Patch order's is_schedule flag to true
       if (targetOrderId && Number(targetOrderId) > 0) {
@@ -924,21 +933,9 @@ export default function StoreScheduleCreatePage() {
   const onSubmit = async (data: FormValues) => {
     setIsSubmitting(true);
     try {
-      // Validate unique products and non-negative quantities
-      const seenProductIds = new Set<string>();
+      // Validate non-negative quantities
       for (let i = 0; i < (data.items || []).length; i++) {
         const it = data.items[i];
-        if (it.articleNo) {
-          const pVal = String(it.articleNo).trim().toLowerCase();
-          if (seenProductIds.has(pVal)) {
-            const prodObj = fullProducts.find((p: any) => String(p.id).toLowerCase() === pVal || String(p.p_code || '').toLowerCase() === pVal || String(p.p_name || '').toLowerCase() === pVal);
-            const pName = prodObj?.p_name || prodObj?.name || `Product #${pVal}`;
-            toast.error(`Duplicate product "${pName}" selected in row ${i + 1}. Each row must have a unique product.`);
-            setIsSubmitting(false);
-            return;
-          }
-          seenProductIds.add(pVal);
-        }
         if (Number(it.quantity) < 0) {
           toast.error(`Row ${i + 1}: Scheduled quantity cannot be negative`);
           setIsSubmitting(false);
@@ -1424,6 +1421,14 @@ export default function StoreScheduleCreatePage() {
             )}
           </CardContent>
         </Card>
+
+        <EntityAttachments
+          entityType="store_schedule"
+          entityId={isEdit ? id : undefined}
+          pendingFiles={pendingAttachments}
+          onPendingFilesChange={setPendingAttachments}
+          title="Schedule Attachments"
+        />
       </form>
     </motion.div>
   );

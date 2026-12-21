@@ -414,13 +414,18 @@ export default function ComplaintOverviewPage() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {attachments.map((file: any, idx: number) => {
-                const isImg = isImageFile(file.file_name || file.name, file.file_type || file.type || file.media_type);
+                const displayName = file.original_name || file.file_name || file.name || `File ${idx + 1}`;
+                const displayType = file.mime_type || file.file_type || file.type || file.media_type;
+                const isImg = isImageFile(displayName, displayType);
                 const fileUrl = mediaService.getMediaUrl(file.file_url || file.file || file.url);
+                const sizeLabel = typeof file.size === 'number'
+                  ? (file.size < 1024 * 1024 ? `${(file.size / 1024).toFixed(1)} KB` : `${(file.size / (1024 * 1024)).toFixed(2)} MB`)
+                  : (file.size || 'Attachment');
                 return (
                   <div
                     key={file.id || idx}
                     onClick={() => {
-                      setPreviewFile({ ...file, file_url: fileUrl });
+                      setPreviewFile({ ...file, file_name: displayName, file_type: displayType, file_url: fileUrl });
                       setIsPreviewOpen(true);
                     }}
                     className="p-3.5 rounded-xl bg-slate-50 hover:bg-blue-50/70 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer flex flex-col justify-between space-y-3 group shadow-2xs hover:shadow-sm"
@@ -429,7 +434,7 @@ export default function ComplaintOverviewPage() {
                       <div className="w-full h-32 rounded-lg bg-slate-200 dark:bg-slate-900 overflow-hidden relative border border-slate-200/60 dark:border-slate-800">
                         <img
                           src={fileUrl}
-                          alt={file.file_name || 'Attachment'}
+                          alt={displayName}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                         <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -445,9 +450,9 @@ export default function ComplaintOverviewPage() {
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 truncate">
-                            {file.file_name || file.name || `File ${idx + 1}`}
+                            {displayName}
                           </p>
-                          <p className="text-[10px] text-slate-400">{file.size || 'Attachment'}</p>
+                          <p className="text-[10px] text-slate-400">{sizeLabel}</p>
                         </div>
                       </div>
                       <Button size="icon" variant="ghost" className="h-7 w-7 text-slate-400 group-hover:text-blue-600 shrink-0">
@@ -472,12 +477,18 @@ export default function ComplaintOverviewPage() {
             </DialogTitle>
           </DialogHeader>
 
-          <div className="p-4 bg-slate-950 rounded-xl flex items-center justify-center min-h-[250px] max-h-[500px] overflow-auto">
-            {previewFile && isImageFile(previewFile.file_name || previewFile.name, previewFile.file_type || previewFile.type || previewFile.media_type) ? (
+          <div className="p-4 bg-slate-950 rounded-xl flex items-center justify-center min-h-[250px] max-h-[65vh] overflow-auto">
+            {previewFile && isImageFile(previewFile.original_name || previewFile.file_name || previewFile.name, previewFile.mime_type || previewFile.file_type || previewFile.type || previewFile.media_type) ? (
               <img
                 src={mediaService.getMediaUrl(previewFile.file_url || previewFile.file || previewFile.url)}
-                alt={previewFile.file_name || 'Attachment'}
-                className="max-h-[450px] w-auto object-contain rounded-lg shadow-lg"
+                alt={previewFile.original_name || previewFile.file_name || 'Attachment'}
+                className="max-h-[60vh] w-auto object-contain rounded-lg shadow-lg"
+              />
+            ) : previewFile && ((previewFile.original_name || previewFile.file_name || previewFile.name || '').toLowerCase().endsWith('.pdf') || previewFile.mime_type === 'application/pdf') ? (
+              <iframe
+                src={mediaService.getMediaUrl(previewFile.file_url || previewFile.file || previewFile.url)}
+                title={previewFile.original_name || previewFile.file_name || 'PDF Preview'}
+                className="w-full h-[60vh] rounded-lg"
               />
             ) : (
               <div className="text-center p-8 space-y-4">
