@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   Ban
 } from 'lucide-react';
+import { DocumentEmailModal } from '@/components/common/DocumentEmailModal';
 import { Button } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { dropdownService } from '@/services/dropdownService';
@@ -139,6 +140,7 @@ export default function StorePurchaseOrderPage() {
   };
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [emailPo, setEmailPo] = useState<any | null>(null);
   const [poToCancel, setPoToCancel] = useState<any | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
@@ -334,7 +336,10 @@ export default function StorePurchaseOrderPage() {
   ], [navigate, primaryColor]);
 
   const actions = (order: any) => {
-    const { isApprovalFlow, isApproved, isPending, isCancelled, isRejected, isEditAllowed, canCancel } = getStoreApprovalFlowState(order.raw || order);
+    const rawOrder = order.raw || order;
+    const isFullyShipped = Boolean(rawOrder?.is_fully_shipped);
+    const { isApprovalFlow, isApproved, isPending, isCancelled, isRejected, isEditAllowed, canCancel } = getStoreApprovalFlowState(rawOrder);
+    const canEdit = isEditAllowed && !isFullyShipped;
 
     return (
       <div className="flex justify-end">
@@ -351,18 +356,24 @@ export default function StorePurchaseOrderPage() {
               <DropdownMenuItem className="gap-2 cursor-pointer dark:text-slate-300 dark:hover:bg-slate-700 font-medium" onClick={() => navigate(`/store/purchase-order/overview/${order.id}`)}>
                 <Eye className="h-4 w-4 text-blue-650" /> View Details
               </DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 cursor-pointer dark:text-slate-300 dark:hover:bg-slate-700 font-medium" onClick={() => setEmailPo(order)}>
+                <Mail className="h-4 w-4 text-blue-600" /> Send Email
+              </DropdownMenuItem>
               <DropdownMenuItem
-                disabled={!isEditAllowed}
+                disabled={!canEdit}
                 className={cn(
                   "gap-2 font-medium",
-                  !isEditAllowed
+                  !canEdit
                     ? "opacity-50 text-slate-400 dark:text-slate-500 cursor-not-allowed select-none"
                     : "cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
                 )}
+                title={isFullyShipped ? "All items are fully shipped. Modifications are restricted." : undefined}
                 onClick={(e) => {
-                  if (!isEditAllowed) {
+                  if (!canEdit) {
                     e.preventDefault();
-                    if (isPending) {
+                    if (isFullyShipped) {
+                      toast.error("All items in this Purchase Order are fully shipped. Further modifications are restricted.");
+                    } else if (isPending) {
                       toast.error("Editing is restricted while PO is pending approval. Cancel the PO to make edits.");
                     } else if (isApproved) {
                       toast.error("PO is approved. Cancel the PO to make edits.");
@@ -374,7 +385,7 @@ export default function StorePurchaseOrderPage() {
                   navigate(`/store/purchase-order/edit/${order.id}`);
                 }}
               >
-                <Edit className={cn("h-4 w-4", !isEditAllowed ? "text-slate-400" : "text-emerald-600")} /> Edit PO
+                <Edit className={cn("h-4 w-4", !canEdit ? "text-slate-400" : "text-emerald-600")} /> Edit PO
               </DropdownMenuItem>
 
               {canCancel && (
@@ -673,6 +684,31 @@ export default function StorePurchaseOrderPage() {
         code={poToCancel?.poCode || poToCancel?.po_code || (poToCancel?.id ? `#${poToCancel.id}` : '')}
         isCancelling={isCancelling}
         onConfirm={handleCancelConfirm}
+      />
+
+      <DocumentEmailModal
+        isOpen={!!emailPo}
+        onClose={() => setEmailPo(null)}
+        docType="Supplier PO"
+        moduleLabel="Store"
+        docCode={emailPo?.poCode || emailPo?.po_code || (emailPo?.id ? `SPO-${emailPo.id}` : '')}
+        partyLabel="Supplier"
+        partyName={(() => {
+          const s = emailPo?.po_supplierkey || emailPo?.raw?.po_supplierkey;
+          return typeof s === 'object' ? (s?.com_name || s?.com_displayname || '') : (emailPo?.supplierName || '');
+        })()}
+        companyId={(() => {
+          const s = emailPo?.po_supplierkey || emailPo?.raw?.po_supplierkey;
+          return typeof s === 'object' ? s?.id : s;
+        })()}
+        defaultToEmails={(() => {
+          const s = emailPo?.po_supplierkey || emailPo?.raw?.po_supplierkey;
+          return typeof s === 'object' && s?.com_email ? [s.com_email] : [];
+        })()}
+        summaryRows={emailPo ? [
+          { label: 'PO No', value: emailPo.poCode || emailPo.po_code || '-' },
+          { label: 'PO Date', value: emailPo.poDate || emailPo.po_date ? String(emailPo.poDate || emailPo.po_date).slice(0, 10) : '-' },
+        ] : []}
       />
     </motion.div>
   );

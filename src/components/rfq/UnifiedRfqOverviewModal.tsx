@@ -130,7 +130,7 @@ export const UnifiedRfqOverviewModal: React.FC<UnifiedRfqOverviewModalProps> = (
     const closing = emailContent.closing_note || 'We look forward to receiving your prompt quotation. For any technical questions, please feel free to reply directly to this email.';
     const regards = emailContent.regards_text || 'Best regards,';
     const team = emailContent.signature_team || 'Purchasing & Sourcing Team';
-    const company = emailContent.signature_company || 'Indra ERP System';
+    const company = emailContent.signature_company || 'Eurotextiles';
 
     const bullets = guidelines.split('\n').filter((l: string) => l.trim().length > 0).map((l: string) => `
       <li style="margin-bottom: 6px; font-size: 13px; color: #334155; line-height: 1.5;">${l.replace(/^[-•*]\s*/, '')}</li>

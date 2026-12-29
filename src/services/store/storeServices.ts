@@ -3546,7 +3546,7 @@ export const storeRFQService = {
       throw error;
     }
   },
-  generateRFQ: async (payload: { module_type?: string; source_type: string; source_id: number; supplier_ids: number[]; remarks?: string; products_data?: any[]; custom_html?: string; email_content?: any }): Promise<any> => {
+  generateRFQ: async (payload: { module_type?: string; source_type: string; source_id: number; supplier_ids?: number[]; contact_ids?: number[]; custom_emails?: string[]; remarks?: string; products_data?: any[]; custom_html?: string; email_content?: any }): Promise<any> => {
     try {
       const response = await apiClient.post<any>('/api/storeapp/tblrfqstore/generate-rfq/', payload);
       return response;

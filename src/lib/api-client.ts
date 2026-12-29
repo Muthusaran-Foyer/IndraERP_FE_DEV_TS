@@ -209,6 +209,24 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     return inFlightRequests.get(cacheKey) as Promise<T>;
   }
 
+  const invalidateAfterMutation = () => {
+    const methodUpper = config.method ? config.method.toUpperCase() : "GET";
+    if (
+      !options.skipInvalidation &&
+      (methodUpper === "PUT" ||
+        methodUpper === "PATCH" ||
+        methodUpper === "DELETE" ||
+        (methodUpper === "POST" && isDataMutationPath(path)))
+    ) {
+      clearApiMemoryCache();
+      try {
+        queryClient.invalidateQueries();
+      } catch (err) {
+        console.warn("apiClient: Failed auto-invalidation after mutation:", err);
+      }
+    }
+  };
+
   const executeRequest = async (): Promise<T> => {
     try {
       const response = await fetch(url, config);
@@ -277,6 +295,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
                     )
                   );
                 } else {
+                  invalidateAfterMutation();
                   resolve(retryData as T);
                 }
               })
@@ -373,21 +392,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       }
 
       // Automatically reload and invalidate queries & in-memory cache on any creation, edit, or delete
-      const methodUpper = config.method ? config.method.toUpperCase() : "GET";
-      if (
-        !options.skipInvalidation &&
-        (methodUpper === "PUT" ||
-          methodUpper === "PATCH" ||
-          methodUpper === "DELETE" ||
-          (methodUpper === "POST" && isDataMutationPath(path)))
-      ) {
-        clearApiMemoryCache();
-        try {
-          queryClient.invalidateQueries();
-        } catch (err) {
-          console.warn("apiClient: Failed auto-invalidation after mutation:", err);
-        }
-      }
+      invalidateAfterMutation();
 
       return data as T;
     } catch (error) {

@@ -476,7 +476,7 @@ export function EmailCustomerModal({ open, onClose, orderData, sourceType }: Ema
               <div style="border-top: 1px solid #f1f5f9; padding-top: 20px; font-size: 13px; color: #64748b; line-height: 1.5;">
                 <p style="margin: 0 0 4px 0;">Best regards,</p>
                 <p style="margin: 0; font-weight: 700; color: #0f172a;">Store & Purchasing Department</p>
-                <p style="margin: 2px 0 0 0; color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;">Indra ERP System</p>
+                <p style="margin: 2px 0 0 0; color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;">Eurotextiles</p>
               </div>
 
             </div>

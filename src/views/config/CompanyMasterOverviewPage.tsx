@@ -205,8 +205,8 @@ function CustomerOverviewContent({ account, hideHeader }: { account: any, hideHe
             <div className="space-y-4">
               <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Customer Code</span><span className="font-medium">: {account?.com_code || 'N/A'}</span></div>
               <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Customer Type</span><span className="font-medium">: {account?.com_type || 'Trading'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">GST No</span><span className="font-medium">: {account?.com_ustid || 'N/A'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">PAN No</span><span className="font-medium">: {account?.tax_no || 'N/A'}</span></div>
+              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">UST ID</span><span className="font-medium">: {account?.com_ustid || 'N/A'}</span></div>
+              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">TAX NO.</span><span className="font-medium">: {account?.tax_no || 'N/A'}</span></div>
             </div>
             <div className="space-y-4">
               <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Primary Contact</span><span className="font-medium">: Mr. S. Kumar</span></div>
@@ -676,8 +676,8 @@ function SupplierOverviewContent({ account, hideHeader }: { account: any, hideHe
             <div className="space-y-4">
               <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Supplier Code</span><span className="font-medium">: {account?.com_code || 'N/A'}</span></div>
               <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Supplier Type</span><span className="font-medium">: {account?.com_type || 'Fabric Supplier'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">GST No</span><span className="font-medium">: {account?.com_ustid || 'N/A'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">PAN No</span><span className="font-medium">: {account?.tax_no || 'N/A'}</span></div>
+              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">UST ID</span><span className="font-medium">: {account?.com_ustid || 'N/A'}</span></div>
+              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">TAX NO.</span><span className="font-medium">: {account?.tax_no || 'N/A'}</span></div>
             </div>
             <div className="space-y-4">
               <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Primary Contact</span><span className="font-medium">: Mr. Ramesh Kumar</span></div>

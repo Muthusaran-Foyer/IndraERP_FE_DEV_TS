@@ -15,8 +15,10 @@ import {
   CheckCircle2,
   Ban,
   TrendingUp,
-  Users
+  Users,
+  Mail
 } from 'lucide-react';
+import { DocumentEmailModal } from '@/components/common/DocumentEmailModal';
 import { apiClient } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { InvoiceFilterPopover, StoreInvoiceFilters } from './InvoiceFilterPopover';
@@ -161,6 +163,7 @@ export default function OneManyInvoicePage() {
   const [invoiceToDelete, setInvoiceToDelete] = useState<any | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [emailInvoice, setEmailInvoice] = useState<any | null>(null);
   const [invoiceToCancel, setInvoiceToCancel] = useState<any | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
@@ -409,6 +412,12 @@ export default function OneManyInvoicePage() {
                   <Printer className="h-4 w-4 text-indigo-600" /> Print Invoice
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem
+                className="gap-2 cursor-pointer dark:text-slate-300 dark:hover:bg-slate-700 font-medium"
+                onClick={() => setEmailInvoice(inv)}
+              >
+                <Mail className="h-4 w-4 text-blue-600" /> Send Email
+              </DropdownMenuItem>
             </DropdownMenuGroup>
             {canCancel && (
               <>
@@ -674,6 +683,32 @@ export default function OneManyInvoicePage() {
         title="Cancel Invoice"
         description="Are you sure you want to cancel this invoice? This will update the approval status to CANCELLED."
         isCancelling={isCancelling}
+      />
+
+      <DocumentEmailModal
+        isOpen={!!emailInvoice}
+        onClose={() => setEmailInvoice(null)}
+        docType="Invoice"
+        moduleLabel="Store"
+        docCode={emailInvoice?.code || emailInvoice?.otmi_code || (emailInvoice?.id ? `INV-${emailInvoice.id}` : '')}
+        partyLabel="Customer"
+        partyName={(() => {
+          const c = emailInvoice?.otmi_customer_id || emailInvoice?.raw?.otmi_customer_id;
+          return typeof c === 'object' ? (c?.com_name || c?.com_displayname || '') : (emailInvoice?.customerName || '');
+        })()}
+        companyId={(() => {
+          const c = emailInvoice?.otmi_customer_id || emailInvoice?.raw?.otmi_customer_id;
+          return typeof c === 'object' ? c?.id : c;
+        })()}
+        defaultToEmails={(() => {
+          const c = emailInvoice?.otmi_customer_id || emailInvoice?.raw?.otmi_customer_id;
+          return typeof c === 'object' && c?.com_email ? [c.com_email] : [];
+        })()}
+        summaryRows={emailInvoice ? [
+          { label: 'Invoice No', value: emailInvoice.code || emailInvoice.otmi_code || '-' },
+          { label: 'Invoice Date', value: emailInvoice.date || emailInvoice.otmi_invoice_date ? String(emailInvoice.date || emailInvoice.otmi_invoice_date).slice(0, 10) : '-' },
+          { label: 'Invoice Amount', value: String(emailInvoice.invoiceAmount ?? emailInvoice.otmi_invoice_amount ?? '-') },
+        ] : []}
       />
     </motion.div>
   );

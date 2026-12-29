@@ -89,19 +89,24 @@ export const GenerateRFQModal: React.FC<GenerateRFQModalProps> = ({ isOpen, onCl
 
   const handleDispatch = async ({
     supplierIds,
+    contactIds = [],
+    customEmails = [],
     productsData,
     remarks,
     customHtml,
     emailContent
   }: {
     supplierIds: number[];
+    contactIds?: number[];
+    customEmails?: string[];
     productsData: RfqProductItem[];
     remarks: string;
     customHtml?: string;
     emailContent?: any;
   }) => {
     setIsSending(true);
-    const toastId = toast.loading('Creating Store RFQ records & dispatching HTML email to suppliers...');
+    const totalRecipients = contactIds.length + customEmails.length || supplierIds.length;
+    const toastId = toast.loading(`Creating Store RFQ records & dispatching HTML email to ${totalRecipients} recipient(s)...`);
 
     try {
       const sourceIdVal = Number(enquiry?.id || 1);
@@ -115,13 +120,15 @@ export const GenerateRFQModal: React.FC<GenerateRFQModalProps> = ({ isOpen, onCl
         1
       );
 
-      // Call backend generateRFQ with updated products_data (edited quantities & descriptions)
+      // Call backend generateRFQ with selected contacts, custom emails & updated products_data
       try {
         await storeRFQService.generateRFQ({
           module_type: 'STORE',
           source_type: isCustomerOfferSource ? 'CUSTOMER_OFFER' : 'ENQUIRY',
           source_id: sourceIdVal,
           supplier_ids: supplierIds,
+          contact_ids: contactIds,
+          custom_emails: customEmails,
           remarks: remarks || (isCustomerOfferSource ? 'RFQ generated from Store Customer Offer' : 'RFQ generated from Store Enquiry'),
           products_data: productsData,
           custom_html: customHtml,
@@ -131,12 +138,13 @@ export const GenerateRFQModal: React.FC<GenerateRFQModalProps> = ({ isOpen, onCl
         console.warn('Backend generateRFQ endpoint note, falling back to per-supplier create if needed:', rfqErr);
         const nowIso = new Date().toISOString().split('.')[0];
         const currentUserId = parseInt(localStorage.getItem('userId') || '1', 10);
-        for (const sId of supplierIds) {
+        const fallbackSupplierIds = supplierIds.length > 0 ? supplierIds : [null as any];
+        for (const sId of fallbackSupplierIds) {
           await storeRFQService.create({
             rfq_date: nowIso,
             customer_id: customerIdVal,
             supplier_id: sId,
-            suppliers: [sId],
+            suppliers: sId ? [sId] : [],
             module_type: 'STORE',
             source_type: isCustomerOfferSource ? 'CUSTOMER_OFFER' : 'ENQUIRY',
             store_enquiry_id: isCustomerOfferSource ? null : sourceIdVal,
@@ -145,7 +153,7 @@ export const GenerateRFQModal: React.FC<GenerateRFQModalProps> = ({ isOpen, onCl
             is_mail_sent: true,
             is_rfq_generated: true,
             status: 'Sent',
-            remarks: remarks,
+            remarks: customEmails.length > 0 ? `${remarks}\nCustom Email(s): ${customEmails.join(', ')}`.trim() : remarks,
             created_by: currentUserId,
             created_date: nowIso,
             com_key: 1
@@ -172,7 +180,7 @@ export const GenerateRFQModal: React.FC<GenerateRFQModalProps> = ({ isOpen, onCl
       queryClient.invalidateQueries({ queryKey: ['storeCustomerOffers'] });
       queryClient.invalidateQueries({ queryKey: ['storeCustomerOfferDetail'] });
 
-      toast.success(`RFQ successfully dispatched to ${supplierIds.length} supplier(s)!`, { id: toastId });
+      toast.success(`RFQ successfully dispatched to ${totalRecipients} recipient(s)!`, { id: toastId });
       setIsSending(false);
       onClose();
     } catch (err: any) {

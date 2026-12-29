@@ -69,14 +69,15 @@ export default function AccountsPage() {
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       setDebouncedSearch(searchQuery);
+      setPage(1);
     }, 500);
     return () => clearTimeout(timeoutId);
   }, [searchQuery]);
 
   const { data, isLoading: loading } = useQuery({
-    queryKey: ['accounts', page, debouncedSearch],
+    queryKey: ['accounts', page, entriesPerPage, debouncedSearch, typeFilter],
     queryFn: async () => {
-      const response = await companyMasterService.getCompanies(page, debouncedSearch);
+      const response = await companyMasterService.getCompanies(page, debouncedSearch, typeFilter, entriesPerPage);
       return response || { results: [], count: 0 };
     }
   });
@@ -110,15 +111,7 @@ export default function AccountsPage() {
     return Math.max(0, (customerCount + supplierCount) - totalRecords);
   }, [customerCount, supplierCount, totalRecords]);
 
-  const filteredAccounts = accountsList.filter((a: any) => {
-    if (typeFilter !== 'All') {
-      const val = Number(a.cust_supp);
-      if (typeFilter === '0' && val !== 0) return false;
-      if (typeFilter === '1' && val !== 1) return false;
-      if (typeFilter === '2' && val !== 2) return false;
-    }
-    return true;
-  });
+  const filteredAccounts = accountsList;
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => companyMasterService.deleteCompany(id),
@@ -453,7 +446,10 @@ export default function AccountsPage() {
                   { label: 'Both', value: '2' },
                 ]}
                 value={typeFilter}
-                onChange={(val) => setTypeFilter(val)}
+                onChange={(val) => {
+                  setTypeFilter(val || 'All');
+                  setPage(1);
+                }}
                 placeholder="All Types"
               />
             </div>
@@ -615,9 +611,24 @@ export default function AccountsPage() {
               })}
 
               {/* Mobile Pagination */}
-              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs">
-                <div className="text-slate-500 font-medium text-[11px]">
-                  Page <span className="font-bold text-slate-700 dark:text-slate-200">{page}</span> of <span className="font-bold text-slate-700 dark:text-slate-200">{Math.ceil(totalRecords / entriesPerPage) || 1}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs">
+                <div className="flex items-center gap-2 text-slate-500 font-medium text-[11px]">
+                  <span>
+                    Page <span className="font-bold text-slate-700 dark:text-slate-200">{page}</span> of <span className="font-bold text-slate-700 dark:text-slate-200">{Math.ceil(totalRecords / entriesPerPage) || 1}</span>
+                  </span>
+                  <select
+                    aria-label="Rows per page"
+                    value={entriesPerPage}
+                    onChange={(e) => {
+                      setEntriesPerPage(Number(e.target.value));
+                      setPage(1);
+                    }}
+                    className="h-7 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200"
+                  >
+                    {[10, 20, 50, 100].map((size) => (
+                      <option key={size} value={size}>{size} / page</option>
+                    ))}
+                  </select>
                 </div>
                 <div className="flex items-center gap-1">
                   <Button

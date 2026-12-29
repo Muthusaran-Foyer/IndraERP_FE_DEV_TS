@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate, NavLink } from 'react-router-dom';
 import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { DocumentEmailModal } from '@/components/common/DocumentEmailModal';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -58,6 +59,7 @@ export default function TradingOneOneInvoiceOverviewPage() {
   const navigate = useNavigate();
   const { primaryColor } = useStore();
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'TRANSACTION' | 'HISTORY' | 'APPROVAL_STATUS'>('OVERVIEW');
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [downloadingFormat, setDownloadingFormat] = useState<'pdf' | 'xml' | null>(null);
 
   // Fetch Invoice Details
@@ -153,6 +155,12 @@ export default function TradingOneOneInvoiceOverviewPage() {
   const shipmentAmount = parseFloat(invoice?.otoi_shipment_amount || 0);
   const taxPer = parseFloat(invoice?.otoi_tax_per || 0);
   const taxAmount = parseFloat(invoice?.otoi_tax_amount || 0);
+  const clearanceAmount = parseFloat(invoice?.otoi_clearance_charges || 0);
+  const clearanceIsPct = Boolean(invoice?.otoi_clearance_is_percentage);
+  const clearancePct = parseFloat(invoice?.otoi_clearance_percentage || 0);
+  const customsAmount = parseFloat(invoice?.otoi_customs || 0);
+  const customsIsPct = Boolean(invoice?.otoi_customs_is_percentage);
+  const customsPct = parseFloat(invoice?.otoi_customs_percentage || 0);
   const invoiceAmount = parseFloat(invoice?.otoi_invoice_amount ?? invoice?.otoi_shipment_amount ?? 0);
 
   // Parse Items
@@ -336,18 +344,18 @@ export default function TradingOneOneInvoiceOverviewPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate(`/trading/invoice-one-one/edit/${invoiceId}`)}
-              className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-sm transition-colors"
+              onClick={() => setEmailModalOpen(true)}
+              className="bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-100 shadow-sm transition-colors"
             >
-              <Edit3 className="h-4 w-4 mr-1.5 text-blue-600" /> Edit
+              <Mail className="h-4 w-4 mr-1.5" /> Send Email
             </Button>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate(`/trading/invoice-one-one/print/${invoiceId}`)}
+              onClick={() => navigate(`/trading/invoice-one-one/edit/${invoiceId}`)}
               className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-sm transition-colors"
             >
-              <Printer className="h-4 w-4 mr-1.5 text-amber-600" /> Print
+              <Edit3 className="h-4 w-4 mr-1.5 text-blue-600" /> Edit
             </Button>
             <Button
               variant="outline"
@@ -357,15 +365,6 @@ export default function TradingOneOneInvoiceOverviewPage() {
               className="bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 shadow-sm transition-colors disabled:opacity-50"
             >
               <Download className="h-4 w-4 mr-1.5" /> {downloadingFormat === 'pdf' ? 'Generating...' : 'E-Invoice (PDF)'}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleDownloadEInvoice('xml')}
-              disabled={downloadingFormat !== null}
-              className="bg-indigo-50 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 shadow-sm transition-colors disabled:opacity-50"
-            >
-              <FileText className="h-4 w-4 mr-1.5" /> {downloadingFormat === 'xml' ? 'Generating...' : 'ZUGFeRD (XML)'}
             </Button>
             <Button
               variant="outline"
@@ -660,6 +659,41 @@ export default function TradingOneOneInvoiceOverviewPage() {
                           </div>
                         </div>
 
+                        {String(invoice?.comments || '').trim() && (
+                          <div className="bg-slate-50/50 dark:bg-slate-900/30 rounded-xl p-5 border border-slate-100 dark:border-slate-800/60 space-y-2 text-left">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Comments</h3>
+                            <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                              {String(invoice.comments).trim()}
+                            </p>
+                          </div>
+                        )}
+
+                        {(clearanceAmount > 0 || customsAmount > 0) && (
+                          <div className="bg-slate-50/50 dark:bg-slate-900/30 rounded-xl p-5 border border-slate-100 dark:border-slate-800/60 space-y-2.5 text-left text-xs">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Additional Charges</h3>
+                            {clearanceAmount > 0 && (
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-500">
+                                  Clearance Charges{clearanceIsPct && clearancePct > 0 ? ` (${clearancePct}%)` : ''}
+                                </span>
+                                <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                  {currencyCode} {clearanceAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </span>
+                              </div>
+                            )}
+                            {customsAmount > 0 && (
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-500">
+                                  Customs{customsIsPct && customsPct > 0 ? ` (${customsPct}%)` : ''}
+                                </span>
+                                <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                  {currencyCode} {customsAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                       </div>
 
                       {/* Right Column: Invoice Items Table */}
@@ -806,6 +840,26 @@ export default function TradingOneOneInvoiceOverviewPage() {
           </div>
         </Card>
       </div>
+      <DocumentEmailModal
+        isOpen={emailModalOpen}
+        onClose={() => setEmailModalOpen(false)}
+        docType="Invoice"
+        moduleLabel="Trading"
+        docCode={invoiceCode}
+        partyLabel="Customer"
+        partyName={customerObj?.com_name || customerObj?.com_displayname || ''}
+        companyId={customerObj?.id || null}
+        defaultToEmails={customerEmail && customerEmail !== '-' ? [customerEmail] : []}
+        summaryRows={[
+          { label: 'Invoice No', value: invoiceCode },
+          { label: 'Invoice Date', value: invoiceDateFormatted },
+          { label: 'Shipment Code', value: shipmentCode },
+          { label: 'Net Amount', value: `${currencyCode} ${shipmentAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+          { label: 'Tax Amount', value: `${currencyCode} ${taxAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+          { label: 'Invoice Amount', value: `${currencyCode} ${invoiceAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+        ]}
+        primaryColor={primaryColor}
+      />
     </div>
   );
 }

@@ -51,6 +51,7 @@ import {
   MetricType
 } from './components/CardsSummaryChartModal';
 import { CompanyLogoBadge } from '@/components/common/CompanyLogoBadge';
+import { AccountBankDetailsCards, AccountContactsCollapsibleSection } from '@/components/common/AccountContactsBanksPanel';
 import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
 // --- Hierarchical Supplier PO Lifecycle Dataset Types ---
@@ -1071,35 +1072,11 @@ export default function SupplierOverviewPage() {
   const [expandedShipments, setExpandedShipments] = useState<Record<string, boolean>>({});
   const [expandedInvoices, setExpandedInvoices] = useState<Record<string, boolean>>({});
 
-  // Auto-expand POs and child nodes when supplierPOsList arrives or when filter pills are selected
+  // Keep all tree nodes collapsed by default when supplierPOsList loads or filter changes
   useEffect(() => {
-    if (supplierPOsList.length > 0) {
-      const newExpPOs: Record<string, boolean> = {};
-      const newExpShps: Record<string, boolean> = {};
-      const newExpInvs: Record<string, boolean> = {};
-
-      supplierPOsList.forEach((po, idx) => {
-        // Expand POs that have shipments, or the first PO
-        if (po.shipments.length > 0 || idx === 0) {
-          newExpPOs[po.id] = true;
-        }
-
-        po.shipments.forEach((shp) => {
-          if (fetchType === 'shipment' || fetchType === 'invoice' || fetchType === 'payment' || idx === 0) {
-            newExpShps[shp.id] = true;
-          }
-          if (fetchType === 'invoice' || fetchType === 'payment' || idx === 0) {
-            (shp.invoices || []).forEach((inv) => {
-              newExpInvs[inv.id] = true;
-            });
-          }
-        });
-      });
-
-      setExpandedPOs(newExpPOs);
-      setExpandedShipments(newExpShps);
-      setExpandedInvoices(newExpInvs);
-    }
+    setExpandedPOs({});
+    setExpandedShipments({});
+    setExpandedInvoices({});
   }, [supplierPOsList, fetchType]);
 
   // PDF Preview Modal State
@@ -1645,8 +1622,8 @@ export default function SupplierOverviewPage() {
 
               <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="space-y-2 bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
-                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">UstId</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedSupplier.gst}</span></div>
-                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">Tax No</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedSupplier.pan}</span></div>
+                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">UST ID</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedSupplier.gst}</span></div>
+                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">TAX NO.</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedSupplier.pan}</span></div>
                   <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">Website</span><span className="font-medium text-blue-600">: {selectedSupplier.web}</span></div>
                 </div>
                 <div className="space-y-2 bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
@@ -1656,7 +1633,17 @@ export default function SupplierOverviewPage() {
                 </div>
               </div>
             </div>
+
+            <AccountBankDetailsCards
+              className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800"
+              banks={selectedSupplier.raw?.banks || []}
+            />
           </div>
+
+          <AccountContactsCollapsibleSection
+            contacts={selectedSupplier.raw?.contacts || []}
+            defaultOpen={true}
+          />
 
           {/* KPI Metrics Row */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">

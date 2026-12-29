@@ -2,6 +2,7 @@ import { AuditLogViewer } from '@/components/ui/AuditLogViewer';
 import React, { useState } from 'react';
 import { useParams, useNavigate, NavLink } from 'react-router-dom';
 import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { DocumentEmailModal } from '@/components/common/DocumentEmailModal';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -15,6 +16,7 @@ import {
   ChevronRight,
   MapPin,
   Ship,
+  Mail,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { resolveTrackingUrl } from '@/utils/trackingUtils';
@@ -122,6 +124,7 @@ export default function TradingShipmentDetailsOverviewPage() {
   const navigate = useNavigate();
   const { primaryColor } = useStore();
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'TRANSACTION' | 'HISTORY' | 'APPROVAL_STATUS'>('OVERVIEW');
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
 
   const { data: shipmentData, isLoading: isLoadingShipment } = useQuery({
     queryKey: ['tradingShipment', id],
@@ -288,7 +291,15 @@ export default function TradingShipmentDetailsOverviewPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setEmailModalOpen(true)}
+                    className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/30"
+                  >
+                    <Mail className="h-4 w-4" /> Send Email
+                  </Button>
                   <Button
                     variant="outline"
                     size="lg"
@@ -397,6 +408,15 @@ export default function TradingShipmentDetailsOverviewPage() {
                               </p>
                             </div>
                           </div>
+
+                          {String(rawShipment?.comments || '').trim() && (
+                            <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                              <p className="text-xs text-slate-400 font-semibold mb-1">Comments</p>
+                              <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap bg-white dark:bg-slate-950 p-2.5 rounded border border-slate-200 dark:border-slate-800">
+                                {String(rawShipment.comments).trim()}
+                              </p>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -483,6 +503,26 @@ export default function TradingShipmentDetailsOverviewPage() {
           </div>
         </Card>
       </div>
+      <DocumentEmailModal
+        isOpen={emailModalOpen}
+        onClose={() => setEmailModalOpen(false)}
+        docType="Shipment"
+        moduleLabel="Trading"
+        docCode={shipment.code}
+        partyLabel="Customer"
+        partyName={shipment.customerName !== 'N/A' ? shipment.customerName : ''}
+        companyId={typeof rawShipment?.s_cust_sup === 'object' ? rawShipment.s_cust_sup?.id : rawShipment?.s_cust_sup}
+        defaultToEmails={typeof rawShipment?.s_cust_sup === 'object' && rawShipment.s_cust_sup?.com_email ? [rawShipment.s_cust_sup.com_email] : []}
+        summaryRows={[
+          { label: 'Shipment Code', value: shipment.code || '-' },
+          { label: 'B/L No', value: shipment.blNo || '-' },
+          { label: 'ETD', value: shipment.etd || '-' },
+          { label: 'ETA', value: shipment.eta || '-' },
+          { label: 'Vessel', value: shipment.vesselName || '-' },
+          { label: 'Status', value: shipment.status || '-' },
+        ]}
+        primaryColor={primaryColor}
+      />
     </div>
   );
 }

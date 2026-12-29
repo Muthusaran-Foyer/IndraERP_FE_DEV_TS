@@ -103,6 +103,7 @@ import { companyMasterService } from '@/services/config/companyMasterService';
 
 const itemSchema = z.object({
   id: z.any().optional(),
+  poOrderDetailId: z.number().nullable().optional(),
   articleNo: z.string({ message: 'Article is required' }).min(1, 'Article is required'),
   uom: z.string({ message: 'UOM is required' }).min(1, 'UOM is required'),
   description: z.string().optional(),
@@ -158,6 +159,7 @@ export default function TradingSupplierPOCreatePage() {
   const { primaryColor } = useStore();
   const queryClient = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isFullyShippedPO, setIsFullyShippedPO] = useState(false);
   const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const [extraProducts, setExtraProducts] = useState<any[]>([]);
 
@@ -465,6 +467,9 @@ export default function TradingSupplierPOCreatePage() {
   useEffect(() => {
     if (isEdit && poData) {
       const data = Array.isArray(poData?.data || poData) ? (poData?.data || poData)[0] : (poData?.data || poData);
+      if (data?.is_fully_shipped) {
+        setIsFullyShippedPO(true);
+      }
       if (data) {
         setValue('poCode', data.po_code || 'Auto-generated');
         if (data.po_date) {
@@ -506,7 +511,15 @@ export default function TradingSupplierPOCreatePage() {
           setValue('deliveryDate', new Date(data.po_delivery_date));
         }
 
-        const poItems = data.PD_PIDinTblPurchaseorderdetailsTrading || [];
+        const rawPoItems = data.PD_PIDinTblPurchaseorderdetailsTrading || [];
+        const poItems = [...rawPoItems].sort((a: any, b: any) => {
+          const aOd = a?.po_order_detail_id ? Number(a.po_order_detail_id) : 0;
+          const bOd = b?.po_order_detail_id ? Number(b.po_order_detail_id) : 0;
+          if (aOd > 0 && bOd > 0 && aOd !== bOd) return aOd - bOd;
+          if (aOd > 0 && bOd <= 0) return -1;
+          if (bOd > 0 && aOd <= 0) return 1;
+          return (Number(a?.id) || 0) - (Number(b?.id) || 0);
+        });
         if (poItems.length > 0) {
           const mappedItems = poItems.map((item: any) => {
             const rawProduct = item.pd_product_id;
@@ -514,9 +527,13 @@ export default function TradingSupplierPOCreatePage() {
             const product = typeof rawProduct === 'object' ? rawProduct : fullProducts.find((p: any) => String(p.id) === String(productId));
 
             const resolvedUom = getResolvedUomName(item.pd_uom, product, uoms);
+            const rawOdId = item.po_order_detail_id !== undefined && item.po_order_detail_id !== null && item.po_order_detail_id !== ''
+              ? Number(item.po_order_detail_id)
+              : null;
 
             return {
               id: item.id,
+              poOrderDetailId: rawOdId && !isNaN(rawOdId) && rawOdId > 0 ? rawOdId : null,
               articleNo: String(productId || ''),
               uom: resolvedUom,
               description: String(item.pd_product_id?.p_description || product?.p_description || item.pd_product_id?.p_name || product?.p_name || item.supplier_des || ''),
@@ -678,9 +695,15 @@ export default function TradingSupplierPOCreatePage() {
           setValue('specialInstruction', fullOrder.so_special_instruction || fullOrder.so_remarks);
         }
 
-        // 8. Map Items
-        const orderItems = fullOrder.agen_trad_po_idFROMTblMasterOrderTrading || fullOrder.items;
-        if (orderItems && Array.isArray(orderItems) && orderItems.length > 0) {
+        // 8. Map Items (preserve exact Customer Order line-item sequence)
+        const rawOrderItems = fullOrder.agen_trad_po_idFROMTblMasterOrderTrading || fullOrder.items;
+        if (rawOrderItems && Array.isArray(rawOrderItems) && rawOrderItems.length > 0) {
+          const orderItems = [...rawOrderItems].sort((a: any, b: any) => {
+            const aId = Number(a?.id) || 0;
+            const bId = Number(b?.id) || 0;
+            if (aId > 0 && bId > 0) return aId - bId;
+            return 0;
+          });
           const newExtras: any[] = [];
           const mappedItems = orderItems.map((item: any) => {
             const rawProduct = item.product_id;
@@ -695,8 +718,12 @@ export default function TradingSupplierPOCreatePage() {
             const prc = Number(item.price) || Number(item.selling_price) || 0;
 
             const resolvedUom = getResolvedUomName(item.uom, product, uoms);
+            const odId = item.id !== undefined && item.id !== null && !isNaN(Number(item.id)) && Number(item.id) > 0
+              ? Number(item.id)
+              : null;
 
             return {
+              poOrderDetailId: odId,
               articleNo: productId ? String(productId) : '',
               uom: resolvedUom,
               description: product?.p_name || product?.p_description || product?.description || '',
@@ -760,6 +787,10 @@ export default function TradingSupplierPOCreatePage() {
   };
 
   const onSubmit = async (data: FormValues) => {
+    if (isEdit && isFullyShippedPO) {
+      toast.error("All items in this Purchase Order are fully shipped. Further modifications are restricted.");
+      return;
+    }
     if (!data.items || data.items.length === 0) {
       toast.error("At least one PO item is required.");
       return;
@@ -865,6 +896,7 @@ export default function TradingSupplierPOCreatePage() {
 
           return {
             ...(item.id ? { id: item.id } : {}),
+            ...(item.poOrderDetailId ? { po_order_detail_id: Number(item.poOrderDetailId) } : {}),
             pd_product_id: Number(item.articleNo),
             pd_article_no: selectedProd?.p_article_no || selectedProd?.p_code || "ART",
             pd_uom: Number(resolvedUomId),
@@ -960,8 +992,8 @@ return (
         <Button
           type="button"
           onClick={handleSubmit(onSubmit, (err) => { console.error("FORM VALIDATION ERRORS:", err); toast.error("Please fill all required fields correctly."); })}
-          disabled={isSubmitting}
-          className="gap-2 h-9 text-white text-sm px-5 shadow-sm"
+          disabled={isSubmitting || (isEdit && isFullyShippedPO)}
+          className="gap-2 h-9 text-white text-sm px-5 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
           style={{ backgroundColor: 'var(--primary)' }}
         >
           {isSubmitting ? (
@@ -975,6 +1007,11 @@ return (
     </div>
 
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      {isEdit && isFullyShippedPO && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
+          All items in this Purchase Order have been fully shipped. Further modifications are restricted.
+        </div>
+      )}
       <Card className="border-slate-200 dark:border-slate-800 shadow-sm rounded-lg bg-white dark:bg-card">
         <CardHeader className="py-2.5 border-b border-slate-100 px-4">
           <CardTitle className="text-[15px] font-bold flex items-center gap-2 text-slate-800">
@@ -1680,7 +1717,7 @@ return (
           <Button
             type="button"
             onClick={handleConfirmAmendment}
-            disabled={isSubmitting}
+            disabled={isSubmitting || (isEdit && isFullyShippedPO)}
             className="h-9 text-xs bg-primary text-white gap-2 px-4 shadow-sm"
           >
             {isSubmitting ? (

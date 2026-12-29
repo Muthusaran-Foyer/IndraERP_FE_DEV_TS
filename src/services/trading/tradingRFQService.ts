@@ -19,7 +19,9 @@ export interface TradingRFQRecord {
 
 export interface GenerateTradingRFQPayload {
   enquiry_id: number;
-  supplier_ids: number[];
+  supplier_ids?: number[];
+  contact_ids?: number[];
+  custom_emails?: string[];
   remarks?: string;
   products_data?: any[];
   custom_html?: string;

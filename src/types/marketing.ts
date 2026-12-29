@@ -5,6 +5,8 @@ export interface Lead {
   leadName: string;
   companyName: string;
   leadType: string;
+  leadCategory?: 'Customer' | 'Supplier' | 'Both' | string;
+  leadDescription?: string;
   leadSource: string;
   industry?: string;
   website?: string;

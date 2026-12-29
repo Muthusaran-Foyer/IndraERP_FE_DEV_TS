@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { DocumentEmailModal } from '@/components/common/DocumentEmailModal';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -27,7 +28,8 @@ import {
   Percent,
   MessageSquareText,
   Download,
-  Container
+  Container,
+  Mail
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
@@ -49,6 +51,7 @@ export default function OneManyInvoiceOverviewPage() {
   const navigate = useNavigate();
   const { primaryColor } = useStore();
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'TRANSACTION' | 'HISTORY' | 'APPROVAL_STATUS'>('OVERVIEW');
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
 
   const { data: rawInvoiceData } = useQuery({
     queryKey: ['storeInvoice', id],
@@ -152,7 +155,11 @@ export default function OneManyInvoiceOverviewPage() {
       freightCost: 0,
       transportCost: 0,
       clearanceCharges: 0,
+      clearanceIsPercentage: false,
+      clearancePercentage: 0,
       customsDuty: 0,
+      customsIsPercentage: false,
+      customsPercentage: 0,
       totalMeters: 0,
       totalPcs: 0,
       totalWeight: 0,
@@ -269,7 +276,11 @@ export default function OneManyInvoiceOverviewPage() {
       freightCost: Number(item.otmi_freight_cost ?? item.freight_cost ?? 0),
       transportCost: Number(item.otmi_transport_cost ?? item.transport_cost ?? 0),
       clearanceCharges: Number(item.otmi_clearance_charges ?? item.clearance_charges ?? 0),
+      clearanceIsPercentage: Boolean(item.otmi_clearance_is_percentage),
+      clearancePercentage: Number(item.otmi_clearance_percentage ?? 0),
       customsDuty: Number(item.otmi_customs ?? item.customs ?? item.customs_duty ?? 0),
+      customsIsPercentage: Boolean(item.otmi_customs_is_percentage),
+      customsPercentage: Number(item.otmi_customs_percentage ?? 0),
       totalMeters: Number(item.otmi_total_meters ?? item.total_meters ?? 0),
       totalPcs: Number(item.otmi_total_pcs ?? item.total_pcs ?? 0),
       totalWeight: Number(item.otmi_total_weight ?? item.total_weight ?? 0),
@@ -351,7 +362,15 @@ export default function OneManyInvoiceOverviewPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEmailModalOpen(true)}
+                className="gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/30"
+              >
+                <Mail className="h-4 w-4" /> Send Email
+              </Button>
               <StatusStamp status={invoice.status} size="md" />
             </div>
           </div>
@@ -456,6 +475,32 @@ export default function OneManyInvoiceOverviewPage() {
                         <MessageSquareText className="h-4 w-4 text-slate-400" /> Comments & Remarks
                       </h3>
                       <p className="text-xs text-slate-650 dark:text-slate-350 leading-relaxed italic whitespace-pre-wrap">{invoice.comments}</p>
+                    </div>
+                  )}
+
+                  {(invoice.clearanceCharges > 0 || invoice.customsDuty > 0) && (
+                    <div className="bg-slate-50/50 dark:bg-slate-900/30 rounded-xl p-6 border border-slate-100 dark:border-slate-800/60 space-y-2.5 text-xs">
+                      <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">Additional Charges</h3>
+                      {invoice.clearanceCharges > 0 && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-500">
+                            Clearance Charges{invoice.clearanceIsPercentage && invoice.clearancePercentage > 0 ? ` (${invoice.clearancePercentage}%)` : ''}
+                          </span>
+                          <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                            {invoice.currencySymbol} {invoice.clearanceCharges.toFixed(2)}
+                          </span>
+                        </div>
+                      )}
+                      {invoice.customsDuty > 0 && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-500">
+                            Customs{invoice.customsIsPercentage && invoice.customsPercentage > 0 ? ` (${invoice.customsPercentage}%)` : ''}
+                          </span>
+                          <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                            {invoice.currencySymbol} {invoice.customsDuty.toFixed(2)}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -567,6 +612,34 @@ export default function OneManyInvoiceOverviewPage() {
           </AnimatePresence>
         </div>
       </Card>
+      <DocumentEmailModal
+        isOpen={emailModalOpen}
+        onClose={() => setEmailModalOpen(false)}
+        docType="Invoice"
+        moduleLabel="Store"
+        docCode={invoice.code}
+        partyLabel="Customer"
+        partyName={invoice.customerName !== '-' ? invoice.customerName : ''}
+        companyId={(() => {
+          const raw = (rawInvoiceData as any)?.data || rawInvoiceData;
+          const c = Array.isArray(raw) ? raw[0]?.otmi_customer_id : raw?.otmi_customer_id;
+          return typeof c === 'object' ? c?.id : c;
+        })()}
+        defaultToEmails={(() => {
+          const raw = (rawInvoiceData as any)?.data || rawInvoiceData;
+          const c = Array.isArray(raw) ? raw[0]?.otmi_customer_id : raw?.otmi_customer_id;
+          return typeof c === 'object' && c?.com_email ? [c.com_email] : [];
+        })()}
+        summaryRows={[
+          { label: 'Invoice No', value: invoice.code || '-' },
+          { label: 'Invoice Date', value: invoice.date || '-' },
+          { label: 'Shipment Code', value: invoice.shipmentCode || '-' },
+          { label: 'Net Amount', value: `${invoice.currencySymbol} ${(invoice.netAmount || 0).toFixed(2)}` },
+          { label: 'Tax Amount', value: `${invoice.currencySymbol} ${(invoice.taxAmount || 0).toFixed(2)}` },
+          { label: 'Invoice Amount', value: `${invoice.currencySymbol} ${(invoice.invoiceAmount || 0).toFixed(2)}` },
+        ]}
+        primaryColor={primaryColor}
+      />
     </div>
   );
 }

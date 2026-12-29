@@ -444,7 +444,8 @@ export default function StoreEnquiryOverviewPage() {
                         <Table className="min-w-[650px] w-full">
                           <TableHeader className="bg-slate-50/30 dark:bg-slate-900/40">
                             <TableRow className="dark:border-slate-800">
-                              <TableHead className="dark:text-slate-350 font-bold">Article No / Product ID</TableHead>
+                              <TableHead className="dark:text-slate-350 font-bold">Product Type</TableHead>
+                              <TableHead className="dark:text-slate-350 font-bold">Article No / Product</TableHead>
                               <TableHead className="dark:text-slate-350 font-bold">Description</TableHead>
                               <TableHead className="text-right dark:text-slate-350 font-bold">Quantity</TableHead>
                               <TableHead className="dark:text-slate-350 font-bold">UOM</TableHead>
@@ -459,17 +460,30 @@ export default function StoreEnquiryOverviewPage() {
                                 item.articleNo ||
                                 ''
                               );
+                              const isNonProduct = item.ed_product_type === 'non_product' || (!prodId && Boolean(item.ed_product_name));
                               const matchedProd = products.find((p: any) => String(p.id) === prodId || p.p_code === prodId || p.p_article_no === prodId);
                               const prodObj = isObj ? item.ed_product_id : (typeof item.ed_pid === 'object' && item.ed_pid !== null ? item.ed_pid : matchedProd);
 
-                              const articleNo = prodObj?.p_article_no || prodObj?.p_code || matchedProd?.p_article_no || matchedProd?.p_code || (prodId && isNaN(Number(prodId)) ? prodId : (matchedProd?.p_name ? `${prodId} - ${matchedProd.p_name}` : item.articleNo || `Product #${prodId}`)) || '-';
+                              const articleNo = isNonProduct
+                                ? (item.ed_product_name || '-')
+                                : (prodObj?.p_article_no || prodObj?.p_code || matchedProd?.p_article_no || matchedProd?.p_code || (prodId && isNaN(Number(prodId)) ? prodId : (matchedProd?.p_name ? `${prodId} - ${matchedProd.p_name}` : item.articleNo || (prodId ? `Product #${prodId}` : '-'))) || '-');
                               const description = item.ed_description || prodObj?.p_description || prodObj?.p_name || matchedProd?.p_description || matchedProd?.description || item.description || '-';
                               const qty = parseFloat(item.ed_quantity || item.quantity || 0).toLocaleString();
-                              const uom = prodObj?.p_uom?.uom_name || prodObj?.p_uom?.name || (typeof prodObj?.p_uom === 'string' ? prodObj.p_uom : '') || matchedProd?.p_uom?.uom_name || matchedProd?.uom_name || item.ed_uom || item.uom || 'PCS';
-                              const packaging = prodObj?.p_packing_quantity_uom || (typeof prodObj?.p_packing_type === 'object' ? prodObj?.p_packing_type?.name : prodObj?.p_packing_type) || (prodObj?.p_packing_quantity ? String(prodObj.p_packing_quantity) : '') || item.ed_packaging || 'Standard';
+                              const uom = item.ed_uom || prodObj?.p_uom?.uom_name || prodObj?.p_uom?.name || (typeof prodObj?.p_uom === 'string' ? prodObj.p_uom : '') || matchedProd?.p_uom?.uom_name || matchedProd?.uom_name || item.uom || (isNonProduct ? '-' : 'PCS');
+                              const packaging = item.ed_package || prodObj?.p_packing_quantity_uom || (typeof prodObj?.p_packing_type === 'object' ? prodObj?.p_packing_type?.name : prodObj?.p_packing_type) || (prodObj?.p_packing_quantity ? String(prodObj.p_packing_quantity) : '') || item.ed_packaging || (isNonProduct ? '-' : 'Standard');
 
                               return (
                                 <TableRow key={item.id || idx} className="hover:bg-slate-50/40 dark:hover:bg-slate-900/20 dark:border-slate-800">
+                                  <TableCell className="text-xs whitespace-nowrap">
+                                    <span className={cn(
+                                      "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border",
+                                      isNonProduct
+                                        ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800"
+                                        : "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/30 dark:text-sky-300 dark:border-sky-800"
+                                    )}>
+                                      {isNonProduct ? 'Non-Product' : 'Regular Product'}
+                                    </span>
+                                  </TableCell>
                                   <TableCell className="font-bold text-slate-900 dark:text-white text-xs font-mono">{articleNo}</TableCell>
                                   <TableCell className="text-slate-650 dark:text-slate-300 text-xs font-medium">{description}</TableCell>
                                   <TableCell className="text-right font-bold text-slate-800 dark:text-slate-200 text-xs font-mono">{qty}</TableCell>
@@ -480,7 +494,7 @@ export default function StoreEnquiryOverviewPage() {
                             })}
                             {items.length === 0 && (
                               <TableRow>
-                                <TableCell colSpan={5} className="text-center text-xs text-slate-400 py-4 italic">No items found</TableCell>
+                                <TableCell colSpan={6} className="text-center text-xs text-slate-400 py-4 italic">No items found</TableCell>
                               </TableRow>
                             )}
                           </TableBody>

@@ -2,6 +2,7 @@ import { AuditLogViewer } from '@/components/ui/AuditLogViewer';
 import { useState, useMemo } from 'react';
 import { useParams, useNavigate, NavLink } from 'react-router-dom';
 import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { DocumentEmailModal } from '@/components/common/DocumentEmailModal';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -128,6 +129,7 @@ export default function TradingSupplierPOOverviewPage() {
   const navigate = useNavigate();
   const { primaryColor } = useStore();
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'TRANSACTION' | 'AMENDMENT' | 'HISTORY' | 'APPROVAL_STATUS'>('OVERVIEW');
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [selectedAmendment, setSelectedAmendment] = useState<any | null>(null);
 
   // Load PO details
@@ -463,12 +465,27 @@ export default function TradingSupplierPOOverviewPage() {
                   </div>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
                     size="lg"
+                    onClick={() => setEmailModalOpen(true)}
+                    className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/30"
+                  >
+                    <Mail className="h-4 w-4" /> Send Email
+                  </Button>
+                  {Boolean(po?.is_fully_shipped) && (
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                      Fully Shipped &bull; Locked
+                    </span>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    disabled={Boolean(po?.is_fully_shipped)}
+                    title={po?.is_fully_shipped ? 'All items are fully shipped. Further modifications are restricted.' : 'Edit PO'}
                     onClick={() => navigate(`/trading/supplier-po/edit/${po.id}`)}
-                    className="gap-2 border-slate-200 dark:border-slate-800 dark:hover:bg-slate-800"
+                    className="gap-2 border-slate-200 dark:border-slate-800 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Edit3 className="h-4 w-4" /> Edit PO
                   </Button>
@@ -1109,6 +1126,27 @@ export default function TradingSupplierPOOverviewPage() {
           </div>
         )}
       </AnimatePresence>
+      <DocumentEmailModal
+        isOpen={emailModalOpen}
+        onClose={() => setEmailModalOpen(false)}
+        docType="Supplier PO"
+        moduleLabel="Trading"
+        docCode={po?.po_code || `PPO-${po?.id || id}`}
+        partyLabel="Supplier"
+        partyName={typeof po?.po_sup_id === 'object' ? (po.po_sup_id?.com_name || po.po_sup_id?.com_displayname || '') : (typeof po?.supplier_id === 'object' ? po.supplier_id?.com_name || '' : '')}
+        companyId={typeof po?.po_sup_id === 'object' ? po.po_sup_id?.id : (po?.po_sup_id || (typeof po?.supplier_id === 'object' ? po.supplier_id?.id : po?.supplier_id))}
+        defaultToEmails={(() => {
+          const s = typeof po?.po_sup_id === 'object' ? po.po_sup_id : (typeof po?.supplier_id === 'object' ? po.supplier_id : null);
+          return s?.com_email ? [s.com_email] : [];
+        })()}
+        summaryRows={[
+          { label: 'PO No', value: po?.po_code || '-' },
+          { label: 'Supplier SC No', value: po?.po_sup_scno || po?.po_sc_no || '-' },
+          { label: 'PO Date', value: po?.po_date ? String(po.po_date).slice(0, 10) : '-' },
+          { label: 'Status', value: poStatus || '-' },
+        ]}
+        primaryColor={primaryColor}
+      />
     </div>
   );
 }

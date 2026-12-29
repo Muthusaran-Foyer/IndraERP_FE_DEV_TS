@@ -104,6 +104,20 @@ export const dropdownService = {
     });
   },
 
+  getSupplierContactsDropdown: async (): Promise<any> => {
+    return cachedFetch('dropdown_supplier_contacts', async () => {
+      try {
+        const response = await apiClient.get('/api/configapp/dropdown/contacts/', {
+          params: { cust_supp: 'supplier' }
+        });
+        return response;
+      } catch (error) {
+        console.error("Failed to fetch supplier contacts dropdown", error);
+        throw error;
+      }
+    });
+  },
+
   getSalesPersons: async (forceRefresh: boolean = false, search?: string): Promise<any> => {
     const cacheKey = search ? `dropdown_sales_persons_${search}` : 'dropdown_sales_persons';
     if (forceRefresh) {

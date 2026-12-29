@@ -57,7 +57,15 @@ export default function OneOneInvoiceCreatePage() {
   const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const { primaryColor } = useStore();
 
-  const [formData, setFormData] = useState<Partial<Invoice>>({
+  const [formData, setFormData] = useState<Partial<Invoice> & {
+    comments?: string;
+    clearanceCharges?: number;
+    clearanceIsPercentage?: boolean;
+    clearancePercentage?: number;
+    customs?: number;
+    customsIsPercentage?: boolean;
+    customsPercentage?: number;
+  }>({
     code: '',
     date: new Date().toISOString(),
     customerName: '',
@@ -69,6 +77,13 @@ export default function OneOneInvoiceCreatePage() {
     invoiceAmount: 0,
     blNo: '',
     containerNo: '',
+    comments: '',
+    clearanceCharges: 0,
+    clearanceIsPercentage: true,
+    clearancePercentage: 0,
+    customs: 0,
+    customsIsPercentage: true,
+    customsPercentage: 0,
     items: [
       {
         id: '1',
@@ -171,18 +186,35 @@ export default function OneOneInvoiceCreatePage() {
 
 
 
-  // Calculate totals whenever items or tax changes
+  // Calculate totals whenever items, tax, clearance, or customs change
   useEffect(() => {
     setFormData(prev => {
       const itemsSum = (prev.items || []).reduce((acc, item) => acc + (Number(item.quantity) * Number(item.price)), 0);
 
       // If items have calculated positive total, use it; otherwise retain existing netAmount (from shipment header s_inv_amt)
-      const net = itemsSum > 0 ? itemsSum : (prev.netAmount || 0);
-      const taxAmt = (net * (Number(prev.taxPercent) || 0)) / 100;
-      const invAmt = net + taxAmt;
+      const rawNet = itemsSum > 0 ? itemsSum : (Number(prev.netAmount) || 0);
+      const net = Number(rawNet.toFixed(2));
+      const taxAmt = Number(((net * (Number(prev.taxPercent) || 0)) / 100).toFixed(2));
+      const clearanceIsPct = prev.clearanceIsPercentage ?? true;
+      const clearancePct = Number(prev.clearancePercentage) || 0;
+      const clearanceAmt = clearanceIsPct
+        ? Number(((net * clearancePct) / 100).toFixed(2))
+        : Number((Number(prev.clearanceCharges) || 0).toFixed(2));
+      const customsIsPct = prev.customsIsPercentage ?? true;
+      const customsPct = Number(prev.customsPercentage) || 0;
+      const customsAmt = customsIsPct
+        ? Number(((net * customsPct) / 100).toFixed(2))
+        : Number((Number(prev.customs) || 0).toFixed(2));
+      const invAmt = Number(Math.max(0, net + taxAmt + clearanceAmt + customsAmt).toFixed(2));
 
       // Only update if values actually changed to prevent unnecessary re-renders
-      if (prev.netAmount === net && prev.taxAmount === taxAmt && prev.invoiceAmount === invAmt) {
+      if (
+        prev.netAmount === net &&
+        prev.taxAmount === taxAmt &&
+        prev.clearanceCharges === clearanceAmt &&
+        prev.customs === customsAmt &&
+        prev.invoiceAmount === invAmt
+      ) {
         return prev;
       }
 
@@ -190,10 +222,21 @@ export default function OneOneInvoiceCreatePage() {
         ...prev,
         netAmount: net,
         taxAmount: taxAmt,
+        clearanceCharges: clearanceAmt,
+        customs: customsAmt,
         invoiceAmount: invAmt
       };
     });
-  }, [formData.items, formData.taxPercent]);
+  }, [
+    formData.items,
+    formData.taxPercent,
+    formData.clearanceIsPercentage,
+    formData.clearancePercentage,
+    formData.clearanceCharges,
+    formData.customsIsPercentage,
+    formData.customsPercentage,
+    formData.customs,
+  ]);
 
   const loadShipmentData = async (shipmentIdOrCode: string | number, fallbackState?: any, preserveInvoiceAmounts: boolean = false) => {
     if (!shipmentIdOrCode && !fallbackState) {
@@ -523,7 +566,7 @@ export default function OneOneInvoiceCreatePage() {
         }
 
         const itemsSum = mappedItems.reduce((acc, it) => acc + (it.quantity * it.price), 0);
-        const net = itemsSum > 0 ? itemsSum : (shipmentNetAmt !== null && !isNaN(shipmentNetAmt) ? shipmentNetAmt : 0);
+        const net = Number((itemsSum > 0 ? itemsSum : (shipmentNetAmt !== null && !isNaN(shipmentNetAmt) ? shipmentNetAmt : 0)).toFixed(2));
 
         setFormData(prev => {
           const taxAmt = (net * (Number(prev.taxPercent) || 0)) / 100;
@@ -620,6 +663,18 @@ export default function OneOneInvoiceCreatePage() {
       const taxPerVal = Number(data.otoi_tax_per) || 0;
       const taxAmtVal = Number(data.otoi_tax_amount) || 0;
       const invAmtVal = Number(data.otoi_invoice_amount) || 0;
+      const clearanceAmtVal = Number(data.otoi_clearance_charges) || 0;
+      const clearancePctVal = Number(data.otoi_clearance_percentage) || 0;
+      const clearanceIsPctVal =
+        data.otoi_clearance_is_percentage !== undefined && data.otoi_clearance_is_percentage !== null
+          ? Boolean(data.otoi_clearance_is_percentage)
+          : !(clearanceAmtVal > 0 && clearancePctVal === 0);
+      const customsAmtVal = Number(data.otoi_customs) || 0;
+      const customsPctVal = Number(data.otoi_customs_percentage) || 0;
+      const customsIsPctVal =
+        data.otoi_customs_is_percentage !== undefined && data.otoi_customs_is_percentage !== null
+          ? Boolean(data.otoi_customs_is_percentage)
+          : !(customsAmtVal > 0 && customsPctVal === 0);
 
       const rawCurrency = data.otoi_currency || data.currency;
       if (rawCurrency && typeof rawCurrency === 'object') {
@@ -657,9 +712,16 @@ export default function OneOneInvoiceCreatePage() {
         salesPerson: salesPVal,
         blNo: blNoVal,
         containerNo: containerNoVal,
+        comments: data.comments || '',
         netAmount: netAmtVal,
         taxPercent: taxPerVal,
         taxAmount: taxAmtVal,
+        clearanceCharges: clearanceAmtVal,
+        clearanceIsPercentage: clearanceIsPctVal && !(clearanceAmtVal > 0 && clearancePctVal === 0) ? clearanceIsPctVal : (clearancePctVal > 0 ? clearanceIsPctVal : (clearanceAmtVal > 0 ? false : true)),
+        clearancePercentage: clearancePctVal,
+        customs: customsAmtVal,
+        customsIsPercentage: customsIsPctVal && !(customsAmtVal > 0 && customsPctVal === 0) ? customsIsPctVal : (customsPctVal > 0 ? customsIsPctVal : (customsAmtVal > 0 ? false : true)),
+        customsPercentage: customsPctVal,
         invoiceAmount: invAmtVal,
       }));
 
@@ -700,6 +762,13 @@ export default function OneOneInvoiceCreatePage() {
           taxAmount: taxAmtVal,
           invoiceAmount: invAmtVal,
           date: dateVal ? format(dateVal, 'yyyy-MM-dd') : null,
+          comments: data.comments || '',
+          clearanceCharges: clearanceAmtVal,
+          clearanceIsPercentage: clearancePctVal > 0 ? clearanceIsPctVal : (clearanceAmtVal > 0 ? false : clearanceIsPctVal),
+          clearancePercentage: clearancePctVal,
+          customs: customsAmtVal,
+          customsIsPercentage: customsPctVal > 0 ? customsIsPctVal : (customsAmtVal > 0 ? false : customsIsPctVal),
+          customsPercentage: customsPctVal,
           items: mappedItems
         };
       }
@@ -794,13 +863,20 @@ export default function OneOneInvoiceCreatePage() {
       if (!initial) {
         patchPayload.otoi_code = formData.code || "";
         patchPayload.otoi_invoice_date = date ? format(date, "yyyy-MM-dd") : null;
-        patchPayload.otoi_shipment_amount = formData.netAmount?.toString() || "0";
-        patchPayload.otoi_tax_per = formData.taxPercent?.toString() || "0";
-        patchPayload.otoi_tax_amount = formData.taxAmount?.toString() || "0";
-        patchPayload.otoi_invoice_amount = formData.invoiceAmount?.toString() || "0";
+        patchPayload.otoi_shipment_amount = Number(formData.netAmount || 0).toFixed(2);
+        patchPayload.otoi_tax_per = Number(formData.taxPercent || 0).toFixed(3);
+        patchPayload.otoi_tax_amount = Number(formData.taxAmount || 0).toFixed(2);
+        patchPayload.otoi_invoice_amount = Number(formData.invoiceAmount || 0).toFixed(2);
         patchPayload.otoi_customer_id = Number(formData.customerName) || 0;
         patchPayload.otoi_sales_person = Number(formData.salesPerson) || 0;
         patchPayload.otoi_shipment_id = shipmentPk;
+        patchPayload.comments = formData.comments || "";
+        patchPayload.otoi_clearance_charges = Number(formData.clearanceCharges || 0).toFixed(2);
+        patchPayload.otoi_clearance_is_percentage = formData.clearanceIsPercentage ?? true;
+        patchPayload.otoi_clearance_percentage = Number(formData.clearancePercentage || 0).toFixed(3);
+        patchPayload.otoi_customs = Number(formData.customs || 0).toFixed(2);
+        patchPayload.otoi_customs_is_percentage = formData.customsIsPercentage ?? true;
+        patchPayload.otoi_customs_percentage = Number(formData.customsPercentage || 0).toFixed(3);
         if (currency?.currency_id) {
           patchPayload.otoi_currency = Number(currency.currency_id);
         }
@@ -810,13 +886,32 @@ export default function OneOneInvoiceCreatePage() {
         const curDateStr = date ? format(date, "yyyy-MM-dd") : null;
         if (curDateStr !== initial.date) patchPayload.otoi_invoice_date = curDateStr;
 
-        if (String(formData.netAmount) !== String(initial.netAmount)) patchPayload.otoi_shipment_amount = formData.netAmount?.toString() || "0";
-        if (String(formData.taxPercent) !== String(initial.taxPercent)) patchPayload.otoi_tax_per = formData.taxPercent?.toString() || "0";
-        if (String(formData.taxAmount) !== String(initial.taxAmount)) patchPayload.otoi_tax_amount = formData.taxAmount?.toString() || "0";
-        if (String(formData.invoiceAmount) !== String(initial.invoiceAmount)) patchPayload.otoi_invoice_amount = formData.invoiceAmount?.toString() || "0";
+        if (String(formData.netAmount) !== String(initial.netAmount)) patchPayload.otoi_shipment_amount = Number(formData.netAmount || 0).toFixed(2);
+        if (String(formData.taxPercent) !== String(initial.taxPercent)) patchPayload.otoi_tax_per = Number(formData.taxPercent || 0).toFixed(3);
+        if (String(formData.taxAmount) !== String(initial.taxAmount)) patchPayload.otoi_tax_amount = Number(formData.taxAmount || 0).toFixed(2);
+        if (String(formData.invoiceAmount) !== String(initial.invoiceAmount)) patchPayload.otoi_invoice_amount = Number(formData.invoiceAmount || 0).toFixed(2);
         if (String(formData.customerName) !== String(initial.customerName)) patchPayload.otoi_customer_id = Number(formData.customerName) || 0;
         if (String(formData.salesPerson) !== String(initial.salesPerson)) patchPayload.otoi_sales_person = Number(formData.salesPerson) || 0;
         if (String(formData.shipmentCode) !== String(initial.shipmentCode)) patchPayload.otoi_shipment_id = shipmentPk;
+        if ((formData.comments ?? "") !== (initial.comments ?? "")) patchPayload.comments = formData.comments || "";
+        if (Number(formData.clearanceCharges || 0) !== Number(initial.clearanceCharges || 0)) {
+          patchPayload.otoi_clearance_charges = Number(formData.clearanceCharges || 0).toFixed(2);
+        }
+        if ((formData.clearanceIsPercentage ?? true) !== (initial.clearanceIsPercentage ?? true)) {
+          patchPayload.otoi_clearance_is_percentage = formData.clearanceIsPercentage ?? true;
+        }
+        if (Number(formData.clearancePercentage || 0) !== Number(initial.clearancePercentage || 0)) {
+          patchPayload.otoi_clearance_percentage = Number(formData.clearancePercentage || 0).toFixed(3);
+        }
+        if (Number(formData.customs || 0) !== Number(initial.customs || 0)) {
+          patchPayload.otoi_customs = Number(formData.customs || 0).toFixed(2);
+        }
+        if ((formData.customsIsPercentage ?? true) !== (initial.customsIsPercentage ?? true)) {
+          patchPayload.otoi_customs_is_percentage = formData.customsIsPercentage ?? true;
+        }
+        if (Number(formData.customsPercentage || 0) !== Number(initial.customsPercentage || 0)) {
+          patchPayload.otoi_customs_percentage = Number(formData.customsPercentage || 0).toFixed(3);
+        }
         if (currency?.currency_id) {
           patchPayload.otoi_currency = Number(currency.currency_id);
         }
@@ -847,15 +942,22 @@ export default function OneOneInvoiceCreatePage() {
       const fullPayload: any = {
         otoi_code: formData.code || "",
         otoi_invoice_date: date ? format(date, "yyyy-MM-dd") : null,
-        otoi_shipment_amount: formData.netAmount?.toString() || "0",
-        otoi_tax_per: formData.taxPercent?.toString() || "0",
-        otoi_tax_amount: formData.taxAmount?.toString() || "0",
-        otoi_invoice_amount: formData.invoiceAmount?.toString() || "0",
+        otoi_shipment_amount: Number(formData.netAmount || 0).toFixed(2),
+        otoi_tax_per: Number(formData.taxPercent || 0).toFixed(3),
+        otoi_tax_amount: Number(formData.taxAmount || 0).toFixed(2),
+        otoi_invoice_amount: Number(formData.invoiceAmount || 0).toFixed(2),
         com_key: 2147483647,
         otoi_approval: 1,
         otoi_customer_id: Number(formData.customerName) || 0,
         otoi_sales_person: Number(formData.salesPerson) || 0,
         otoi_shipment_id: shipmentPk,
+        comments: formData.comments || "",
+        otoi_clearance_charges: Number(formData.clearanceCharges || 0).toFixed(2),
+        otoi_clearance_is_percentage: formData.clearanceIsPercentage ?? true,
+        otoi_clearance_percentage: Number(formData.clearancePercentage || 0).toFixed(3),
+        otoi_customs: Number(formData.customs || 0).toFixed(2),
+        otoi_customs_is_percentage: formData.customsIsPercentage ?? true,
+        otoi_customs_percentage: Number(formData.customsPercentage || 0).toFixed(3),
         otoi_currency: currency?.currency_id ? Number(currency.currency_id) : undefined,
         details: (formData.items || []).map(item => ({
           otoid_article_no: item.articleNo,
@@ -1081,7 +1183,7 @@ export default function OneOneInvoiceCreatePage() {
                       setFormData(prev => ({
                         ...prev,
                         taxAmount: 0,
-                        invoiceAmount: prev.netAmount || 0
+                        invoiceAmount: Number(((prev.netAmount || 0) + (prev.clearanceCharges || 0) + (prev.customs || 0)).toFixed(2))
                       }));
                       return;
                     }
@@ -1090,10 +1192,124 @@ export default function OneOneInvoiceCreatePage() {
                     setFormData(prev => ({
                       ...prev,
                       taxAmount: val,
-                      invoiceAmount: (prev.netAmount || 0) + val
+                      invoiceAmount: Number(((prev.netAmount || 0) + val + (prev.clearanceCharges || 0) + (prev.customs || 0)).toFixed(2))
                     }));
                   }}
                 />
+              </div>
+
+              <div className="space-y-1.5 text-left">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="clearanceCharges" className="text-[13px] font-semibold text-slate-700">Clearance Charges</Label>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={formData.clearanceIsPercentage ?? true}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setFormData(prev => {
+                          const net = Number(prev.netAmount) || 0;
+                          if (checked) {
+                            const amt = Number(prev.clearanceCharges) || 0;
+                            const pct = net > 0 && amt > 0 ? Number(((amt / net) * 100).toFixed(3)) : (Number(prev.clearancePercentage) || 0);
+                            return { ...prev, clearanceIsPercentage: true, clearancePercentage: pct };
+                          }
+                          return { ...prev, clearanceIsPercentage: false };
+                        });
+                      }}
+                      className="h-3.5 w-3.5 accent-indigo-600 rounded"
+                    />
+                    <span>By %</span>
+                  </label>
+                </div>
+                <div className="relative">
+                  <Input
+                    id="clearanceCharges"
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="0.00"
+                    className={`h-9 border-slate-200 bg-white text-sm shadow-none font-mono text-right ${(formData.clearanceIsPercentage ?? true) ? 'pr-7' : ''}`}
+                    value={(formData.clearanceIsPercentage ?? true) ? (formData.clearancePercentage ?? 0) : (formData.clearanceCharges ?? 0)}
+                    onKeyDown={(e) => {
+                      if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault();
+                    }}
+                    onChange={(e) => {
+                      const num = parseFloat(e.target.value);
+                      const val = e.target.value === '' || isNaN(num) ? 0 : Math.max(0, num);
+                      setFormData(prev =>
+                        (prev.clearanceIsPercentage ?? true)
+                          ? { ...prev, clearancePercentage: val }
+                          : { ...prev, clearanceCharges: val }
+                      );
+                    }}
+                  />
+                  {(formData.clearanceIsPercentage ?? true) && (
+                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">%</span>
+                  )}
+                </div>
+                {(formData.clearanceIsPercentage ?? true) && (
+                  <p className="text-[11px] text-slate-500 font-mono text-right">
+                    = {(Number(formData.clearanceCharges) || 0).toFixed(2)} {currency?.currency_code || ''}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5 text-left">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="customs" className="text-[13px] font-semibold text-slate-700">Customs</Label>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={formData.customsIsPercentage ?? true}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setFormData(prev => {
+                          const net = Number(prev.netAmount) || 0;
+                          if (checked) {
+                            const amt = Number(prev.customs) || 0;
+                            const pct = net > 0 && amt > 0 ? Number(((amt / net) * 100).toFixed(3)) : (Number(prev.customsPercentage) || 0);
+                            return { ...prev, customsIsPercentage: true, customsPercentage: pct };
+                          }
+                          return { ...prev, customsIsPercentage: false };
+                        });
+                      }}
+                      className="h-3.5 w-3.5 accent-indigo-600 rounded"
+                    />
+                    <span>By %</span>
+                  </label>
+                </div>
+                <div className="relative">
+                  <Input
+                    id="customs"
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="0.00"
+                    className={`h-9 border-slate-200 bg-white text-sm shadow-none font-mono text-right ${(formData.customsIsPercentage ?? true) ? 'pr-7' : ''}`}
+                    value={(formData.customsIsPercentage ?? true) ? (formData.customsPercentage ?? 0) : (formData.customs ?? 0)}
+                    onKeyDown={(e) => {
+                      if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault();
+                    }}
+                    onChange={(e) => {
+                      const num = parseFloat(e.target.value);
+                      const val = e.target.value === '' || isNaN(num) ? 0 : Math.max(0, num);
+                      setFormData(prev =>
+                        (prev.customsIsPercentage ?? true)
+                          ? { ...prev, customsPercentage: val }
+                          : { ...prev, customs: val }
+                      );
+                    }}
+                  />
+                  {(formData.customsIsPercentage ?? true) && (
+                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">%</span>
+                  )}
+                </div>
+                {(formData.customsIsPercentage ?? true) && (
+                  <p className="text-[11px] text-slate-500 font-mono text-right">
+                    = {(Number(formData.customs) || 0).toFixed(2)} {currency?.currency_code || ''}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5 text-left">
@@ -1115,6 +1331,18 @@ export default function OneOneInvoiceCreatePage() {
                   value={formData.invoiceAmount?.toFixed(2)}
                   onChange={(e) => setFormData(prev => ({ ...prev, invoiceAmount: Number(e.target.value) }))}
                   readOnly
+                />
+              </div>
+
+              <div className="space-y-1.5 text-left sm:col-span-2 lg:col-span-4">
+                <Label htmlFor="comments" className="text-[13px] font-semibold text-slate-700">Comments</Label>
+                <textarea
+                  id="comments"
+                  rows={2}
+                  placeholder="Enter comments to show on invoice documents..."
+                  className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-none focus:outline-none focus:ring-2 focus:ring-slate-300 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
+                  value={formData.comments || ''}
+                  onChange={(e) => setFormData(prev => ({ ...prev, comments: e.target.value }))}
                 />
               </div>
             </div>

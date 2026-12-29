@@ -97,7 +97,9 @@ const enquirySchema = z.object({
   }),
   items: z.array(z.object({
     id: z.number().optional(),
-    articleNo: z.string({ message: 'Product / Article is required' }).min(1, 'Product / Article is required'),
+    productType: z.enum(['regular', 'non_product']).default('regular'),
+    articleNo: z.string().optional().default(''),
+    productName: z.string().optional().default(''),
     uom: z.string().optional(),
     package: z.string().optional(),
     description: z.string().optional(),
@@ -108,6 +110,22 @@ const enquirySchema = z.object({
       }, {
         message: 'Quantity is required and must be greater than 0',
       }),
+  }).superRefine((item, ctx) => {
+    if (item.productType === 'non_product') {
+      if (!item.productName || !item.productName.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Product name is required',
+          path: ['productName'],
+        });
+      }
+    } else if (!item.articleNo || !item.articleNo.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Product / Article is required',
+        path: ['articleNo'],
+      });
+    }
   }), { message: 'At least one item is required' }).min(1, 'At least one item is required'),
 });
 
@@ -310,7 +328,7 @@ export default function StoreEnquiryCreatePage() {
       contactPerson: '',
       salesPerson: '',
       enquiryDate: new Date(),
-      items: [{ articleNo: '', uom: '', package: '', description: '', quantity: '0.0' as any }]
+      items: [{ productType: 'regular', articleNo: '', productName: '', uom: '', package: '', description: '', quantity: '0.0' as any }]
     }
   });
 
@@ -325,7 +343,9 @@ export default function StoreEnquiryCreatePage() {
   }) || [];
 
   const rowProductOptionsMap = React.useMemo(() => {
-    const selectedIds = (watchedItems || []).map((it) => String(it?.articleNo || '').trim());
+    const selectedIds = (watchedItems || []).map((it) =>
+      (it?.productType || 'regular') === 'regular' ? String(it?.articleNo || '').trim() : ''
+    );
 
     return fields.map((_, index) => {
       const currentVal = selectedIds[index];
@@ -347,7 +367,13 @@ export default function StoreEnquiryCreatePage() {
     if (currentItems.length > 0) {
       for (let i = 0; i < currentItems.length; i++) {
         const item = currentItems[i];
-        if (!item?.articleNo || String(item.articleNo).trim() === '') {
+        const isNonProd = item?.productType === 'non_product';
+        if (isNonProd) {
+          if (!item?.productName || String(item.productName).trim() === '') {
+            toast.error(`Please enter a product name for row ${i + 1} before adding a new item`);
+            return;
+          }
+        } else if (!item?.articleNo || String(item.articleNo).trim() === '') {
           toast.error(`Please select a product for row ${i + 1} before adding a new item`);
           return;
         }
@@ -358,7 +384,7 @@ export default function StoreEnquiryCreatePage() {
         }
       }
     }
-    append({ articleNo: '', uom: '', package: '', description: '', quantity: '0.0' as any });
+    append({ productType: 'regular', articleNo: '', productName: '', uom: '', package: '', description: '', quantity: '0.0' as any });
   };
 
   const watchCustomerName = watch('customerName');
@@ -450,11 +476,17 @@ export default function StoreEnquiryCreatePage() {
             const pkgVal =
               resolveProductPackage(prodObj, matchedProd) ||
               (det.ed_packaging || det.package ? String(det.ed_packaging || det.package) : '');
+            const productTypeVal: 'regular' | 'non_product' =
+              det.ed_product_type === 'non_product' || (!prodId && det.ed_product_name)
+                ? 'non_product'
+                : 'regular';
             return {
               id: det.id,
-              articleNo: prodId,
-              uom: uomName,
-              package: pkgVal,
+              productType: productTypeVal,
+              articleNo: productTypeVal === 'regular' ? prodId : '',
+              productName: productTypeVal === 'non_product' ? (det.ed_product_name || '') : '',
+              uom: det.ed_uom || uomName,
+              package: det.ed_package || pkgVal,
               description: det.ed_description || det.description || prodObj?.p_description || prodObj?.description || matchedProd?.p_description || matchedProd?.description || '',
               quantity: det.ed_quantity != null ? String(det.ed_quantity) : '0.0'
             };
@@ -569,7 +601,11 @@ export default function StoreEnquiryCreatePage() {
         TblEnquiryheaderindetailsStore: data.items.map(item => ({
           ...(item.id ? { id: item.id } : {}),
           ed_pid: targetId ? parseInt(String(targetId)) : parseInt(id!),
-          ed_product_id: parseInt(item.articleNo),
+          ed_product_type: item.productType || 'regular',
+          ed_product_id: item.productType === 'non_product' ? null : parseInt(item.articleNo || '0', 10),
+          ed_product_name: item.productType === 'non_product' ? (item.productName || '').trim() : '',
+          ed_uom: item.uom || '',
+          ed_package: item.package || '',
           ed_quantity: String(item.quantity),
           ed_description: item.description || ''
         }))
@@ -879,7 +915,8 @@ export default function StoreEnquiryCreatePage() {
                 <TableHeader>
                   <TableRow className="bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-50/80 dark:bg-slate-800/60">
                     <TableHead className="w-16 px-4 py-3 text-[10px] font-bold uppercase text-slate-500 text-center border-r tracking-tight">Sl.</TableHead>
-                    <TableHead className="w-[300px] px-4 py-3 text-[10px] font-bold uppercase text-slate-500 tracking-wider">Product / Article <span className="text-rose-500">*</span></TableHead>
+                    <TableHead className="w-40 px-4 py-3 text-[10px] font-bold uppercase text-slate-500 tracking-wider">Product Type</TableHead>
+                    <TableHead className="w-[260px] px-4 py-3 text-[10px] font-bold uppercase text-slate-500 tracking-wider">Product / Article <span className="text-rose-500">*</span></TableHead>
                     <TableHead className="w-24 px-4 py-3 text-[10px] font-bold uppercase text-slate-500 tracking-wider text-center">UOM</TableHead>
                     <TableHead className="w-32 px-4 py-3 text-[10px] font-bold uppercase text-slate-500 tracking-wider">Package</TableHead>
                     <TableHead className="min-w-[200px] px-4 py-3 text-[10px] font-bold uppercase text-slate-500 tracking-wider">Specifications</TableHead>
@@ -891,102 +928,148 @@ export default function StoreEnquiryCreatePage() {
                   {fields.map((field, index) => (
                     <TableRow key={field.id} className="group hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors border-b last:border-0">
                       <TableCell className="px-4 py-4 text-xs text-slate-400 font-bold text-center border-r font-mono">{index + 1}</TableCell>
-                      <TableCell className="p-3 w-[300px] max-w-[300px]">
-                        <CustomSearchSelect
-                          options={rowProductOptionsMap[index] ?? products}
-                          value={watch(`items.${index}.articleNo`)}
-                          onChange={(val) => {
-                            if (!val) {
-                              setValue(`items.${index}.articleNo` as any, '', { shouldValidate: true, shouldDirty: true });
-                              setValue(`items.${index}.uom` as any, '', { shouldValidate: true, shouldDirty: true });
-                              setValue(`items.${index}.package` as any, '', { shouldValidate: true, shouldDirty: true });
-                              setValue(`items.${index}.description` as any, '', { shouldValidate: true, shouldDirty: true });
-                              setValue(`items.${index}.quantity` as any, '0.0', { shouldValidate: true, shouldDirty: true });
-                              return;
-                            }
-                            const article = fullProducts.find(a => String(a.id) === String(val));
-                            if (article) {
-                              const selectedId = String(article.id);
-                              setValue(`items.${index}.articleNo` as any, selectedId, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
-
-                              const uomName = resolveProductUom(article);
-                              setValue(`items.${index}.uom` as any, uomName, { shouldValidate: true, shouldDirty: true });
-
-                              const pkgVal = resolveProductPackage(article);
-                              setValue(`items.${index}.package` as any, pkgVal, { shouldValidate: true, shouldDirty: true });
-
-                              const specVal = article.p_description || article.description || '';
-                              setValue(`items.${index}.description` as any, specVal, { shouldValidate: true, shouldDirty: true });
-
-                              // If dropdown product payload lacks UOM, Package, or Specifications, fetch full product record
-                              if (!uomName || !pkgVal || !specVal) {
-                                productCatalogService.getProductById(article.id)
-                                  .then((res: any) => {
-                                    if (String(watch(`items.${index}.articleNo`)) !== selectedId) return;
-                                    const raw = res?.data?.results?.[0] || res?.data?.[0] || res?.data || res;
-                                    const fetchedProd = Array.isArray(raw) ? raw[0] : raw;
-                                    if (!fetchedProd) return;
-
-                                    if (!uomName) {
-                                      const resolvedUom = resolveProductUom(fetchedProd, article);
-                                      if (resolvedUom) {
-                                        setValue(`items.${index}.uom` as any, resolvedUom, { shouldValidate: true, shouldDirty: true });
-                                      }
-                                    }
-                                    if (!pkgVal) {
-                                      const resolvedPkg = resolveProductPackage(fetchedProd, article);
-                                      if (resolvedPkg) {
-                                        setValue(`items.${index}.package` as any, resolvedPkg, { shouldValidate: true, shouldDirty: true });
-                                      }
-                                    }
-                                    if (!specVal) {
-                                      const resolvedSpec = fetchedProd.p_description || fetchedProd.description || '';
-                                      if (resolvedSpec) {
-                                        setValue(`items.${index}.description` as any, resolvedSpec, { shouldValidate: true, shouldDirty: true });
-                                      }
-                                    }
-                                  })
-                                  .catch((err) => {
-                                    console.error('Failed to fetch full product details', err);
-                                  });
-                              }
-
-                              // In the first the quantity is 0.0, keep existing user entered quantity if already set
-                              const currentQty = watch(`items.${index}.quantity`);
-                              if (!currentQty || currentQty === '0.0' || currentQty === 0 || currentQty === '0') {
-                                setValue(`items.${index}.quantity` as any, '0.0', { shouldValidate: false, shouldDirty: false });
-                              }
-                            }
+                      <TableCell className="p-3 w-40">
+                        <select
+                          value={watch(`items.${index}.productType`) || 'regular'}
+                          onChange={(e) => {
+                            const nextType = e.target.value as 'regular' | 'non_product';
+                            setValue(`items.${index}.productType` as any, nextType, { shouldValidate: true, shouldDirty: true });
+                            setValue(`items.${index}.articleNo` as any, '', { shouldValidate: false, shouldDirty: true });
+                            setValue(`items.${index}.productName` as any, '', { shouldValidate: false, shouldDirty: true });
+                            setValue(`items.${index}.uom` as any, '', { shouldDirty: true });
+                            setValue(`items.${index}.package` as any, '', { shouldDirty: true });
+                            setValue(`items.${index}.description` as any, '', { shouldDirty: true });
                           }}
-                          placeholder="Select Product"
-                        />
-                        {errors.items?.[index]?.articleNo && <p className="text-[11px] text-rose-500 mt-1">{getCleanErrorMessage('articleNo', errors.items[index]?.articleNo?.message)}</p>}
+                          className="h-9 w-full min-w-[136px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-xs font-medium text-slate-800 dark:text-slate-200"
+                        >
+                          <option value="regular">Regular Product</option>
+                          <option value="non_product">Non-Product</option>
+                        </select>
+                      </TableCell>
+                      <TableCell className="p-3 w-[260px] max-w-[260px]">
+                        {(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? (
+                          <>
+                            <Input
+                              {...register(`items.${index}.productName`)}
+                              className="h-9 bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs shadow-none"
+                              placeholder="Type product / article name..."
+                            />
+                            {errors.items?.[index]?.productName && <p className="text-[11px] text-rose-500 mt-1">{errors.items[index]?.productName?.message}</p>}
+                          </>
+                        ) : (
+                          <>
+                            <CustomSearchSelect
+                              options={rowProductOptionsMap[index] ?? products}
+                              value={watch(`items.${index}.articleNo`)}
+                              onChange={(val) => {
+                                if (!val) {
+                                  setValue(`items.${index}.articleNo` as any, '', { shouldValidate: true, shouldDirty: true });
+                                  setValue(`items.${index}.uom` as any, '', { shouldValidate: true, shouldDirty: true });
+                                  setValue(`items.${index}.package` as any, '', { shouldValidate: true, shouldDirty: true });
+                                  setValue(`items.${index}.description` as any, '', { shouldValidate: true, shouldDirty: true });
+                                  setValue(`items.${index}.quantity` as any, '0.0', { shouldValidate: true, shouldDirty: true });
+                                  return;
+                                }
+                                const article = fullProducts.find(a => String(a.id) === String(val));
+                                if (article) {
+                                  const selectedId = String(article.id);
+                                  setValue(`items.${index}.articleNo` as any, selectedId, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+
+                                  const uomName = resolveProductUom(article);
+                                  setValue(`items.${index}.uom` as any, uomName, { shouldValidate: true, shouldDirty: true });
+
+                                  const pkgVal = resolveProductPackage(article);
+                                  setValue(`items.${index}.package` as any, pkgVal, { shouldValidate: true, shouldDirty: true });
+
+                                  const specVal = article.p_description || article.description || '';
+                                  setValue(`items.${index}.description` as any, specVal, { shouldValidate: true, shouldDirty: true });
+
+                                  // If dropdown product payload lacks UOM, Package, or Specifications, fetch full product record
+                                  if (!uomName || !pkgVal || !specVal) {
+                                    productCatalogService.getProductById(article.id)
+                                      .then((res: any) => {
+                                        if (String(watch(`items.${index}.articleNo`)) !== selectedId) return;
+                                        const raw = res?.data?.results?.[0] || res?.data?.[0] || res?.data || res;
+                                        const fetchedProd = Array.isArray(raw) ? raw[0] : raw;
+                                        if (!fetchedProd) return;
+
+                                        if (!uomName) {
+                                          const resolvedUom = resolveProductUom(fetchedProd, article);
+                                          if (resolvedUom) {
+                                            setValue(`items.${index}.uom` as any, resolvedUom, { shouldValidate: true, shouldDirty: true });
+                                          }
+                                        }
+                                        if (!pkgVal) {
+                                          const resolvedPkg = resolveProductPackage(fetchedProd, article);
+                                          if (resolvedPkg) {
+                                            setValue(`items.${index}.package` as any, resolvedPkg, { shouldValidate: true, shouldDirty: true });
+                                          }
+                                        }
+                                        if (!specVal) {
+                                          const resolvedSpec = fetchedProd.p_description || fetchedProd.description || '';
+                                          if (resolvedSpec) {
+                                            setValue(`items.${index}.description` as any, resolvedSpec, { shouldValidate: true, shouldDirty: true });
+                                          }
+                                        }
+                                      })
+                                      .catch((err) => {
+                                        console.error('Failed to fetch full product details', err);
+                                      });
+                                  }
+
+                                  // In the first the quantity is 0.0, keep existing user entered quantity if already set
+                                  const currentQty = watch(`items.${index}.quantity`);
+                                  if (!currentQty || currentQty === '0.0' || currentQty === 0 || currentQty === '0') {
+                                    setValue(`items.${index}.quantity` as any, '0.0', { shouldValidate: false, shouldDirty: false });
+                                  }
+                                }
+                              }}
+                              placeholder="Select Product"
+                            />
+                            {errors.items?.[index]?.articleNo && <p className="text-[11px] text-rose-500 mt-1">{getCleanErrorMessage('articleNo', errors.items[index]?.articleNo?.message)}</p>}
+                          </>
+                        )}
                       </TableCell>
                       <TableCell className="p-3">
                         <Input
                           {...register(`items.${index}.uom`)}
-                          className="h-9 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold font-mono text-center cursor-not-allowed shadow-none"
-                          readOnly
-                          tabIndex={-1}
-                          placeholder="Auto"
+                          className={cn(
+                            "h-9 text-xs font-bold font-mono text-center shadow-none",
+                            (watch(`items.${index}.productType`) || 'regular') === 'non_product'
+                              ? "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+                              : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-not-allowed"
+                          )}
+                          readOnly={(watch(`items.${index}.productType`) || 'regular') !== 'non_product'}
+                          tabIndex={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? 0 : -1}
+                          placeholder={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? "Enter UOM" : "Auto"}
                         />
                       </TableCell>
                       <TableCell className="p-3">
                         <Input
                           {...register(`items.${index}.package`)}
-                          className="h-9 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium cursor-not-allowed shadow-none"
-                          readOnly
-                          tabIndex={-1}
-                          placeholder="Auto"
+                          className={cn(
+                            "h-9 text-xs font-medium shadow-none",
+                            (watch(`items.${index}.productType`) || 'regular') === 'non_product'
+                              ? "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+                              : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-not-allowed"
+                          )}
+                          readOnly={(watch(`items.${index}.productType`) || 'regular') !== 'non_product'}
+                          tabIndex={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? 0 : -1}
+                          placeholder={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? "Enter Package" : "Auto"}
                         />
                       </TableCell>
                       <TableCell className="p-3">
                         <Input
                           {...register(`items.${index}.description`)}
-                          className="h-9 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium cursor-not-allowed shadow-none"
-                          readOnly
-                          tabIndex={-1}
-                          placeholder="Auto"
+                          className={cn(
+                            "h-9 text-xs font-medium shadow-none",
+                            (watch(`items.${index}.productType`) || 'regular') === 'non_product'
+                              ? "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+                              : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-not-allowed"
+                          )}
+                          readOnly={(watch(`items.${index}.productType`) || 'regular') !== 'non_product'}
+                          tabIndex={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? 0 : -1}
+                          placeholder={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? "Enter Specifications..." : "Auto"}
                         />
                       </TableCell>
                       <TableCell className="p-3">

@@ -598,6 +598,11 @@ export default function StoreShipmentPrintPage() {
 
                 {/* TERMS & REMARKS SECTION */}
                 <section className="mt-4 mb-6 print:mb-0 text-[10px] leading-[15px] text-black font-normal space-y-2">
+                  {String(shipmentObj?.comments || '').trim() && (
+                    <div className="my-[6px] p-2 border border-black/30 bg-slate-50/40 whitespace-pre-line">
+                      <b className="font-bold">{language === 'de' ? 'Kommentare' : 'Comments'}:</b> {String(shipmentObj.comments).trim()}
+                    </div>
+                  )}
                   <p className="my-[6px] whitespace-pre-line">
                     {t.terms1}
                   </p>

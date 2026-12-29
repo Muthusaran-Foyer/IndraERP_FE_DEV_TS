@@ -234,22 +234,27 @@ export default function TradingEnquiryOverviewPage() {
       const resolvedProduct = products.find((p: any) => p.id === productId || String(p.id) === String(productId));
 
       const prodObj = isObj ? item.ed_product_id : resolvedProduct;
+      const isNonProduct = item.ed_product_type === 'non_product' || (!productId && Boolean(item.ed_product_name));
       const uomVal =
+        item.ed_uom ||
         prodObj?.p_uom?.uom_name ||
         prodObj?.p_uom?.name ||
         prodObj?.uom_name ||
         prodObj?.p_packing_quantity_uom ||
-        'PCS';
+        (isNonProduct ? '-' : 'PCS');
 
       const pkgVal =
-        prodObj?.p_packing_quantity !== undefined && prodObj?.p_packing_quantity !== null
+        item.ed_package ||
+        (prodObj?.p_packing_quantity !== undefined && prodObj?.p_packing_quantity !== null
           ? String(prodObj.p_packing_quantity)
-          : (prodObj?.p_packing_quantity_uom || prodObj?.p_packing_type?.name || prodObj?.packing_type_name || 'Box');
+          : (prodObj?.p_packing_quantity_uom || prodObj?.p_packing_type?.name || prodObj?.packing_type_name || (isNonProduct ? '-' : 'Box')));
 
       return {
         ...item,
-        productCode: isObj ? item.ed_product_id.p_code : (resolvedProduct?.p_code || resolvedProduct?.code || 'N/A'),
-        productName: isObj ? item.ed_product_id.p_name : (resolvedProduct?.p_name || resolvedProduct?.name || 'N/A'),
+        isNonProduct,
+        productTypeLabel: isNonProduct ? 'Non-Product' : 'Regular Product',
+        productCode: isNonProduct ? '-' : (isObj ? item.ed_product_id.p_code : (resolvedProduct?.p_code || resolvedProduct?.code || 'N/A')),
+        productName: isNonProduct ? (item.ed_product_name || '-') : (isObj ? item.ed_product_id.p_name : (resolvedProduct?.p_name || resolvedProduct?.name || 'N/A')),
         productUom: uomVal,
         productPacking: pkgVal,
       };
@@ -540,6 +545,7 @@ export default function TradingEnquiryOverviewPage() {
                           <Table className="min-w-[650px] w-full">
                             <TableHeader className="bg-slate-50/30 dark:bg-slate-900/40">
                               <TableRow className="dark:border-slate-800">
+                                <TableHead className="dark:text-slate-350">Product Type</TableHead>
                                 <TableHead className="dark:text-slate-350">Article No</TableHead>
                                 <TableHead className="dark:text-slate-350">Product Name</TableHead>
                                 <TableHead className="dark:text-slate-350">Description</TableHead>
@@ -552,6 +558,16 @@ export default function TradingEnquiryOverviewPage() {
                               {resolvedItems && resolvedItems.length > 0 ? (
                                 resolvedItems.map((item: any) => (
                                   <TableRow key={item.id} className="hover:bg-slate-50/40 dark:hover:bg-slate-900/20 dark:border-slate-800">
+                                    <TableCell className="text-xs whitespace-nowrap">
+                                      <span className={cn(
+                                        "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border",
+                                        item.isNonProduct
+                                          ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800"
+                                          : "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/30 dark:text-sky-300 dark:border-sky-800"
+                                      )}>
+                                        {item.productTypeLabel}
+                                      </span>
+                                    </TableCell>
                                     <TableCell className="font-semibold text-slate-900 dark:text-white text-xs ">{item.productCode || '-'}</TableCell>
                                     <TableCell className="font-medium text-slate-900 dark:text-white text-xs">{item.productName || '-'}</TableCell>
                                     <TableCell className="text-slate-650 dark:text-slate-300 text-xs">{item.ed_description || item.productName || '-'}</TableCell>
@@ -562,7 +578,7 @@ export default function TradingEnquiryOverviewPage() {
                                 ))
                               ) : (
                                 <TableRow>
-                                  <TableCell colSpan={6} className="text-center py-6 text-slate-500 text-sm">No items found</TableCell>
+                                  <TableCell colSpan={7} className="text-center py-6 text-slate-500 text-sm">No items found</TableCell>
                                 </TableRow>
                               )}
                             </TableBody>

@@ -83,7 +83,9 @@ const leadFormSchema = z.object({
   WebsiteURL: z.string().optional(),
   Lead_Industry: z.string().optional(),
   Lead_Status: z.string().min(1, 'Status is required'),
+  LeadCategory: z.string().min(1, 'Lead Category is required'),
   LeadSource: z.string().min(1, 'Lead Source is required'),
+  LeadDescription: z.string().optional(),
   LeadNoOfEmployees: z.string().optional(),
   LeadCompanyTurnOver: z.string().optional(),
   Currency: z.string().optional(),
@@ -130,7 +132,9 @@ export default function LeadCreatePage() {
       WebsiteURL: '',
       Lead_Industry: '',
       Lead_Status: '',
+      LeadCategory: 'Customer',
       LeadSource: '',
+      LeadDescription: '',
       LeadNoOfEmployees: '',
       LeadCompanyTurnOver: '',
       Currency: 'USD',
@@ -165,7 +169,9 @@ export default function LeadCreatePage() {
             WebsiteURL: data.WebsiteURL || '',
             Lead_Industry: data.Lead_Industry || '',
             Lead_Status: data.Lead_Status || '',
+            LeadCategory: data.LeadCategory || 'Customer',
             LeadSource: data.LeadSource || '',
+            LeadDescription: data.LeadDescription || '',
             LeadNoOfEmployees: data.LeadNoOfEmployees?.toString() || '',
             LeadCompanyTurnOver: data.LeadCompanyTurnOver?.toString() || '',
             Currency: data.Currency || data.Lead_Json?.currency || 'USD',
@@ -194,6 +200,7 @@ export default function LeadCreatePage() {
   // Sync react-hook-form selects
   const watchedIndustry = watch('Lead_Industry');
   const watchedStatus = watch('Lead_Status');
+  const watchedLeadCategory = watch('LeadCategory');
   const watchedLeadSource = watch('LeadSource');
   const watchedOwner = watch('Lead_Owner');
   const watchedCurrency = watch('Currency');
@@ -469,7 +476,9 @@ export default function LeadCreatePage() {
         WebsiteURL: data.WebsiteURL || '',
         Lead_Industry: data.Lead_Industry || '',
         Lead_Status: data.Lead_Status,
+        LeadCategory: data.LeadCategory || 'Customer',
         LeadSource: data.LeadSource,
+        LeadDescription: data.LeadDescription || '',
         LeadNoOfEmployees: data.LeadNoOfEmployees ? Number(data.LeadNoOfEmployees) : undefined,
         LeadCompanyTurnOver: data.LeadCompanyTurnOver ? Number(data.LeadCompanyTurnOver) : undefined,
         Currency: data.Currency || 'USD',
@@ -706,6 +715,24 @@ export default function LeadCreatePage() {
                 {errors.Lead_Status && <p className="text-[10px] text-rose-500 font-bold">{errors.Lead_Status.message}</p>}
               </div>
 
+              {/* Lead Category Field (Customer / Supplier / Both) */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Lead Category *
+                </Label>
+                <Select value={watchedLeadCategory || 'Customer'} onValueChange={(val) => setValue('LeadCategory', val || 'Customer')}>
+                  <SelectTrigger className={`w-full h-10 border-slate-200 dark:border-slate-800 text-xs md:text-sm px-3 bg-white dark:bg-slate-900 rounded-lg flex items-center justify-between shadow-none ${errors.LeadCategory ? 'border-rose-500' : ''}`}>
+                    <SelectValue placeholder="Select Category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Customer">Customer</SelectItem>
+                    <SelectItem value="Supplier">Supplier</SelectItem>
+                    <SelectItem value="Both">Both (Customer &amp; Supplier)</SelectItem>
+                  </SelectContent>
+                </Select>
+                {errors.LeadCategory && <p className="text-[10px] text-rose-500 font-bold">{errors.LeadCategory.message}</p>}
+              </div>
+
               {/* Lead Source Field from Lookup */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -830,6 +857,17 @@ export default function LeadCreatePage() {
                   </SelectContent>
                 </Select>
                 {errors.Lead_Owner && <p className="text-[10px] text-rose-500 font-bold">{errors.Lead_Owner.message}</p>}
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-3">
+                <Label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Lead Description</Label>
+                <Textarea
+                  {...register('LeadDescription')}
+                  rows={3}
+                  maxLength={2500}
+                  placeholder="Describe the lead requirements, products/services of interest, buying/supplying notes..."
+                  className="border-slate-200 dark:border-slate-800 text-xs md:text-sm resize-y"
+                />
               </div>
             </div>
 

@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
-import { ChevronLeft, Building, Users, Activity, Package, Pencil, Plus } from 'lucide-react';
+import { ChevronLeft, Building, Users, Activity, Package, Pencil, Plus, Download, Info } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { storeMasterService } from '@/services/config/storeMasterService';
@@ -196,9 +198,141 @@ export default function StoreMasterOverviewPage() {
 
   const isActive = storeData.sm_activeflag !== false;
 
+  const storeName = storeData.sm_name || storeData.name || 'Store Details';
+  const storeCode = storeData.sm_code || 'N/A';
+  const storeUser =
+    typeof storeData.sm_store_user === 'object' && storeData.sm_store_user !== null
+      ? (storeData.sm_store_user.username || storeData.sm_store_user.name || 'admin')
+      : (storeData.sm_store_user || 'admin');
+  const createdOn = storeData.sm_entered_date
+    ? new Date(storeData.sm_entered_date).toLocaleDateString()
+    : 'N/A';
+  const stateLabel = storeData.sm_state
+    ? (State.getStateByCodeAndCountry(storeData.sm_state, storeData.sm_country || '')?.name || storeData.sm_state)
+    : '-';
+  const countryLabel = storeData.sm_country
+    ? (Country.getCountryByCode(storeData.sm_country)?.name || storeData.sm_country)
+    : '-';
+
+  const escapeHtml = (val: any) =>
+    String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const handleExportExcel = () => {
+    try {
+      const fullAddress = [
+        storeData.sm_addressline1,
+        storeData.sm_addressline2,
+        storeData.sm_city,
+        stateLabel !== '-' ? stateLabel : '',
+        storeData.sm_zipcode,
+        countryLabel !== '-' ? countryLabel : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+
+      const itemRowsHtml = items
+        .map(
+          (item, index) => `
+          <tr>
+            <td style="text-align:center;">${index + 1}</td>
+            <td>${escapeHtml(item.articleCode || '')}</td>
+            <td>${escapeHtml(item.articleName)}</td>
+            <td>${escapeHtml(item.description)}</td>
+            <td style="text-align:center;">${escapeHtml(item.uom)}</td>
+            <td style="text-align:right;mso-number-format:'#,##0.##';">${item.openingStock}</td>
+            <td style="text-align:right;mso-number-format:'#,##0.##';">${item.currentStock}</td>
+            <td style="text-align:right;mso-number-format:'#,##0.##';">${item.closingStock}</td>
+            <td style="text-align:right;mso-number-format:'#,##0.00';">${item.openingRate.toFixed(2)}</td>
+            <td style="text-align:right;mso-number-format:'#,##0.00';">${item.totalValue.toFixed(2)}</td>
+          </tr>`
+        )
+        .join('');
+
+      const html = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="utf-8" />
+          <style>
+            body { font-family: Arial, sans-serif; font-size: 11px; color: #0f172a; }
+            table { border-collapse: collapse; width: 100%; margin-bottom: 14px; }
+            th, td { border: 1px solid #cbd5e1; padding: 6px 8px; }
+            th { background-color: #f1f5f9; font-weight: bold; }
+            .title { font-size: 16px; font-weight: bold; background: #0f172a; color: #ffffff; border: none; padding: 10px 12px; }
+            .meta-label { background: #f8fafc; font-weight: bold; width: 18%; }
+            .totals td { background: #e2e8f0; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          <table>
+            <tr><td colspan="10" class="title">${escapeHtml(storeName)} — Store Overview</td></tr>
+            <tr>
+              <td class="meta-label">Store Code</td><td colspan="2">${escapeHtml(storeCode)}</td>
+              <td class="meta-label">Status</td><td colspan="2">${isActive ? 'ACTIVE' : 'INACTIVE'}</td>
+              <td class="meta-label">Created On</td><td colspan="3">${escapeHtml(createdOn)}</td>
+            </tr>
+            <tr>
+              <td class="meta-label">Store User</td><td colspan="2">${escapeHtml(storeUser)}</td>
+              <td class="meta-label">Address</td><td colspan="6">${escapeHtml(fullAddress || '-')}</td>
+            </tr>
+          </table>
+
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Article Code</th>
+                <th>Article / Product</th>
+                <th>Description</th>
+                <th>UOM</th>
+                <th>Opening Stock</th>
+                <th>Current Stock</th>
+                <th>Closing Stock</th>
+                <th>Opening Rate</th>
+                <th>Total Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${itemRowsHtml || '<tr><td colspan="10" style="text-align:center;">No items registered to this store.</td></tr>'}
+            </tbody>
+            <tfoot>
+              <tr class="totals">
+                <td colspan="5" style="text-align:right;">Totals (${items.length} items)</td>
+                <td style="text-align:right;mso-number-format:'#,##0.##';">${totalOpeningStock}</td>
+                <td style="text-align:right;mso-number-format:'#,##0.##';">${totalCurrentStock}</td>
+                <td style="text-align:right;mso-number-format:'#,##0.##';">${totalClosingStock}</td>
+                <td></td>
+                <td style="text-align:right;mso-number-format:'#,##0.00';">${totalValue.toFixed(2)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const safeFileCode = String(storeCode !== 'N/A' ? storeCode : id).replace(/[^a-zA-Z0-9_-]/g, '_');
+      link.href = url;
+      link.download = `Store_${safeFileCode}_Overview.xls`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success('Store overview exported to Excel!');
+    } catch (err) {
+      console.error('Export failed', err);
+      toast.error('Failed to export store overview.');
+    }
+  };
+
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="max-w-[1600px] mx-auto p-2 space-y-6 text-left">
-      <Breadcrumb>
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="max-w-[1600px] mx-auto p-2 space-y-6 text-left store-overview-print">
+      <Breadcrumb className="print:hidden">
         <BreadcrumbList className="dark:text-slate-400">
           <BreadcrumbItem><BreadcrumbLink render={<NavLink to="/">Indra</NavLink>} /></BreadcrumbItem>
           <BreadcrumbSeparator />
@@ -231,16 +365,23 @@ export default function StoreMasterOverviewPage() {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full lg:w-auto">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full lg:w-auto print:hidden">
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="gap-1.5 h-9 px-4 shrink-0 shadow-sm border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 text-xs font-bold rounded-lg uppercase tracking-wider flex items-center justify-center flex-1 sm:flex-initial transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> Export Excel
+            </button>
             <Link
               to={`/config/store-master/edit/${id}`}
-              className="gap-1.5 h-9 px-4 shrink-0 shadow-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-lg uppercase tracking-wider flex items-center justify-center w-full sm:w-auto transition-colors"
+              className="gap-1.5 h-9 px-4 shrink-0 shadow-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-lg uppercase tracking-wider flex items-center justify-center flex-1 sm:flex-initial transition-colors"
             >
               <Pencil className="w-3.5 h-3.5 text-slate-500" /> Edit Store
             </Link>
             <Link
               to="/config/store-master"
-              className="gap-1.5 h-9 px-4 shrink-0 shadow-md transition-all active:scale-95 text-white text-xs font-bold rounded-lg uppercase tracking-wider flex items-center w-full sm:w-auto justify-center"
+              className="gap-1.5 h-9 px-4 shrink-0 shadow-md transition-all active:scale-95 text-white text-xs font-bold rounded-lg uppercase tracking-wider flex items-center flex-1 sm:flex-initial justify-center"
               style={{ backgroundColor: primaryColor }}
             >
               <ChevronLeft className="w-4 h-4" /> Back to List
@@ -343,13 +484,49 @@ export default function StoreMasterOverviewPage() {
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-widest flex items-center gap-2">
               <Package className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               Item Details ({items.length})
+              <Popover>
+                <PopoverTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label="Stock definitions"
+                      title="About Opening, Current, and Closing Stock"
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-indigo-600 hover:border-indigo-300 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                    />
+                  }
+                >
+                  <Info className="w-3.5 h-3.5" />
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-80 sm:w-96 p-4 text-left normal-case tracking-normal space-y-3 shadow-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl">
+                  <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                    <Info className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
+                      Stock Definitions
+                    </span>
+                  </div>
+                  <div className="space-y-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <div>
+                      <p className="font-bold text-blue-700 dark:text-blue-400">Opening Stock</p>
+                      <p>Updated once yearly. Represents the baseline inventory quantity at the start of the year (used with Opening Rate to calculate Total Value).</p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-indigo-700 dark:text-indigo-400">Current Stock</p>
+                      <p>Updated based on transactions. Reflects the live available quantity in the store after each inward/outward movement, transfer, or adjustment.</p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-emerald-700 dark:text-emerald-400">Closing Stock</p>
+                      <p>Updated once monthly. Represents the ending stock balance recorded for the month.</p>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Articles and opening inventory registered to this store
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 print:hidden">
             <Link
               to={`/config/store-master/edit/${id}`}
               className="gap-1.5 h-8 px-3 text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg flex items-center text-slate-700 dark:text-slate-300 transition-colors"
@@ -443,6 +620,24 @@ export default function StoreMasterOverviewPage() {
                     </TableCell>
                   </TableRow>
                 ))}
+                <TableRow className="bg-slate-100/80 dark:bg-slate-800/80 text-xs font-bold border-t-2 border-slate-200 dark:border-slate-700">
+                  <TableCell colSpan={4} className="text-right text-slate-700 dark:text-slate-200 uppercase tracking-wider">
+                    Totals ({items.length} items)
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-slate-900 dark:text-slate-100">
+                    {totalOpeningStock.toLocaleString()}
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-indigo-700 dark:text-indigo-300">
+                    {totalCurrentStock.toLocaleString()}
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-teal-700 dark:text-teal-300">
+                    {totalClosingStock.toLocaleString()}
+                  </TableCell>
+                  <TableCell />
+                  <TableCell className="text-right font-mono text-emerald-700 dark:text-emerald-300">
+                    {totalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </TableCell>
+                </TableRow>
               </TableBody>
             </Table>
           </div>
@@ -459,6 +654,26 @@ export default function StoreMasterOverviewPage() {
           </div>
         )}
       </div>
+
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          .store-overview-print, .store-overview-print * { visibility: visible; }
+          .store-overview-print {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            max-width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            background: white !important;
+            color: black !important;
+          }
+          .store-overview-print .print\\:hidden { display: none !important; }
+          @page { size: A4 landscape; margin: 10mm; }
+        }
+      `}</style>
 
     </motion.div>
   );

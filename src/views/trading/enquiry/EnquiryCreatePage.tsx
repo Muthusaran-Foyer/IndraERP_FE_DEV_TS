@@ -77,7 +77,9 @@ const enquirySchema = z.object({
     message: "Previous dates are not allowed. Please select today or a future date.",
   }),
   items: z.array(z.object({
-    articleNo: z.string({ message: 'Product / Article is required' }).trim().min(1, 'Product / Article is required'),
+    productType: z.enum(['regular', 'non_product']).default('regular'),
+    articleNo: z.string().optional().default(''),
+    productName: z.string().optional().default(''),
     uom: z.string().optional(),
     package: z.string().optional(),
     description: z.string().optional(),
@@ -90,6 +92,22 @@ const enquirySchema = z.object({
       z.number({ message: 'Quantity is required' })
         .positive('Quantity must be greater than 0. Negative values are not allowed.')
     ) as unknown as z.ZodType<number>,
+  }).superRefine((item, ctx) => {
+    if (item.productType === 'non_product') {
+      if (!item.productName || !item.productName.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Product name is required',
+          path: ['productName'],
+        });
+      }
+    } else if (!item.articleNo || !item.articleNo.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Product / Article is required',
+        path: ['articleNo'],
+      });
+    }
   }), { message: 'At least one item is required' })
     .min(1, 'At least one item is required'),
 });
@@ -220,7 +238,7 @@ export default function TradingEnquiryCreatePage() {
       contactPerson: '',
       salesPerson: '',
       enquiryDate: new Date(),
-      items: [{ articleNo: '', uom: '', package: '', description: '', quantity: '' as any }]
+      items: [{ productType: 'regular', articleNo: '', productName: '', uom: '', package: '', description: '', quantity: '' as any }]
     }
   });
 
@@ -254,7 +272,7 @@ export default function TradingEnquiryCreatePage() {
       toast.error('Please select Product / Article and enter Quantity (> 0) before adding a new row.');
       return;
     }
-    append({ articleNo: '', uom: '', package: '', description: '', quantity: '' as any });
+    append({ productType: 'regular', articleNo: '', productName: '', uom: '', package: '', description: '', quantity: '' as any });
   };
 
   // Live total quantity
@@ -314,7 +332,11 @@ export default function TradingEnquiryCreatePage() {
       const currentUserId = rawUserId ? parseInt(rawUserId, 10) : undefined;
       const payload: Record<string, any> = {
         TblEnquiryheaderindetailsTrading: data.items.map(item => ({
-          ed_product_id: parseInt(item.articleNo),
+          ed_product_type: item.productType || 'regular',
+          ed_product_id: item.productType === 'non_product' ? null : parseInt(item.articleNo || '0', 10),
+          ed_product_name: item.productType === 'non_product' ? (item.productName || '').trim() : '',
+          ed_uom: item.uom || '',
+          ed_package: item.package || '',
           ed_quantity: item.quantity.toString(),
           ed_description: item.description || "",
         })),
@@ -361,7 +383,7 @@ export default function TradingEnquiryCreatePage() {
       customerName: '',
       contactPerson: '',
       salesPerson: '',
-      items: [{ articleNo: '', uom: '', package: '', description: '', quantity: '' as any }]
+      items: [{ productType: 'regular', articleNo: '', productName: '', uom: '', package: '', description: '', quantity: '' as any }]
     });
     toast.info('Form reset to default values');
   };
@@ -685,45 +707,83 @@ export default function TradingEnquiryCreatePage() {
                     </Button>
                   </div>
 
+                  {/* Product Type */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                      Product Type
+                    </label>
+                    <select
+                      value={watch(`items.${index}.productType`) || 'regular'}
+                      onChange={(e) => {
+                        const nextType = e.target.value as 'regular' | 'non_product';
+                        setValue(`items.${index}.productType` as any, nextType, { shouldValidate: true });
+                        setValue(`items.${index}.articleNo` as any, '', { shouldValidate: false });
+                        setValue(`items.${index}.productName` as any, '', { shouldValidate: false });
+                        setValue(`items.${index}.uom` as any, '');
+                        setValue(`items.${index}.package` as any, '');
+                        setValue(`items.${index}.description` as any, '');
+                      }}
+                      className="h-9 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-medium text-slate-800 dark:text-slate-200"
+                    >
+                      <option value="regular">Regular Product</option>
+                      <option value="non_product">Non-Product</option>
+                    </select>
+                  </div>
+
                   {/* Product */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
                       Product / Article <span className="text-rose-500">*</span>
                     </label>
-                    <CustomSearchSelect
-                      options={products.filter(p => {
-                        const currentVal = watch(`items.${index}.articleNo`);
-                        if (p.value === currentVal) return true;
-                        return !watchItems.some((it, i) => i !== index && String(it?.articleNo) === String(p.value));
-                      })}
-                      value={watch(`items.${index}.articleNo`)}
-                      onChange={(val) => {
-                        const isDuplicate = watchItems.some((it, i) => i !== index && String(it?.articleNo) === String(val));
-                        if (isDuplicate) {
-                          toast.error('This product has already been added to the enquiry items.');
-                          return;
-                        }
-                        const article = fullProducts.find(a => String(a.id) === val);
-                        if (article) {
-                          const pkgVal =
-                            article.p_packing_quantity !== undefined && article.p_packing_quantity !== null
-                              ? String(article.p_packing_quantity)
-                              : article.p_packing_type?.name
-                              || (typeof article.p_packing_type === 'string' ? article.p_packing_type : '')
-                              || article.p_packing_quantity_uom
-                              || article.package
-                              || article.p_package
-                              || '';
-                          setValue(`items.${index}.articleNo` as any, String(article.id), { shouldValidate: true });
-                          setValue(`items.${index}.uom` as any, article.p_uom?.uom_name || article.p_uom?.name || (typeof article.p_uom === 'string' ? article.p_uom : '') || article.p_packing_quantity_uom || '');
-                          setValue(`items.${index}.package` as any, pkgVal);
-                          setValue(`items.${index}.description` as any, article.p_description || article.p_name || '');
-                        }
-                      }}
-                      placeholder="Search product / article..."
-                    />
-                    {errors.items?.[index]?.articleNo && (
-                      <p className="text-[11px] text-rose-500 mt-1">{errors.items[index]?.articleNo?.message}</p>
+                    {(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? (
+                      <>
+                        <Input
+                          {...register(`items.${index}.productName`)}
+                          className="h-9 bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-xs shadow-none rounded-lg"
+                          placeholder="Type product / article name..."
+                        />
+                        {errors.items?.[index]?.productName && (
+                          <p className="text-[11px] text-rose-500 mt-1">{errors.items[index]?.productName?.message}</p>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <CustomSearchSelect
+                          options={products.filter(p => {
+                            const currentVal = watch(`items.${index}.articleNo`);
+                            if (p.value === currentVal) return true;
+                            return !watchItems.some((it, i) => i !== index && (it?.productType || 'regular') === 'regular' && String(it?.articleNo) === String(p.value));
+                          })}
+                          value={watch(`items.${index}.articleNo`)}
+                          onChange={(val) => {
+                            const isDuplicate = watchItems.some((it, i) => i !== index && (it?.productType || 'regular') === 'regular' && String(it?.articleNo) === String(val));
+                            if (isDuplicate) {
+                              toast.error('This product has already been added to the enquiry items.');
+                              return;
+                            }
+                            const article = fullProducts.find(a => String(a.id) === val);
+                            if (article) {
+                              const pkgVal =
+                                article.p_packing_quantity !== undefined && article.p_packing_quantity !== null
+                                  ? String(article.p_packing_quantity)
+                                  : article.p_packing_type?.name
+                                  || (typeof article.p_packing_type === 'string' ? article.p_packing_type : '')
+                                  || article.p_packing_quantity_uom
+                                  || article.package
+                                  || article.p_package
+                                  || '';
+                              setValue(`items.${index}.articleNo` as any, String(article.id), { shouldValidate: true });
+                              setValue(`items.${index}.uom` as any, article.p_uom?.uom_name || article.p_uom?.name || (typeof article.p_uom === 'string' ? article.p_uom : '') || article.p_packing_quantity_uom || '');
+                              setValue(`items.${index}.package` as any, pkgVal);
+                              setValue(`items.${index}.description` as any, article.p_description || article.p_name || '');
+                            }
+                          }}
+                          placeholder="Search product / article..."
+                        />
+                        {errors.items?.[index]?.articleNo && (
+                          <p className="text-[11px] text-rose-500 mt-1">{errors.items[index]?.articleNo?.message}</p>
+                        )}
+                      </>
                     )}
                   </div>
 
@@ -733,18 +793,28 @@ export default function TradingEnquiryCreatePage() {
                       <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400">UOM</label>
                       <Input
                         {...register(`items.${index}.uom`)}
-                        className="h-9 bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-center text-xs font-semibold shadow-none rounded-lg cursor-not-allowed"
-                        placeholder="Auto"
-                        readOnly
+                        className={cn(
+                          "h-9 border-slate-200 dark:border-slate-700 text-center text-xs font-semibold shadow-none rounded-lg",
+                          (watch(`items.${index}.productType`) || 'regular') === 'non_product'
+                            ? "bg-white dark:bg-slate-800 border-slate-300 text-slate-800 dark:text-slate-200"
+                            : "bg-slate-50/90 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 cursor-not-allowed"
+                        )}
+                        placeholder={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? "Enter UOM" : "Auto"}
+                        readOnly={(watch(`items.${index}.productType`) || 'regular') !== 'non_product'}
                       />
                     </div>
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Package</label>
                       <Input
                         {...register(`items.${index}.package`)}
-                        className="h-9 bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-center text-xs font-semibold shadow-none rounded-lg cursor-not-allowed"
-                        placeholder="Auto"
-                        readOnly
+                        className={cn(
+                          "h-9 border-slate-200 dark:border-slate-700 text-center text-xs font-semibold shadow-none rounded-lg",
+                          (watch(`items.${index}.productType`) || 'regular') === 'non_product'
+                            ? "bg-white dark:bg-slate-800 border-slate-300 text-slate-800 dark:text-slate-200"
+                            : "bg-slate-50/90 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 cursor-not-allowed"
+                        )}
+                        placeholder={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? "Enter Package" : "Auto"}
+                        readOnly={(watch(`items.${index}.productType`) || 'regular') !== 'non_product'}
                       />
                     </div>
                   </div>
@@ -797,7 +867,10 @@ export default function TradingEnquiryCreatePage() {
                     <TableHead className="w-12 px-3 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-center">
                       #
                     </TableHead>
-                    <TableHead className="min-w-[280px] px-3 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <TableHead className="w-40 px-3 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Product Type
+                    </TableHead>
+                    <TableHead className="min-w-[260px] px-3 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Product / Article <span className="text-rose-500">*</span>
                     </TableHead>
                     <TableHead className="w-28 px-3 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-center">
@@ -827,56 +900,99 @@ export default function TradingEnquiryCreatePage() {
                         {index + 1}
                       </TableCell>
                       <TableCell className="px-3 py-2">
-                        <CustomSearchSelect
-                          options={products.filter(p => {
-                            const currentVal = watch(`items.${index}.articleNo`);
-                            if (p.value === currentVal) return true;
-                            return !watchItems.some((it, i) => i !== index && String(it?.articleNo) === String(p.value));
-                          })}
-                          value={watch(`items.${index}.articleNo`)}
-                          onChange={(val) => {
-                            const isDuplicate = watchItems.some((it, i) => i !== index && String(it?.articleNo) === String(val));
-                            if (isDuplicate) {
-                              toast.error('This product has already been added to the enquiry items.');
-                              return;
-                            }
-                            const article = fullProducts.find(a => String(a.id) === val);
-                            if (article) {
-                              const pkgVal =
-                                article.p_packing_quantity !== undefined && article.p_packing_quantity !== null
-                                  ? String(article.p_packing_quantity)
-                                  : article.p_packing_type?.name
-                                  || (typeof article.p_packing_type === 'string' ? article.p_packing_type : '')
-                                  || article.p_packing_quantity_uom
-                                  || article.package
-                                  || article.p_package
-                                  || '';
-                              setValue(`items.${index}.articleNo` as any, String(article.id), { shouldValidate: true });
-                              setValue(`items.${index}.uom` as any, article.p_uom?.uom_name || article.p_uom?.name || (typeof article.p_uom === 'string' ? article.p_uom : '') || article.p_packing_quantity_uom || '');
-                              setValue(`items.${index}.package` as any, pkgVal);
-                              setValue(`items.${index}.description` as any, article.p_description || article.p_name || '');
-                            }
+                        <select
+                          value={watch(`items.${index}.productType`) || 'regular'}
+                          onChange={(e) => {
+                            const nextType = e.target.value as 'regular' | 'non_product';
+                            setValue(`items.${index}.productType` as any, nextType, { shouldValidate: true });
+                            setValue(`items.${index}.articleNo` as any, '', { shouldValidate: false });
+                            setValue(`items.${index}.productName` as any, '', { shouldValidate: false });
+                            setValue(`items.${index}.uom` as any, '');
+                            setValue(`items.${index}.package` as any, '');
+                            setValue(`items.${index}.description` as any, '');
                           }}
-                          placeholder="Search product / article..."
-                        />
-                        {errors.items?.[index]?.articleNo && (
-                          <p className="text-[11px] text-rose-500 mt-1">{errors.items[index]?.articleNo?.message}</p>
+                          className="h-[38px] w-full min-w-[140px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                        >
+                          <option value="regular">Regular Product</option>
+                          <option value="non_product">Non-Product</option>
+                        </select>
+                      </TableCell>
+                      <TableCell className="px-3 py-2">
+                        {(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? (
+                          <>
+                            <Input
+                              {...register(`items.${index}.productName`)}
+                              className="h-[38px] bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-xs shadow-none rounded-lg text-slate-800 dark:text-slate-200"
+                              placeholder="Type product / article name..."
+                            />
+                            {errors.items?.[index]?.productName && (
+                              <p className="text-[11px] text-rose-500 mt-1">{errors.items[index]?.productName?.message}</p>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <CustomSearchSelect
+                              options={products.filter(p => {
+                                const currentVal = watch(`items.${index}.articleNo`);
+                                if (p.value === currentVal) return true;
+                                return !watchItems.some((it, i) => i !== index && (it?.productType || 'regular') === 'regular' && String(it?.articleNo) === String(p.value));
+                              })}
+                              value={watch(`items.${index}.articleNo`)}
+                              onChange={(val) => {
+                                const isDuplicate = watchItems.some((it, i) => i !== index && (it?.productType || 'regular') === 'regular' && String(it?.articleNo) === String(val));
+                                if (isDuplicate) {
+                                  toast.error('This product has already been added to the enquiry items.');
+                                  return;
+                                }
+                                const article = fullProducts.find(a => String(a.id) === val);
+                                if (article) {
+                                  const pkgVal =
+                                    article.p_packing_quantity !== undefined && article.p_packing_quantity !== null
+                                      ? String(article.p_packing_quantity)
+                                      : article.p_packing_type?.name
+                                      || (typeof article.p_packing_type === 'string' ? article.p_packing_type : '')
+                                      || article.p_packing_quantity_uom
+                                      || article.package
+                                      || article.p_package
+                                      || '';
+                                  setValue(`items.${index}.articleNo` as any, String(article.id), { shouldValidate: true });
+                                  setValue(`items.${index}.uom` as any, article.p_uom?.uom_name || article.p_uom?.name || (typeof article.p_uom === 'string' ? article.p_uom : '') || article.p_packing_quantity_uom || '');
+                                  setValue(`items.${index}.package` as any, pkgVal);
+                                  setValue(`items.${index}.description` as any, article.p_description || article.p_name || '');
+                                }
+                              }}
+                              placeholder="Search product / article..."
+                            />
+                            {errors.items?.[index]?.articleNo && (
+                              <p className="text-[11px] text-rose-500 mt-1">{errors.items[index]?.articleNo?.message}</p>
+                            )}
+                          </>
                         )}
                       </TableCell>
                       <TableCell className="px-3 py-2">
                         <Input
                           {...register(`items.${index}.uom`)}
-                          className="h-[38px] bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-center text-xs font-semibold shadow-none rounded-lg cursor-not-allowed"
-                          placeholder="Auto"
-                          readOnly
+                          className={cn(
+                            "h-[38px] text-center text-xs font-semibold shadow-none rounded-lg",
+                            (watch(`items.${index}.productType`) || 'regular') === 'non_product'
+                              ? "bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+                              : "bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-not-allowed"
+                          )}
+                          placeholder={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? "Enter UOM" : "Auto"}
+                          readOnly={(watch(`items.${index}.productType`) || 'regular') !== 'non_product'}
                         />
                       </TableCell>
                       <TableCell className="px-3 py-2">
                         <Input
                           {...register(`items.${index}.package`)}
-                          className="h-[38px] bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-center text-xs font-semibold shadow-none rounded-lg cursor-not-allowed"
-                          placeholder="Auto"
-                          readOnly
+                          className={cn(
+                            "h-[38px] text-center text-xs font-semibold shadow-none rounded-lg",
+                            (watch(`items.${index}.productType`) || 'regular') === 'non_product'
+                              ? "bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+                              : "bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-not-allowed"
+                          )}
+                          placeholder={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? "Enter Package" : "Auto"}
+                          readOnly={(watch(`items.${index}.productType`) || 'regular') !== 'non_product'}
                         />
                       </TableCell>
                       <TableCell className="px-3 py-2">

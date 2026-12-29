@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { DocumentEmailModal } from '@/components/common/DocumentEmailModal';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -19,6 +20,7 @@ import {
   AlertTriangle,
   Clock,
   CreditCard,
+  Mail,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useStore } from '@/store/useStore';
@@ -37,6 +39,7 @@ export default function StorePurchaseOrderOverviewPage() {
   const navigate = useNavigate();
   const { primaryColor } = useStore();
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'TRANSACTION' | 'AMENDMENT' | 'HISTORY' | 'APPROVAL_STATUS'>('OVERVIEW');
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [selectedAmendment, setSelectedAmendment] = useState<any | null>(null);
   const [products, setProducts] = useState<any[]>([]);
   const [uoms, setUoms] = useState<any[]>([]);
@@ -238,7 +241,20 @@ export default function StorePurchaseOrderOverviewPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center gap-3">
+              {Boolean(rawOrder?.is_fully_shipped) && (
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                  Fully Shipped &bull; Locked
+                </span>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEmailModalOpen(true)}
+                className="gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/30"
+              >
+                <Mail className="h-4 w-4" /> Send Email
+              </Button>
               <StatusStamp status={order.status} size="md" />
             </div>
           </div>
@@ -695,6 +711,25 @@ export default function StorePurchaseOrderOverviewPage() {
           </Dialog>
         );
       })()}
+
+      <DocumentEmailModal
+        isOpen={emailModalOpen}
+        onClose={() => setEmailModalOpen(false)}
+        docType="Supplier PO"
+        moduleLabel="Store"
+        docCode={order.poCode}
+        partyLabel="Supplier"
+        partyName={order.supplierName !== '-' ? order.supplierName : ''}
+        companyId={typeof rawOrder?.po_supplierkey === 'object' ? rawOrder.po_supplierkey?.id : rawOrder?.po_supplierkey}
+        defaultToEmails={typeof rawOrder?.po_supplierkey === 'object' && rawOrder.po_supplierkey?.com_email ? [rawOrder.po_supplierkey.com_email] : []}
+        summaryRows={[
+          { label: 'PO No', value: order.poCode || '-' },
+          { label: 'Supplier SC No', value: order.scNo || '-' },
+          { label: 'PO Date', value: order.poDate ? String(order.poDate).slice(0, 10) : '-' },
+          { label: 'Status', value: order.status || '-' },
+        ]}
+        primaryColor={primaryColor}
+      />
 
     </div>
   );

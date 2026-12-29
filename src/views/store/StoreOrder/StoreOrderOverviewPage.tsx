@@ -305,7 +305,15 @@ export default function StoreOrderOverviewPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEmailModalOpen(true)}
+                className="gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/30"
+              >
+                <Mail className="h-4 w-4" /> Send Email
+              </Button>
               <StatusStamp status={order.status} size="md" />
             </div>
           </div>

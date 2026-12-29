@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useDeferredValue } from 'react';
+import React, { useState, useMemo, useDeferredValue, useRef, memo } from 'react';
+import { ChevronDownIcon } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -9,15 +10,7 @@ import { Input } from '@/components/ui/input';
 
 const MAX_RENDERED_OPTIONS = 80;
 
-export const CustomSearchSelect = ({
-  options,
-  value,
-  onChange,
-  placeholder,
-  disabled,
-  className,
-  allowCustom = false,
-}: {
+interface CustomSearchSelectProps {
   options: { label: string; value: string }[];
   value?: string;
   onChange: (val: string) => void;
@@ -25,31 +18,72 @@ export const CustomSearchSelect = ({
   disabled?: boolean;
   className?: string;
   allowCustom?: boolean;
-}) => {
+}
+
+const areValuesEqual = (a: unknown, b: unknown) => {
+  if (a === b) return true;
+  if (a == null && b == null) return true;
+  if (typeof a === 'object' && a !== null && typeof b === 'object' && b !== null) {
+    return (
+      ((a as any).id ?? (a as any).value ?? (a as any).pt_name ?? '') ===
+      ((b as any).id ?? (b as any).value ?? (b as any).pt_name ?? '')
+    );
+  }
+  return false;
+};
+
+const areOptionsEqual = (
+  prev: { label: string; value: string }[],
+  next: { label: string; value: string }[]
+) => {
+  if (prev === next) return true;
+  if (!Array.isArray(prev) || !Array.isArray(next)) return false;
+  if (prev.length !== next.length) return false;
+  if (prev.length === 0) return true;
+  for (let i = 0; i < prev.length; i++) {
+    if (prev[i]?.value !== next[i]?.value || prev[i]?.label !== next[i]?.label) return false;
+  }
+  return true;
+};
+
+const CustomSearchSelectInner = ({
+  options,
+  value,
+  onChange,
+  placeholder,
+  disabled,
+  className,
+  allowCustom = false,
+}: CustomSearchSelectProps) => {
+  const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const deferredSearch = useDeferredValue(searchTerm);
-
-  const uniqueOptions = useMemo(() => {
-    if (!options || !Array.isArray(options)) return [];
-    const seen = new Set<string>();
-    return options.filter((opt) => {
-      const valStr = String(opt?.value ?? '');
-      if (seen.has(valStr)) return false;
-      seen.add(valStr);
-      return true;
-    });
-  }, [options]);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   const valStr = typeof value === 'object' && value !== null
     ? String((value as any).id || (value as any).value || (value as any).pt_name || '')
     : (value !== undefined && value !== null ? String(value) : '');
 
-  const selectedOpt = useMemo(
-    () => uniqueOptions.find(opt => String(opt.value) === valStr),
-    [uniqueOptions, valStr]
-  );
+  // When closed, skip Set deduplication and option slicing completely
+  const selectedOpt = useMemo(() => {
+    if (!options || !Array.isArray(options) || valStr === '') return undefined;
+    return options.find(opt => String(opt?.value ?? '') === valStr);
+  }, [options, valStr]);
+
+  const uniqueOptions = useMemo(() => {
+    if (!isOpen || !options || !Array.isArray(options)) return [];
+    const seen = new Set<string>();
+    return options.filter((opt) => {
+      const optVal = String(opt?.value ?? '');
+      if (seen.has(optVal)) return false;
+      seen.add(optVal);
+      return true;
+    });
+  }, [isOpen, options]);
 
   const { visibleOptions, totalMatches } = useMemo(() => {
+    if (!isOpen) return { visibleOptions: [] as { label: string; value: string }[], totalMatches: 0 };
     const q = (deferredSearch || '').toLowerCase();
     const list = q
       ? uniqueOptions.filter(opt => (opt?.label || '').toLowerCase().includes(q))
@@ -65,13 +99,60 @@ export const CustomSearchSelect = ({
       sliced = [selectedOpt, ...sliced];
     }
     return { visibleOptions: sliced, totalMatches: withCustom.length };
-  }, [uniqueOptions, deferredSearch, allowCustom, selectedOpt, valStr]);
+  }, [isOpen, uniqueOptions, deferredSearch, allowCustom, selectedOpt, valStr]);
 
   const isRawNumeric = valStr !== '' && !isNaN(Number(valStr));
   const selectedLabel = selectedOpt ? selectedOpt.label : (isRawNumeric ? '' : valStr);
 
+  const triggerClassName = `flex w-full items-center justify-between gap-1.5 py-2 pr-2 pl-2.5 whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 !h-9.5 text-xs font-medium rounded-lg bg-transparent dark:bg-slate-800 border border-slate-300 dark:border-slate-700 overflow-hidden ${className || ''}`;
+
+  // Fast path: do not mount @base-ui/react/select portal/positioner/items while closed
+  if (!isOpen) {
+    return (
+      <button
+        type="button"
+        disabled={disabled}
+        title={selectedLabel || placeholder}
+        className={triggerClassName}
+        onClick={() => {
+          if (!disabled) setIsOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (!disabled && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown')) {
+            e.preventDefault();
+            setIsOpen(true);
+          }
+        }}
+      >
+        <div className="flex-1 truncate text-left w-full overflow-hidden text-slate-800 dark:text-slate-200">
+          {valStr && selectedLabel ? (
+            selectedLabel
+          ) : (
+            <span className="text-slate-400 font-normal">{placeholder || 'Select...'}</span>
+          )}
+        </div>
+        <ChevronDownIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
+      </button>
+    );
+  }
+
   return (
-    <Select value={valStr} onValueChange={onChange} disabled={disabled} onOpenChange={(open) => { if (!open) setSearchTerm('') }}>
+    <Select
+      value={valStr}
+      open={isOpen}
+      onValueChange={(val) => {
+        onChangeRef.current(val as string);
+        setIsOpen(false);
+        setSearchTerm('');
+      }}
+      disabled={disabled}
+      onOpenChange={(open) => {
+        if (!open) {
+          setIsOpen(false);
+          setSearchTerm('');
+        }
+      }}
+    >
       <SelectTrigger
         className={`w-full !h-9.5 text-xs font-medium rounded-lg dark:bg-slate-800 border border-slate-300 dark:border-slate-700 overflow-hidden ${className || ''}`}
         title={selectedLabel || placeholder}
@@ -118,3 +199,14 @@ export const CustomSearchSelect = ({
     </Select>
   );
 };
+
+export const CustomSearchSelect = memo(CustomSearchSelectInner, (prev, next) => {
+  return (
+    areValuesEqual(prev.value, next.value) &&
+    prev.placeholder === next.placeholder &&
+    prev.disabled === next.disabled &&
+    prev.className === next.className &&
+    prev.allowCustom === next.allowCustom &&
+    areOptionsEqual(prev.options, next.options)
+  );
+});

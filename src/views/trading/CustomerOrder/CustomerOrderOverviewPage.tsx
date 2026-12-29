@@ -2,6 +2,7 @@ import { AuditLogViewer } from '@/components/ui/AuditLogViewer';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, NavLink } from 'react-router-dom';
 import { EntityAttachments } from '@/components/common/EntityAttachments';
+import { DocumentEmailModal } from '@/components/common/DocumentEmailModal';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -126,6 +127,7 @@ export default function TradingCustomerOrderOverviewPage() {
   const navigate = useNavigate();
   const { primaryColor } = useStore();
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'TRANSACTION' | 'AMENDMENT' | 'HISTORY' | 'APPROVAL_STATUS'>('OVERVIEW');
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [selectedAmendment, setSelectedAmendment] = useState<any | null>(null);
 
   // Load order details
@@ -504,7 +506,15 @@ export default function TradingCustomerOrderOverviewPage() {
                   </div>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setEmailModalOpen(true)}
+                    className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/30"
+                  >
+                    <Mail className="h-4 w-4" /> Send Email
+                  </Button>
                   <Button
                     variant="outline"
                     size="lg"
@@ -1193,6 +1203,24 @@ export default function TradingCustomerOrderOverviewPage() {
             </div>
           )}
         </AnimatePresence>
+        <DocumentEmailModal
+          isOpen={emailModalOpen}
+          onClose={() => setEmailModalOpen(false)}
+          docType="Customer Order"
+          moduleLabel="Trading"
+          docCode={order?.so_code || `ORD-${order?.id || id}`}
+          partyLabel="Customer"
+          partyName={typeof order?.so_cutomer_id === 'object' ? (order.so_cutomer_id?.com_name || order.so_cutomer_id?.com_displayname || '') : ''}
+          companyId={typeof order?.so_cutomer_id === 'object' ? order.so_cutomer_id?.id : order?.so_cutomer_id}
+          defaultToEmails={typeof order?.so_cutomer_id === 'object' && order.so_cutomer_id?.com_email ? [order.so_cutomer_id.com_email] : []}
+          summaryRows={[
+            { label: 'Order No', value: order?.so_code || '-' },
+            { label: 'Customer PO No', value: order?.so_cus_pono || '-' },
+            { label: 'Order Date', value: order?.so_date ? String(order.so_date).slice(0, 10) : '-' },
+            { label: 'Status', value: orderStatus || '-' },
+          ]}
+          primaryColor={primaryColor}
+        />
       </div>
     </div>
   );

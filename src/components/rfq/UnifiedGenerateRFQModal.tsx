@@ -16,6 +16,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Building2,
+  User as UserIcon,
+  Plus,
   Copy,
   Check,
   Edit3,
@@ -59,6 +61,8 @@ export interface UnifiedGenerateRFQModalProps {
   fullProductsList?: any[];
   onDispatch: (data: {
     supplierIds: number[];
+    contactIds?: number[];
+    customEmails?: string[];
     productsData: RfqProductItem[];
     remarks: string;
     customHtml?: string;
@@ -76,7 +80,7 @@ const DEFAULT_CLOSING =
   'We look forward to receiving your prompt quotation. For any technical questions, please feel free to reply directly to this email.';
 const DEFAULT_REGARDS = 'Best regards,';
 const DEFAULT_TEAM = 'Purchasing & Sourcing Team';
-const DEFAULT_COMPANY = 'Indra ERP System';
+const DEFAULT_COMPANY = 'Eurotextiles';
 const EMPTY_PRODUCTS_LIST: any[] = [];
 const EMPTY_INITIAL_ITEMS: any[] = [];
 
@@ -91,8 +95,10 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
   isSending = false
 }) => {
   const [activeTab, setActiveTab] = useState<'configure' | 'emailText' | 'preview'>('configure');
-  const [selectedSupplierIds, setSelectedSupplierIds] = useState<string[]>([]);
-  const [selectedSupplierInput, setSelectedSupplierInput] = useState<string>('');
+  const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
+  const [selectedContactInput, setSelectedContactInput] = useState<string>('');
+  const [customEmails, setCustomEmails] = useState<string[]>([]);
+  const [customEmailInput, setCustomEmailInput] = useState<string>('');
   const [remarks, setRemarks] = useState<string>('');
   const [items, setItems] = useState<RfqProductItem[]>([]);
   const [copiedHtml, setCopiedHtml] = useState(false);
@@ -107,50 +113,54 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
   const [signatureTeam, setSignatureTeam] = useState<string>(DEFAULT_TEAM);
   const [signatureCompany, setSignatureCompany] = useState<string>(DEFAULT_COMPANY);
 
-  // Load suppliers dropdown
-  const { data: suppliersResponse } = useQuery({
-    queryKey: ['supplierDropdownUnified'],
-    queryFn: () => dropdownService.getSupplierDropdown(),
+  // Load supplier contacts dropdown (with supplier name & email)
+  const { data: contactsResponse } = useQuery({
+    queryKey: ['supplierContactsDropdownUnified'],
+    queryFn: () => dropdownService.getSupplierContactsDropdown(),
     enabled: isOpen,
   });
 
-  const suppliers = useMemo(() => {
+  const contacts = useMemo(() => {
     const rawData =
-      suppliersResponse?.data?.results ||
-      suppliersResponse?.data ||
-      suppliersResponse?.results ||
-      suppliersResponse;
-    const supplierList = Array.isArray(rawData) ? rawData : [];
-    return supplierList
-      .map((s: any) => {
-        const supId =
-          s.value !== undefined && s.value !== null
-            ? s.value
-            : s.id || s.supplier_id || s.com_id || s.com_key;
-        const labelName =
-          s.label ||
-          s.com_name ||
-          s.com_displayname ||
-          s.name ||
-          s.company_name ||
-          s.com_legalname ||
-          (supId ? `Supplier #${supId}` : '');
-        const emailAddr =
-          s.com_email || s.email || s.company_email || s.com_contact_email || '';
+      contactsResponse?.data?.results ||
+      contactsResponse?.data ||
+      contactsResponse?.results ||
+      contactsResponse;
+    const contactList = Array.isArray(rawData) ? rawData : [];
+    return contactList
+      .map((c: any) => {
+        const contactId = c.id;
+        const supplierId = c.com_id || (typeof c.com === 'object' ? c.com?.id : c.com);
+        const fullName = `${c.first_name || ''} ${c.last_name || ''}`.trim() || `Contact #${contactId}`;
+        const supplierName =
+          c.com_name ||
+          c.com_displayname ||
+          (typeof c.com === 'object' ? (c.com?.com_name || c.com?.com_displayname) : '') ||
+          (supplierId ? `Supplier #${supplierId}` : '');
+        const emailAddr = String(c.email || '').trim();
+        const labelParts = [
+          fullName,
+          supplierName ? `— ${supplierName}` : '',
+          emailAddr ? `(${emailAddr})` : '(no email)',
+        ].filter(Boolean);
         return {
-          label: String(labelName && labelName !== 'undefined' ? labelName : `Supplier #${supId}`),
-          value: String(supId),
-          email: String(emailAddr)
+          label: labelParts.join(' '),
+          value: String(contactId),
+          contactName: fullName,
+          supplierName: String(supplierName),
+          supplierId: supplierId ? String(supplierId) : '',
+          email: emailAddr,
+          jobTitle: String(c.job_title || ''),
         };
       })
-      .filter((s: any) => Boolean(s.value) && s.value !== 'undefined' && s.value !== 'null');
-  }, [suppliersResponse]);
+      .filter((c: any) => Boolean(c.value) && c.value !== 'undefined' && c.value !== 'null');
+  }, [contactsResponse]);
 
-  // Hide selected suppliers from the options list
-  const availableSuppliers = useMemo(() => {
-    const selectedSet = new Set(selectedSupplierIds.map(String));
-    return suppliers.filter((s: any) => !selectedSet.has(String(s.value)));
-  }, [suppliers, selectedSupplierIds]);
+  // Hide already-selected contacts from the options list
+  const availableContacts = useMemo(() => {
+    const selectedSet = new Set(selectedContactIds.map(String));
+    return contacts.filter((c: any) => !selectedSet.has(String(c.value)));
+  }, [contacts, selectedContactIds]);
 
   // Reset to company defaults
   const handleResetDefaults = () => {
@@ -170,8 +180,10 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
   useEffect(() => {
     if (!isOpen) {
       hasInitializedRef.current = false;
-      setSelectedSupplierIds([]);
-      setSelectedSupplierInput('');
+      setSelectedContactIds([]);
+      setSelectedContactInput('');
+      setCustomEmails([]);
+      setCustomEmailInput('');
       setRemarks('');
       setActiveTab('configure');
       setItems([]);
@@ -287,16 +299,50 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
     );
   };
 
-  const handleAddSupplier = (val: string) => {
+  const handleAddContact = (val: string) => {
     const strVal = String(val || '').trim();
-    if (strVal && !selectedSupplierIds.some((id) => String(id) === strVal)) {
-      setSelectedSupplierIds((prev) => [...prev, strVal]);
-      setSelectedSupplierInput('');
+    if (strVal && !selectedContactIds.some((id) => String(id) === strVal)) {
+      setSelectedContactIds((prev) => [...prev, strVal]);
+      setSelectedContactInput('');
     }
   };
 
-  const handleRemoveSupplier = (idToRemove: string) => {
-    setSelectedSupplierIds((prev) => prev.filter((id) => String(id) !== String(idToRemove)));
+  const handleRemoveContact = (idToRemove: string) => {
+    setSelectedContactIds((prev) => prev.filter((id) => String(id) !== String(idToRemove)));
+  };
+
+  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  const handleAddCustomEmails = (rawInput?: string) => {
+    const source = rawInput !== undefined ? rawInput : customEmailInput;
+    const tokens = source
+      .split(/[,;\s]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (tokens.length === 0) return;
+
+    const invalid = tokens.filter((t) => !EMAIL_REGEX.test(t));
+    if (invalid.length > 0) {
+      toast.error(`Invalid email address: ${invalid.join(', ')}`);
+      return;
+    }
+
+    setCustomEmails((prev) => {
+      const existing = new Set(prev.map((e) => e.toLowerCase()));
+      const next = [...prev];
+      tokens.forEach((email) => {
+        if (!existing.has(email.toLowerCase())) {
+          existing.add(email.toLowerCase());
+          next.push(email);
+        }
+      });
+      return next;
+    });
+    setCustomEmailInput('');
+  };
+
+  const handleRemoveCustomEmail = (emailToRemove: string) => {
+    setCustomEmails((prev) => prev.filter((e) => e !== emailToRemove));
   };
 
   const formatQuantityDisplay = (qty: number | string) => {
@@ -418,7 +464,7 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
             <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid #e2e8f0; font-size: 13px; color: #334155;">
                 <p style="margin: 0 0 4px; color: #64748b; font-size: 12px;">${regardsText.trim() || 'Best regards,'}</p>
                 <p style="margin: 0; font-weight: 700; color: #0f172a;">${signatureTeam.trim() || 'Purchasing & Sourcing Team'}</p>
-                <p style="margin: 2px 0 0; color: #64748b; font-size: 12px;">${signatureCompany.trim() || 'Indra ERP System'}</p>
+                <p style="margin: 2px 0 0; color: #64748b; font-size: 12px;">${signatureCompany.trim() || 'Eurotextiles'}</p>
             </div>
         </div>
 
@@ -439,15 +485,40 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
   };
 
   const selectedSupplierLabels = useMemo(() => {
-    return selectedSupplierIds.map((id) => {
-      const s = suppliers.find((sup: any) => sup.value === id);
-      return s ? s.label : `Supplier #${id}`;
+    const contactLabels = selectedContactIds.map((id) => {
+      const c = contacts.find((ct: any) => ct.value === id);
+      if (!c) return `Contact #${id}`;
+      return c.email ? `${c.contactName} - ${c.supplierName} <${c.email}>` : `${c.contactName} - ${c.supplierName}`;
     });
-  }, [selectedSupplierIds, suppliers]);
+    return [...contactLabels, ...customEmails];
+  }, [selectedContactIds, contacts, customEmails]);
+
+  const totalRecipientsCount = selectedContactIds.length + customEmails.length;
 
   const handleSubmit = async () => {
-    if (selectedSupplierIds.length === 0) {
-      toast.error('Please select at least one supplier to dispatch the RFQ.');
+    // Include any valid email left in the input box without clicking Add
+    let finalCustomEmails = [...customEmails];
+    if (customEmailInput.trim()) {
+      const tokens = customEmailInput
+        .split(/[,;\s]+/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const invalid = tokens.filter((t) => !EMAIL_REGEX.test(t));
+      if (invalid.length > 0) {
+        toast.error(`Invalid email address: ${invalid.join(', ')}`);
+        return;
+      }
+      const existing = new Set(finalCustomEmails.map((e) => e.toLowerCase()));
+      tokens.forEach((em) => {
+        if (!existing.has(em.toLowerCase())) {
+          existing.add(em.toLowerCase());
+          finalCustomEmails.push(em);
+        }
+      });
+    }
+
+    if (selectedContactIds.length === 0 && finalCustomEmails.length === 0) {
+      toast.error('Please select at least one supplier contact or enter an email address.');
       return;
     }
 
@@ -467,8 +538,20 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
       return;
     }
 
+    const derivedSupplierIds = Array.from(
+      new Set(
+        selectedContactIds
+          .map((id) => contacts.find((ct: any) => ct.value === id)?.supplierId)
+          .filter((sid): sid is string => Boolean(sid))
+          .map(Number)
+          .filter((n) => !isNaN(n) && n > 0)
+      )
+    );
+
     await onDispatch({
-      supplierIds: selectedSupplierIds.map(Number),
+      supplierIds: derivedSupplierIds,
+      contactIds: selectedContactIds.map(Number),
+      customEmails: finalCustomEmails,
       productsData: sanitizedProducts,
       remarks: remarks.trim(),
       customHtml: generatedHtmlEmail,
@@ -661,26 +744,29 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
                 </div>
               </div>
 
-              {/* Supplier Selection */}
+              {/* Supplier Contact Selection & Custom Email */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Building2 className="h-4 w-4 text-blue-600" />
-                    Select Target Suppliers ({selectedSupplierIds.length} Selected)
+                    <UserIcon className="h-4 w-4 text-blue-600" />
+                    Select Supplier Contacts ({selectedContactIds.length} Selected)
                   </label>
                   <div className="flex items-center gap-2">
-                    {selectedSupplierIds.length > 1 && (
+                    {totalRecipientsCount > 1 && (
                       <button
                         type="button"
-                        onClick={() => setSelectedSupplierIds([])}
+                        onClick={() => {
+                          setSelectedContactIds([]);
+                          setCustomEmails([]);
+                        }}
                         className="text-[11px] text-slate-400 hover:text-rose-500 font-semibold transition-colors"
                       >
                         Clear All
                       </button>
                     )}
-                    {selectedSupplierIds.length === 0 && (
+                    {totalRecipientsCount === 0 && (
                       <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1">
-                        <AlertCircle className="h-3.5 w-3.5" /> At least one supplier required
+                        <AlertCircle className="h-3.5 w-3.5" /> Select a contact or add an email
                       </span>
                     )}
                   </div>
@@ -688,37 +774,44 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
 
                 <div className="bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
                   <CustomSearchSelect
-                    options={availableSuppliers}
-                    value={selectedSupplierInput}
-                    onChange={handleAddSupplier}
-                    placeholder="Search and add suppliers..."
+                    options={availableContacts}
+                    value={selectedContactInput}
+                    onChange={handleAddContact}
+                    placeholder="Search contact person, supplier name, or email..."
                   />
 
-                  {/* Selected Tags with Remove (✕) Option */}
-                  {selectedSupplierIds.length > 0 && (
+                  {/* Selected Contact Tags */}
+                  {selectedContactIds.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
-                      {selectedSupplierIds.map((supId) => {
-                        const supObj = suppliers.find((s: any) => String(s.value) === String(supId));
-                        const supplierName = supObj?.label || `Supplier #${supId}`;
+                      {selectedContactIds.map((ctId) => {
+                        const ctObj = contacts.find((c: any) => String(c.value) === String(ctId));
+                        const displayName = ctObj
+                          ? `${ctObj.contactName} — ${ctObj.supplierName}`
+                          : `Contact #${ctId}`;
                         return (
                           <div
-                            key={supId}
+                            key={ctId}
                             className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-200 font-medium text-xs rounded-lg border border-blue-200 dark:border-blue-800/60 shadow-sm transition-all group"
                           >
-                            <Building2 className="h-3.5 w-3.5 text-blue-500 shrink-0" />
-                            <span className="truncate max-w-[220px]" title={supplierName}>
-                              {supplierName}
+                            <UserIcon className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                            <span className="truncate max-w-[260px]" title={ctObj?.label || displayName}>
+                              {displayName}
+                              {ctObj?.email && (
+                                <span className="ml-1 text-[10px] text-blue-600/80 dark:text-blue-300/80 font-mono">
+                                  ({ctObj.email})
+                                </span>
+                              )}
                             </span>
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                handleRemoveSupplier(String(supId));
+                                handleRemoveContact(String(ctId));
                               }}
                               className="p-0.5 ml-0.5 rounded-full text-blue-400 hover:text-white hover:bg-rose-500 dark:hover:bg-rose-600 transition-colors focus:outline-none"
-                              title={`Remove ${supplierName}`}
-                              aria-label={`Remove ${supplierName}`}
+                              title={`Remove ${displayName}`}
+                              aria-label={`Remove ${displayName}`}
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -727,6 +820,61 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
                       })}
                     </div>
                   )}
+
+                  {/* Custom Email Entry */}
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                      <Mail className="h-3.5 w-3.5 text-emerald-600" />
+                      Add Custom Email Address(es) ({customEmails.length} Added)
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <Input
+                        type="email"
+                        value={customEmailInput}
+                        onChange={(e) => setCustomEmailInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ',' || e.key === ';') {
+                            e.preventDefault();
+                            handleAddCustomEmails();
+                          }
+                        }}
+                        placeholder="Type email address (e.g. sales@supplier.com) and press Enter or click Add"
+                        className="h-9 text-xs bg-slate-50/60 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 flex-1"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleAddCustomEmails()}
+                        className="h-9 px-3 text-xs font-semibold gap-1 shrink-0"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Email
+                      </Button>
+                    </div>
+                    {customEmails.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {customEmails.map((em) => (
+                          <div
+                            key={em}
+                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 font-medium text-xs rounded-lg border border-emerald-200 dark:border-emerald-800/60 shadow-sm"
+                          >
+                            <Mail className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                            <span className="font-mono text-[11px]">{em}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveCustomEmail(em)}
+                              className="p-0.5 ml-0.5 rounded-full text-emerald-500 hover:text-white hover:bg-rose-500 transition-colors focus:outline-none"
+                              title={`Remove ${em}`}
+                              aria-label={`Remove ${em}`}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -867,7 +1015,7 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
                     <Input
                       value={signatureCompany}
                       onChange={(e) => setSignatureCompany(e.target.value)}
-                      placeholder="Indra ERP System"
+                      placeholder="Eurotextiles"
                       className="text-xs h-9 bg-slate-50/50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 font-semibold"
                     />
                   </div>
@@ -992,12 +1140,12 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
       {/* Modal Footer */}
       <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
         <div className="text-xs text-slate-500 font-medium">
-          {selectedSupplierIds.length > 0 ? (
+          {totalRecipientsCount > 0 ? (
             <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 shrink-0" /> Ready to dispatch to {selectedSupplierIds.length} supplier(s)
+              <CheckCircle2 className="h-4 w-4 shrink-0" /> Ready to dispatch to {totalRecipientsCount} recipient(s)
             </span>
           ) : (
-            <span className="text-slate-400">Select suppliers above to dispatch</span>
+            <span className="text-slate-400">Select contacts or enter custom email(s) above to dispatch</span>
           )}
         </div>
 
@@ -1036,7 +1184,7 @@ export const UnifiedGenerateRFQModal: React.FC<UnifiedGenerateRFQModalProps> = (
 
           <Button
             type="button"
-            disabled={isSending || selectedSupplierIds.length === 0 || items.length === 0}
+            disabled={isSending || (totalRecipientsCount === 0 && !customEmailInput.trim()) || items.length === 0}
             onClick={handleSubmit}
             className="h-9 px-5 sm:px-6 rounded-lg text-white font-bold text-xs bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-md transition-all gap-1.5 cursor-pointer disabled:opacity-50"
           >

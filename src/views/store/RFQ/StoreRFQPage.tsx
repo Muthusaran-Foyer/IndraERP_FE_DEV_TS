@@ -125,12 +125,16 @@ export default function StoreRFQPage() {
 
   const handleDispatchCreatedRfq = async ({
     supplierIds,
+    contactIds = [],
+    customEmails = [],
     productsData,
     remarks,
     customHtml,
     emailContent
   }: {
     supplierIds: number[];
+    contactIds?: number[];
+    customEmails?: string[];
     productsData: RfqProductItem[];
     remarks: string;
     customHtml?: string;
@@ -138,13 +142,16 @@ export default function StoreRFQPage() {
   }) => {
     if (!selectedSourceForGenerate) return;
     setIsSendingRfq(true);
-    const toastId = toast.loading(`Generating Store RFQ records for ${supplierIds.length} supplier(s)...`);
+    const totalRecipients = contactIds.length + customEmails.length || supplierIds.length;
+    const toastId = toast.loading(`Generating Store RFQ records for ${totalRecipients} recipient(s)...`);
     try {
       await storeRFQService.generateRFQ({
         module_type: 'STORE',
         source_type: 'ENQUIRY',
         source_id: Number(selectedSourceForGenerate.id),
         supplier_ids: supplierIds,
+        contact_ids: contactIds,
+        custom_emails: customEmails,
         remarks: remarks,
         products_data: productsData,
         custom_html: customHtml,

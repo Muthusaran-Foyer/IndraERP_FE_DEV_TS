@@ -527,7 +527,7 @@ export default function PackingListCreatePage() {
                 <Label htmlFor="customerName" className="text-[13px] font-semibold text-slate-700">Customer Name <span className="text-red-500">*</span></Label>
                 <CustomSearchSelect
                   value={formData.customerName}
-                  onChange={(val) => setFormData(prev => ({ ...prev, customerName: val, orderNo: '' }))}
+                  onChange={(val) => setFormData(prev => ({ ...prev, customerName: val, orderNo: '', shipmentNo: '' }))}
                   placeholder="-Select-"
                   options={customersList}
                 />
@@ -557,24 +557,32 @@ export default function PackingListCreatePage() {
                           const matchedShipment = shipmentsList.find((s: any) => String(s.value) === String(val) || String(s.label) === String(val));
                           const shipmentId = matchedShipment?.pk || matchedShipment?.raw?.id || matchedShipment?.raw?.shipment_id || val;
 
+                          const unpackDetail = (res: any) => {
+                            if (!res) return null;
+                            let d = res?.data !== undefined ? res.data : res;
+                            if (d?.results && Array.isArray(d.results)) return d.results[0] || null;
+                            if (Array.isArray(d)) return d[0] || null;
+                            return d;
+                          };
+
                           let shipmentDetails: any = null;
                           try {
                             const res: any = await queryClient.fetchQuery({
                               queryKey: ['shipmentDetailDropdown', shipmentId],
                               queryFn: () => dropdownService.getShipmentDetail('Trading', shipmentId)
                             });
-                            shipmentDetails = res?.data || res?.results?.[0] || (Array.isArray(res) ? res[0] : res);
+                            shipmentDetails = unpackDetail(res);
                           } catch (e) {
                             console.warn('dropdownService.getShipmentDetail failed', e);
                           }
 
-                          if (!shipmentDetails || (!shipmentDetails.TblShipmentDetailsTrading && !shipmentDetails.SD_SIDinTblShipmentDetailsTrading && !shipmentDetails.shipment_details && !shipmentDetails.items && !Array.isArray(shipmentDetails))) {
+                          if (!shipmentDetails || (!shipmentDetails.TblShipmentDetailsTrading && !shipmentDetails.SD_SIDinTblShipmentDetailsTrading && !shipmentDetails.shipment_details && !shipmentDetails.items)) {
                             try {
                               const res: any = await queryClient.fetchQuery({
                                 queryKey: ['shipmentDetailFull', shipmentId],
                                 queryFn: () => tradingShipmentService.getShipmentById(shipmentId)
                               });
-                              const fetched = res?.data || res?.results?.[0] || (Array.isArray(res) ? res[0] : res);
+                              const fetched = unpackDetail(res);
                               if (fetched) {
                                 shipmentDetails = fetched;
                               }
@@ -588,25 +596,27 @@ export default function PackingListCreatePage() {
                               shipmentDetails.SD_SIDinTblShipmentDetailsTrading ||
                               shipmentDetails.shipment_details ||
                               shipmentDetails.items ||
-                              (Array.isArray(shipmentDetails) ? shipmentDetails : []);
+                              [];
 
-                            if (shipmentItems && shipmentItems.length > 0) {
-                              const mappedItems = shipmentItems.map((item: any, idx: number) => {
+                            if (Array.isArray(shipmentItems) && shipmentItems.length > 0) {
+                              const mappedItems: PackingListItem[] = shipmentItems.map((item: any, idx: number) => {
                                 const productId = typeof item.sd_product_id === 'object' && item.sd_product_id !== null ? item.sd_product_id.id : (item.sd_product_id || item.sd_article_no?.id || item.sd_article_no || item.product_id || item.product || '');
                                 const articleName = productId ? String(productId) : '';
 
                                 const productObj = item.sd_product_id_details || (typeof item.sd_product_id === 'object' ? item.sd_product_id : {});
                                 const productName = productObj.p_name || productObj.product_name || productObj.pr_name || item.product_name || item.p_name || '';
-                                const description = productName || item.sd_design_no || item.sd_description || item.design_no || item.description || '';
-                                const palletNo = parseFloat(item.sd_quantity || item.sd_qty || item.sd_packing_units || item.quantity) || 0;
+                                const description = String(productName || item.sd_design_no || item.sd_description || item.design_no || item.description || '');
+                                const rawQty = parseFloat(item.sd_quantity || item.sd_qty || item.sd_packing_units || item.quantity) || 0;
+                                const schedQty = parseFloat(item.sd_scheduled_quantity || 0) || 0;
+                                const palletNo = String(rawQty > 0 ? rawQty : schedQty);
                                 const noOfCones = parseFloat(item.sd_no_of_cones || item.no_of_cones || item.packages || '0') || 0;
-                                const lotNo = item.sd_lot_no || item.lot_no || '';
+                                const lotNo = String(item.sd_lot_no || item.lot_no || '');
                                 const grossWt = parseFloat(item.sd_gwtin_kgs || item.gross_wt_kg || item.gross_wt || '0') || 0;
                                 const netWt = parseFloat(item.sd_nwtin_kgs || item.net_wt_kg || item.net_wt || '0') || 0;
-                                const remarks = item.sd_remarks || item.remarks || '';
+                                const remarks = String(item.sd_remarks || item.remarks || '');
 
                                 return {
-                                  id: item.id?.toString() || Math.random().toString(36).substr(2, 9),
+                                  id: String(item.id ?? Math.random().toString(36).substr(2, 9)),
                                   sNo: idx + 1,
                                   articleName,
                                   description,
@@ -619,12 +629,22 @@ export default function PackingListCreatePage() {
                                 };
                               });
 
+                              const rawOrderRef = shipmentDetails.s_order_id?.id || shipmentDetails.s_order_id || shipmentDetails.s_trading_order_id?.id || shipmentDetails.s_trading_order_id || shipmentDetails.order_id || '';
+                              const rawOrderCode = shipmentDetails.s_order_code?.so_code || (typeof shipmentDetails.s_order_code === 'string' ? shipmentDetails.s_order_code : '') || shipmentItems[0]?.order_no || '';
+                              const matchedOrder = ordersList.find((o: any) =>
+                                (rawOrderRef && String(o.value) === String(rawOrderRef)) ||
+                                (rawOrderCode && String(o.label).toUpperCase() === String(rawOrderCode).toUpperCase())
+                              );
+                              const resolvedOrderNo = matchedOrder ? String(matchedOrder.value) : (rawOrderRef ? String(rawOrderRef) : '');
+
                               setFormData(prev => ({
                                 ...prev,
                                 items: mappedItems,
-                                orderNo: prev.orderNo || String(shipmentDetails.s_order_id?.id || shipmentDetails.s_order_id || shipmentDetails.s_order_code?.id || shipmentDetails.s_trading_order_id?.id || shipmentDetails.s_trading_order_id || shipmentDetails.s_order_code || shipmentDetails.order_id || '')
+                                orderNo: prev.orderNo || resolvedOrderNo
                               }));
                               toast.success(`Loaded ${mappedItems.length} product(s) from shipment.`);
+                            } else {
+                              toast.warning('No items found in the selected shipment.');
                             }
                           }
                         } catch (err) {

@@ -52,6 +52,7 @@ import {
   MetricType
 } from './components/CardsSummaryChartModal';
 import { CompanyLogoBadge } from '@/components/common/CompanyLogoBadge';
+import { AccountBankDetailsCards, AccountContactsCollapsibleSection } from '@/components/common/AccountContactsBanksPanel';
 import { useBusinessUnitAccess } from '@/hooks/useBusinessUnitAccess';
 
 // --- Hierarchical Order Lifecycle Dataset Types ---
@@ -1064,35 +1065,11 @@ export default function CustomerOverviewPage() {
   const [expandedShipments, setExpandedShipments] = useState<Record<string, boolean>>({});
   const [expandedInvoices, setExpandedInvoices] = useState<Record<string, boolean>>({});
 
-  // Auto-expand orders and child nodes when ordersList arrives or when filter pills are selected
+  // Keep all tree nodes collapsed by default when ordersList loads or filter changes
   useEffect(() => {
-    if (ordersList.length > 0) {
-      const newExpOrds: Record<string, boolean> = {};
-      const newExpShps: Record<string, boolean> = {};
-      const newExpInvs: Record<string, boolean> = {};
-
-      ordersList.forEach((order, idx) => {
-        // Expand orders that have shipments, or the first order
-        if (order.shipments.length > 0 || idx === 0) {
-          newExpOrds[order.id] = true;
-        }
-
-        order.shipments.forEach((shp) => {
-          if (fetchType === 'shipment' || fetchType === 'invoice' || fetchType === 'payment' || idx === 0) {
-            newExpShps[shp.id] = true;
-          }
-          if (fetchType === 'invoice' || fetchType === 'payment' || idx === 0) {
-            (shp.invoices || []).forEach((inv) => {
-              newExpInvs[inv.id] = true;
-            });
-          }
-        });
-      });
-
-      setExpandedOrders(newExpOrds);
-      setExpandedShipments(newExpShps);
-      setExpandedInvoices(newExpInvs);
-    }
+    setExpandedOrders({});
+    setExpandedShipments({});
+    setExpandedInvoices({});
   }, [ordersList, fetchType]);
 
   // PDF Preview Modal State
@@ -1645,8 +1622,8 @@ export default function CustomerOverviewPage() {
 
               <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="space-y-2 bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
-                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">UstId</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedCustomer.gst}</span></div>
-                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">Tax No</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedCustomer.pan}</span></div>
+                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">UST ID</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedCustomer.gst}</span></div>
+                  <div className="grid grid-cols-[90px_1fr] gap-1"><span className="text-slate-500">TAX NO.</span><span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">: {selectedCustomer.pan}</span></div>
                 </div>
                 <div className="space-y-2 bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
                   <div className="grid grid-cols-[100px_1fr] gap-1"><span className="text-slate-500">Primary Contact</span><span className="font-semibold text-slate-800 dark:text-slate-200">: {selectedCustomer.contactName}</span></div>
@@ -1655,7 +1632,17 @@ export default function CustomerOverviewPage() {
                 </div>
               </div>
             </div>
+
+            <AccountBankDetailsCards
+              className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800"
+              banks={selectedCustomer.raw?.banks || []}
+            />
           </div>
+
+          <AccountContactsCollapsibleSection
+            contacts={selectedCustomer.raw?.contacts || []}
+            defaultOpen={true}
+          />
 
           {/* KPI Metrics Row */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">

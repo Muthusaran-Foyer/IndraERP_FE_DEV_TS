@@ -72,11 +72,16 @@ export interface StoreInvoiceFormData {
   shipmentCode: string;
   salesPerson: string;
   paymentTerms: string;
+  comments?: string;
   discountAmount: number;
   freightCost: number;
   transportCost: number;
   clearanceCharges: number;
+  clearanceIsPercentage?: boolean;
+  clearancePercentage?: number;
   customs: number;
+  customsIsPercentage?: boolean;
+  customsPercentage?: number;
   netAmount: number;
   taxPercent: number;
   taxAmount: number;
@@ -112,11 +117,16 @@ export default function OneManyInvoiceCreatePage() {
     shipmentCode: '',
     salesPerson: '',
     paymentTerms: '',
+    comments: '',
     discountAmount: 0,
     freightCost: 0,
     transportCost: 0,
     clearanceCharges: 0,
+    clearanceIsPercentage: true,
+    clearancePercentage: 0,
     customs: 0,
+    customsIsPercentage: true,
+    customsPercentage: 0,
     netAmount: 0,
     taxPercent: 0,
     taxAmount: 0,
@@ -604,6 +614,11 @@ export default function OneManyInvoiceCreatePage() {
             if (!fullShipment) {
               fullShipment = fetched;
             } else {
+              fullShipment.TblMasterProductinTblDespatchdetailsStore = fetched.TblMasterProductinTblDespatchdetailsStore ||
+                fetched.despatch_details ||
+                fetched.TblDespatchdetailsStore ||
+                fetched.tbldespatchdetailsstore ||
+                fullShipment.TblMasterProductinTblDespatchdetailsStore;
               fullShipment.TblShipmentDetailsStore = fetched.TblShipmentDetailsStore ||
                 fetched.tblshipmentdetailsstore ||
                 fetched.SD_SIDinTblShipmentDetailsStore ||
@@ -978,13 +993,9 @@ export default function OneManyInvoiceCreatePage() {
             item.description ||
             pName;
 
-          const qty = Math.max(0, parseFloat(
-            item.dd_despatch_quantity ??
-            item.sd_quantity ??
-            item.quantity ??
-            item.dd_order_quantity ??
-            0
-          ) || 0);
+          const despatchQty = parseFloat(item.dd_despatch_quantity ?? item.sd_quantity ?? item.quantity ?? '') || 0;
+          const orderQty = parseFloat(item.dd_order_quantity ?? item.sd_scheduled_quantity ?? item.order_quantity ?? '') || 0;
+          const qty = Math.max(0, despatchQty > 0 ? despatchQty : orderQty);
 
           let price = Math.max(0, parseFloat(
             item.dd_price ||
@@ -1169,7 +1180,17 @@ export default function OneManyInvoiceCreatePage() {
       const freightCostVal = parseFloat(data.otmi_freight_cost ?? data.freight_cost ?? 0) || 0;
       const transportCostVal = parseFloat(data.otmi_transport_cost ?? data.transport_cost ?? 0) || 0;
       const clearanceChargesVal = parseFloat(data.otmi_clearance_charges ?? data.clearance_charges ?? data.clearance_amount ?? 0) || 0;
+      const clearancePctVal = parseFloat(data.otmi_clearance_percentage ?? 0) || 0;
+      const clearanceIsPctVal =
+        clearancePctVal > 0
+          ? (data.otmi_clearance_is_percentage !== undefined && data.otmi_clearance_is_percentage !== null ? Boolean(data.otmi_clearance_is_percentage) : true)
+          : (clearanceChargesVal > 0 ? false : (data.otmi_clearance_is_percentage !== undefined && data.otmi_clearance_is_percentage !== null ? Boolean(data.otmi_clearance_is_percentage) : true));
       const customsVal = parseFloat(data.otmi_customs ?? data.customs ?? 0) || 0;
+      const customsPctVal = parseFloat(data.otmi_customs_percentage ?? 0) || 0;
+      const customsIsPctVal =
+        customsPctVal > 0
+          ? (data.otmi_customs_is_percentage !== undefined && data.otmi_customs_is_percentage !== null ? Boolean(data.otmi_customs_is_percentage) : true)
+          : (customsVal > 0 ? false : (data.otmi_customs_is_percentage !== undefined && data.otmi_customs_is_percentage !== null ? Boolean(data.otmi_customs_is_percentage) : true));
       const taxPerVal = parseFloat(data.otmi_tax_per ?? data.otmi_tax_percent ?? data.tax_percent ?? data.taxPercent ?? 0) || 0;
       const taxAmtVal = parseFloat(data.otmi_tax_amount ?? data.tax_amount ?? data.taxAmount ?? 0) || 0;
       const netAmtVal = parseFloat(data.otmi_order_amount ?? data.otmi_net_amount ?? data.net_amount ?? data.netAmount ?? 0) || 0;
@@ -1222,11 +1243,16 @@ export default function OneManyInvoiceCreatePage() {
         shipmentCode: shipVal,
         salesPerson: salesPVal,
         paymentTerms: paymentTermsVal,
+        comments: data.comments || '',
         discountAmount: discountAmtVal,
         freightCost: freightCostVal,
         transportCost: transportCostVal,
         clearanceCharges: clearanceChargesVal,
+        clearanceIsPercentage: clearanceIsPctVal,
+        clearancePercentage: clearancePctVal,
         customs: customsVal,
+        customsIsPercentage: customsIsPctVal,
+        customsPercentage: customsPctVal,
         taxPercent: taxPerVal,
         taxAmount: taxAmtVal,
         netAmount: netAmtVal,
@@ -1453,21 +1479,35 @@ export default function OneManyInvoiceCreatePage() {
     const discount = Number(formData.discountAmount) || 0;
     const freight = Number(formData.freightCost) || 0;
     const transport = Number(formData.transportCost) || 0;
-    const clearance = Number(formData.clearanceCharges) || 0;
-    const customs = Number(formData.customs) || 0;
+    const clearanceIsPct = formData.clearanceIsPercentage ?? true;
+    const clearance = clearanceIsPct
+      ? Number(((net * (Number(formData.clearancePercentage) || 0)) / 100).toFixed(2))
+      : Number((Number(formData.clearanceCharges) || 0).toFixed(2));
+    const customsIsPct = formData.customsIsPercentage ?? true;
+    const customs = customsIsPct
+      ? Number(((net * (Number(formData.customsPercentage) || 0)) / 100).toFixed(2))
+      : Number((Number(formData.customs) || 0).toFixed(2));
     const invAmt = Math.max(0, net + taxAmt + freight + transport + clearance + customs - discount);
 
     setFormData(prev => {
       const newNet = Number(net.toFixed(2));
       const newTax = Number(taxAmt.toFixed(2));
       const newInv = Number(invAmt.toFixed(2));
-      if (prev.netAmount === newNet && prev.taxAmount === newTax && prev.invoiceAmount === newInv) {
+      if (
+        prev.netAmount === newNet &&
+        prev.taxAmount === newTax &&
+        prev.clearanceCharges === clearance &&
+        prev.customs === customs &&
+        prev.invoiceAmount === newInv
+      ) {
         return prev;
       }
       return {
         ...prev,
         netAmount: newNet,
         taxAmount: newTax,
+        clearanceCharges: clearance,
+        customs: customs,
         invoiceAmount: newInv
       };
     });
@@ -1477,7 +1517,11 @@ export default function OneManyInvoiceCreatePage() {
     formData.discountAmount,
     formData.freightCost,
     formData.transportCost,
+    formData.clearanceIsPercentage,
+    formData.clearancePercentage,
     formData.clearanceCharges,
+    formData.customsIsPercentage,
+    formData.customsPercentage,
     formData.customs
   ]);
 
@@ -1602,6 +1646,7 @@ export default function OneManyInvoiceCreatePage() {
       otmi_customer_id: custIdNum,
       otmi_sales_person: spIdNum,
       otmi_payment_terms: formData.paymentTerms || '',
+      comments: formData.comments || '',
       otmi_payment_mode: 'Bank Transfer',
       otmi_despatch_i_ds: shipmentPk || null,
       otmi_shipment_id: shipmentPk || null,
@@ -1612,13 +1657,17 @@ export default function OneManyInvoiceCreatePage() {
       otmi_freight_cost: Number(formData.freightCost || 0),
       otmi_transport_cost: Number(formData.transportCost || 0),
       otmi_clearance_charges: Number(formData.clearanceCharges || 0),
+      otmi_clearance_is_percentage: formData.clearanceIsPercentage ?? true,
+      otmi_clearance_percentage: Number(formData.clearancePercentage || 0),
       otmi_customs: Number(formData.customs || 0),
-      otmi_order_amount: Number(formData.netAmount || 0),
-      otmi_tax_per: Number(formData.taxPercent || 0),
-      otmi_tax_percent: Number(formData.taxPercent || 0),
-      otmi_tax_amount: Number(formData.taxAmount || 0),
-      otmi_net_amount: Number(formData.netAmount || 0),
-      otmi_invoice_amount: Number(formData.invoiceAmount || 0),
+      otmi_customs_is_percentage: formData.customsIsPercentage ?? true,
+      otmi_customs_percentage: Number(formData.customsPercentage || 0),
+      otmi_order_amount: Number(Number(formData.netAmount || 0).toFixed(2)),
+      otmi_tax_per: Number(Number(formData.taxPercent || 0).toFixed(3)),
+      otmi_tax_percent: Number(Number(formData.taxPercent || 0).toFixed(3)),
+      otmi_tax_amount: Number(Number(formData.taxAmount || 0).toFixed(2)),
+      otmi_net_amount: Number(Number(formData.netAmount || 0).toFixed(2)),
+      otmi_invoice_amount: Number(Number(formData.invoiceAmount || 0).toFixed(2)),
       otmi_approval: 0,
       com_key: 1,
 
@@ -1642,13 +1691,13 @@ export default function OneManyInvoiceCreatePage() {
       transport_cost: Number(formData.transportCost || 0),
       clearance_charges: Number(formData.clearanceCharges || 0),
       customs: Number(formData.customs || 0),
-      order_amount: Number(formData.netAmount || 0),
-      tax_per: Number(formData.taxPercent || 0),
+      order_amount: Number(Number(formData.netAmount || 0).toFixed(2)),
+      tax_per: Number(Number(formData.taxPercent || 0).toFixed(3)),
       invoice_date: date ? format(date, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
-      invoice_amount: Number(formData.invoiceAmount || 0),
-      net_amount: Number(formData.netAmount || 0),
-      tax_percent: Number(formData.taxPercent || 0),
-      tax_amount: Number(formData.taxAmount || 0),
+      invoice_amount: Number(Number(formData.invoiceAmount || 0).toFixed(2)),
+      net_amount: Number(Number(formData.netAmount || 0).toFixed(2)),
+      tax_percent: Number(Number(formData.taxPercent || 0).toFixed(3)),
+      tax_amount: Number(Number(formData.taxAmount || 0).toFixed(2)),
       shipment_code: formData.shipmentCode || '',
     };
 
@@ -1973,48 +2022,134 @@ export default function OneManyInvoiceCreatePage() {
 
             {/* Row 8: Clearance Charges & Customs */}
             <div className="space-y-1 text-left">
-              <Label htmlFor="clearanceCharges" className="text-xs font-semibold text-slate-700">
-                Clearance Charges
-              </Label>
-              <Input
-                id="clearanceCharges"
-                type="number"
-                min="0"
-                step="any"
-                placeholder="0.00"
-                className="h-8 border-slate-300 bg-white text-xs shadow-none font-mono text-right"
-                value={formData.clearanceCharges}
-                onKeyDown={(e) => {
-                  if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault();
-                }}
-                onChange={(e) => {
-                  const rawVal = e.target.value;
-                  const val = rawVal === '' ? 0 : Math.max(0, parseFloat(rawVal) || 0);
-                  setFormData(prev => ({ ...prev, clearanceCharges: val }));
-                }}
-              />
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="clearanceCharges" className="text-xs font-semibold text-slate-700">
+                  Clearance Charges
+                </Label>
+                <label className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={formData.clearanceIsPercentage ?? true}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setFormData(prev => {
+                        const net = Number(prev.netAmount) || 0;
+                        if (checked) {
+                          const amt = Number(prev.clearanceCharges) || 0;
+                          const pct = net > 0 && amt > 0 ? Number(((amt / net) * 100).toFixed(3)) : (Number(prev.clearancePercentage) || 0);
+                          return { ...prev, clearanceIsPercentage: true, clearancePercentage: pct };
+                        }
+                        return { ...prev, clearanceIsPercentage: false };
+                      });
+                    }}
+                    className="h-3.5 w-3.5 accent-indigo-600 rounded"
+                  />
+                  <span>By %</span>
+                </label>
+              </div>
+              <div className="relative">
+                <Input
+                  id="clearanceCharges"
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="0.00"
+                  className={`h-8 border-slate-300 bg-white text-xs shadow-none font-mono text-right ${(formData.clearanceIsPercentage ?? true) ? 'pr-6' : ''}`}
+                  value={(formData.clearanceIsPercentage ?? true) ? (formData.clearancePercentage ?? 0) : (formData.clearanceCharges ?? 0)}
+                  onKeyDown={(e) => {
+                    if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault();
+                  }}
+                  onChange={(e) => {
+                    const rawVal = e.target.value;
+                    const val = rawVal === '' ? 0 : Math.max(0, parseFloat(rawVal) || 0);
+                    setFormData(prev =>
+                      (prev.clearanceIsPercentage ?? true)
+                        ? { ...prev, clearancePercentage: val }
+                        : { ...prev, clearanceCharges: val }
+                    );
+                  }}
+                />
+                {(formData.clearanceIsPercentage ?? true) && (
+                  <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">%</span>
+                )}
+              </div>
+              {(formData.clearanceIsPercentage ?? true) && (
+                <p className="text-[10px] text-slate-500 font-mono text-right">
+                  = {(Number(formData.clearanceCharges) || 0).toFixed(2)} {currency?.currency_code || ''}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1 text-left">
-              <Label htmlFor="customs" className="text-xs font-semibold text-slate-700">
-                Customs
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="customs" className="text-xs font-semibold text-slate-700">
+                  Customs
+                </Label>
+                <label className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={formData.customsIsPercentage ?? true}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setFormData(prev => {
+                        const net = Number(prev.netAmount) || 0;
+                        if (checked) {
+                          const amt = Number(prev.customs) || 0;
+                          const pct = net > 0 && amt > 0 ? Number(((amt / net) * 100).toFixed(3)) : (Number(prev.customsPercentage) || 0);
+                          return { ...prev, customsIsPercentage: true, customsPercentage: pct };
+                        }
+                        return { ...prev, customsIsPercentage: false };
+                      });
+                    }}
+                    className="h-3.5 w-3.5 accent-indigo-600 rounded"
+                  />
+                  <span>By %</span>
+                </label>
+              </div>
+              <div className="relative">
+                <Input
+                  id="customs"
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="0.00"
+                  className={`h-8 border-slate-300 bg-white text-xs shadow-none font-mono text-right ${(formData.customsIsPercentage ?? true) ? 'pr-6' : ''}`}
+                  value={(formData.customsIsPercentage ?? true) ? (formData.customsPercentage ?? 0) : (formData.customs ?? 0)}
+                  onKeyDown={(e) => {
+                    if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault();
+                  }}
+                  onChange={(e) => {
+                    const rawVal = e.target.value;
+                    const val = rawVal === '' ? 0 : Math.max(0, parseFloat(rawVal) || 0);
+                    setFormData(prev =>
+                      (prev.customsIsPercentage ?? true)
+                        ? { ...prev, customsPercentage: val }
+                        : { ...prev, customs: val }
+                    );
+                  }}
+                />
+                {(formData.customsIsPercentage ?? true) && (
+                  <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">%</span>
+                )}
+              </div>
+              {(formData.customsIsPercentage ?? true) && (
+                <p className="text-[10px] text-slate-500 font-mono text-right">
+                  = {(Number(formData.customs) || 0).toFixed(2)} {currency?.currency_code || ''}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1 text-left sm:col-span-2 lg:col-span-4">
+              <Label htmlFor="comments" className="text-xs font-semibold text-slate-700">
+                Comments
               </Label>
-              <Input
-                id="customs"
-                type="number"
-                min="0"
-                step="any"
-                placeholder="0.00"
-                className="h-8 border-slate-300 bg-white text-xs shadow-none font-mono text-right"
-                value={formData.customs}
-                onKeyDown={(e) => {
-                  if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault();
-                }}
-                onChange={(e) => {
-                  const rawVal = e.target.value;
-                  const val = rawVal === '' ? 0 : Math.max(0, parseFloat(rawVal) || 0);
-                  setFormData(prev => ({ ...prev, customs: val }));
-                }}
+              <textarea
+                id="comments"
+                rows={2}
+                placeholder="Enter comments to show on invoice documents..."
+                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs shadow-none focus:outline-none focus:ring-2 focus:ring-slate-300 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
+                value={formData.comments || ''}
+                onChange={(e) => setFormData(prev => ({ ...prev, comments: e.target.value }))}
               />
             </div>
           </div>

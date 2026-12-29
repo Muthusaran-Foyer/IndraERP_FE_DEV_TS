@@ -13,8 +13,10 @@ import {
   Clock,
   Building2,
   Ban,
-  Edit
+  Edit,
+  Mail
 } from 'lucide-react';
+import { DocumentEmailModal } from '@/components/common/DocumentEmailModal';
 import { ConfirmationDeleteBox } from '@/components/ui/ConfirmationDeleteBox';
 import { ConfirmationCancelBox } from '@/components/ui/ConfirmationCancelBox';
 import { InvoiceFilterPopover, InvoiceFilters } from './InvoiceFilterPopover';
@@ -158,6 +160,7 @@ export default function OneOneInvoicePage() {
   }, [revenueCurrencyBreakdown, kpiCurrency]);
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [emailInvoice, setEmailInvoice] = useState<any | null>(null);
   const [invoiceToDelete, setInvoiceToDelete] = useState<number | null>(null);
 
   const deleteMutation = useMutation({
@@ -462,6 +465,9 @@ export default function OneOneInvoicePage() {
                   <Printer className="h-4 w-4 text-amber-600" /> Print Invoice
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem className="gap-2 cursor-pointer dark:text-slate-300 dark:hover:bg-slate-700" onClick={() => setEmailInvoice(item)}>
+                <Mail className="h-4 w-4 text-blue-600" /> Send Email
+              </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator className="dark:bg-slate-700" />
             <DropdownMenuGroup>
@@ -742,6 +748,32 @@ export default function OneOneInvoicePage() {
             setInvoiceToCancel(null);
           }
         }}
+      />
+
+      <DocumentEmailModal
+        isOpen={!!emailInvoice}
+        onClose={() => setEmailInvoice(null)}
+        docType="Invoice"
+        moduleLabel="Trading"
+        docCode={emailInvoice?.otoi_code || emailInvoice?.code || (emailInvoice?.id ? `INV-${emailInvoice.id}` : '')}
+        partyLabel="Customer"
+        partyName={(() => {
+          const c = emailInvoice?.otoi_customer_id || emailInvoice?.customer;
+          return typeof c === 'object' ? (c?.com_name || c?.com_displayname || '') : (emailInvoice?.customerName || '');
+        })()}
+        companyId={(() => {
+          const c = emailInvoice?.otoi_customer_id || emailInvoice?.customer;
+          return typeof c === 'object' ? c?.id : c;
+        })()}
+        defaultToEmails={(() => {
+          const c = emailInvoice?.otoi_customer_id || emailInvoice?.customer;
+          return typeof c === 'object' && c?.com_email ? [c.com_email] : [];
+        })()}
+        summaryRows={emailInvoice ? [
+          { label: 'Invoice No', value: emailInvoice.otoi_code || emailInvoice.code || '-' },
+          { label: 'Invoice Date', value: emailInvoice.otoi_invoice_date ? String(emailInvoice.otoi_invoice_date).slice(0, 10) : '-' },
+          { label: 'Invoice Amount', value: String(emailInvoice.otoi_invoice_amount ?? emailInvoice.invoiceAmount ?? '-') },
+        ] : []}
       />
     </motion.div>
   );

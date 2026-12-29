@@ -4,6 +4,7 @@ import { AdminRouteGuard } from '@/components/auth/AdminRouteGuard';
 import Dashboard from '@/views/Dashboard';
 import Inventory from '@/views/Inventory';
 import { Suspense } from 'react';
+import { BrandLoader } from '@/components/common/BrandLoader';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
 import LoginPage from '@/views/auth/LoginPage';
 import RegistrationPage from '@/views/auth/RegistrationPage';
@@ -260,12 +261,7 @@ const PlaceholderPage = ({ title }: { title: string }) => (
 );
 
 const LoadingPage = () => (
-  <div className="flex items-center justify-center h-[60vh]">
-    <div className="flex flex-col items-center gap-4">
-      <div className="h-12 w-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-      <p className="text-sm font-medium text-slate-500">Loading module...</p>
-    </div>
-  </div>
+  <BrandLoader variant="inline" message="Loading module..." />
 );
 
 export default function App() {

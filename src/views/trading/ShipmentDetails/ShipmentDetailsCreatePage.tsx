@@ -101,6 +101,7 @@ const shipmentSchema = z.object({
   bookingNo: z.string().optional(),
   motherVessel: z.string().optional(),
   containerNo: z.string().optional(),
+  comments: z.string().optional(),
   items: z.array(z.object({
     scheduleNo: z.string().optional(),
     articleNo: z.string().optional(),
@@ -258,6 +259,7 @@ export default function TradingShipmentDetailsCreatePage() {
       bookingNo: '',
       motherVessel: '',
       containerNo: '',
+      comments: '',
       items: []
     }
   });
@@ -283,6 +285,7 @@ export default function TradingShipmentDetailsCreatePage() {
         if (data.s_inv_amt) setValue('invoiceAmount', parseFloat(data.s_inv_amt) || 0);
         if (data.s_gross_weight) setValue('grossWeight', data.s_gross_weight);
         if (data.s_container_no) setValue('containerNo', data.s_container_no);
+      if (data.comments !== undefined && data.comments !== null) setValue('comments', String(data.comments));
         const vesselName = data.s_mother_vessel || (typeof data.s_mother_vessel_id === 'object' ? data.s_mother_vessel_id?.forwarder_name : '') || '';
         const vesselId = data.s_mother_vessel_id?.id || data.s_mother_vessel_id || data.forwarder?.id || data.forwarder || null;
         const vesselUrl = data.forwarder_url || data.s_forwarder_url || data.s_mother_vessel_id?.tracking_url || data.forwarder?.tracking_url || null;
@@ -489,6 +492,7 @@ export default function TradingShipmentDetailsCreatePage() {
         }
         if (data.grossWeight !== initial.s_gross_weight) patchPayload.s_gross_weight = data.grossWeight || "";
         if (data.containerNo !== initial.s_container_no) patchPayload.s_container_no = data.containerNo || "";
+        if ((data.comments ?? "") !== (initial.comments ?? "")) patchPayload.comments = data.comments || "";
         if (data.motherVessel !== initial.s_mother_vessel || selectedMotherVesselObj) {
           patchPayload.s_mother_vessel = data.motherVessel || "";
           if (selectedMotherVesselObj?.id) {
@@ -659,6 +663,7 @@ export default function TradingShipmentDetailsCreatePage() {
         if (data.arrivalPort) payload.s_arrival_port = data.arrivalPort;
         if (data.grossWeight) payload.s_gross_weight = data.grossWeight;
         if (data.containerNo) payload.s_container_no = data.containerNo;
+        if (data.comments !== undefined) payload.comments = data.comments || "";
         if (data.motherVessel) payload.s_mother_vessel = data.motherVessel;
         if (selectedMotherVesselObj?.id) {
           payload.s_mother_vessel_id = selectedMotherVesselObj.id;
@@ -1637,6 +1642,15 @@ export default function TradingShipmentDetailsCreatePage() {
                 {errors.grossWeight && (
                   <p className="text-[11px] font-medium text-red-500 mt-0.5">{errors.grossWeight.message as string}</p>
                 )}
+              </div>
+              <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
+                <Label className="text-[13px] font-semibold text-slate-700">Comments</Label>
+                <textarea
+                  {...register('comments')}
+                  rows={2}
+                  className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-none focus:outline-none focus:ring-2 focus:ring-slate-300 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
+                  placeholder="Enter comments to show on shipment documents..."
+                />
               </div>
             </div>
           </CardContent>

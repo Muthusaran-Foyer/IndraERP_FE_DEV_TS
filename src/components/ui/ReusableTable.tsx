@@ -82,6 +82,7 @@ interface ReusableTableProps<T> {
   totalRecords?: number;
   onChangePage?: (page: number) => void;
   pageSize?: number;
+  pageSizeOptions?: number[];
   onChangePageSize?: (pageSize: number) => void;
   showRowsPerPage?: boolean;
 
@@ -141,6 +142,7 @@ export function ReusableTable<T extends Record<string, any>>({
   totalRecords,
   onChangePage,
   pageSize: propPageSize,
+  pageSizeOptions = [10, 20, 50, 100],
   onChangePageSize,
   showRowsPerPage = false,
   footerRow,
@@ -953,10 +955,35 @@ export function ReusableTable<T extends Record<string, any>>({
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-2 py-1">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 text-xs font-semibold text-slate-555 dark:text-slate-400">
           {showRowsPerPage && (
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">Rows per page:</span>
-              <span className="font-bold text-slate-700 dark:text-slate-200">{pageSize || 10}</span>
-            </div>
+            <label className="flex items-center gap-2">
+              <span className="text-slate-500 dark:text-slate-400 font-medium">
+                Rows per page:
+              </span>
+              <select
+                aria-label="Rows per page"
+                value={pageSize || 10}
+                onChange={(e) => {
+                  const nextSize = Number(e.target.value);
+                  setPageSize(nextSize);
+                  if (onChangePageSize) {
+                    onChangePageSize(nextSize);
+                  } else {
+                    setCurrentPage(1);
+                    onChangePage?.(1);
+                  }
+                }}
+                disabled={loading}
+                className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer disabled:opacity-50"
+              >
+                {Array.from(new Set([...pageSizeOptions, pageSize || 10]))
+                  .sort((a, b) => a - b)
+                  .map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+              </select>
+            </label>
           )}
         </div>
         <div className="flex items-center gap-1">

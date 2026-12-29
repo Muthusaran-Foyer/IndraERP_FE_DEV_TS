@@ -208,6 +208,8 @@ export default function LeadOverviewPage() {
           lastName: item.LeadLastName || '',
           companyName: item.CompanyName || 'N/A',
           leadType: item.LeadType || 'From Web',
+          leadCategory: item.LeadCategory || 'Customer',
+          leadDescription: item.LeadDescription || '',
           leadSource: item.LeadSource || 'Website',
           contactPerson: `${item.LeadFirstName || ''} ${item.LeadLastName || ''}`.trim() || 'No Name',
           email: item.EmailId || '',
@@ -1394,7 +1396,7 @@ export default function LeadOverviewPage() {
         </div>
 
         {/* Center Grid: Metadata Fields */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full lg:w-auto lg:flex-1 max-w-2xl px-2 lg:px-6 py-4 lg:py-0 border-y lg:border-y-0 lg:border-x dark:border-slate-800">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full lg:w-auto lg:flex-1 max-w-3xl px-2 lg:px-6 py-4 lg:py-0 border-y lg:border-y-0 lg:border-x dark:border-slate-800">
           {/* Lead Owner */}
           <div className="space-y-1">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Lead Owner</span>
@@ -1406,6 +1408,23 @@ export default function LeadOverviewPage() {
               </Avatar>
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{lead.assignedTo}</span>
             </div>
+          </div>
+
+          {/* Lead Category */}
+          <div className="space-y-1">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Lead Category</span>
+            <Badge
+              variant="outline"
+              className={`rounded-md font-semibold text-[10px] py-0 px-2 mt-1 uppercase ${
+                lead.leadCategory === 'Supplier'
+                  ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+                  : lead.leadCategory === 'Both'
+                    ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800'
+                    : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800'
+              }`}
+            >
+              {lead.leadCategory || 'Customer'}
+            </Badge>
           </div>
 
           {/* Lead Status */}
@@ -1463,6 +1482,10 @@ export default function LeadOverviewPage() {
                 <div className="bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-2xl p-5 shadow-2xs space-y-4">
                   <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-400 border-b dark:border-slate-800 pb-2">Lead Summary</h3>
                   <div className="space-y-3 text-xs font-semibold">
+                    <div className="flex justify-between items-center py-1">
+                      <span className="text-slate-400">Lead Category</span>
+                      <span className="text-slate-800 dark:text-slate-250 font-bold">{lead.leadCategory || 'Customer'}</span>
+                    </div>
                     <div className="flex justify-between items-center py-1">
                       <span className="text-slate-400">Industry</span>
                       <span className="text-slate-800 dark:text-slate-250 font-bold">{lead.industry || 'N/A'}</span>
@@ -1536,6 +1559,18 @@ export default function LeadOverviewPage() {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Lead Description Card */}
+              <div className="bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-2xl p-5 shadow-2xs space-y-2.5">
+                <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-400 border-b dark:border-slate-800 pb-2">Lead Description</h3>
+                {lead.leadDescription ? (
+                  <p className="text-xs md:text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">
+                    {lead.leadDescription}
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-400 italic">No description provided.</p>
+                )}
               </div>
 
               {/* Row 2: Contact Details & Address Details */}

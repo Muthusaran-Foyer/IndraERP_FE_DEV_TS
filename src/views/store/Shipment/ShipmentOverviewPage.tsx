@@ -194,6 +194,7 @@ export default function StoreShipmentOverviewPage() {
     deliveryFrom: rawShipment.d_delivery_from || storeLocationName,
     deliveryTo: rawShipment.d_delivery_to || rawShipment.deliveryTo || '-',
     remarks: rawShipment.d_remarks || rawShipment.remarks || '-',
+    comments: rawShipment.comments || '',
     status: resolveApprovalStatus(rawShipment) || 'Auto Approved',
     items: shipmentItems,
   };
@@ -492,6 +493,15 @@ export default function StoreShipmentOverviewPage() {
                               <p className="text-slate-400 font-semibold">Remarks & Instructions</p>
                               <p className="text-slate-700 dark:text-slate-300 italic bg-white dark:bg-slate-950 p-2.5 rounded border border-slate-200 dark:border-slate-800 mt-1">
                                 {shipment.remarks}
+                              </p>
+                            </div>
+                          )}
+
+                          {String(shipment.comments || '').trim() && (
+                            <div>
+                              <p className="text-slate-400 font-semibold">Comments</p>
+                              <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap bg-white dark:bg-slate-950 p-2.5 rounded border border-slate-200 dark:border-slate-800 mt-1">
+                                {String(shipment.comments).trim()}
                               </p>
                             </div>
                           )}

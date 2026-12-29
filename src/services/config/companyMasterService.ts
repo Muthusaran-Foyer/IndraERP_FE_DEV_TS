@@ -1,21 +1,26 @@
 import { apiClient } from '@/lib/api-client';
 
 export const companyMasterService = {
-  getCompanies: async (page: number, searchQuery: string) => {
+  getCompanies: async (page: number, searchQuery: string, custSupp?: string, pageSize: number = 10) => {
     try {
+      const hasTypeFilter = custSupp !== undefined && custSupp !== null && custSupp !== '' && custSupp !== 'All';
       let data;
       if (searchQuery.trim() !== '') {
+        const params: Record<string, any> = { page, page_size: pageSize, search: searchQuery };
+        if (hasTypeFilter) params.cust_supp = custSupp;
         data = await apiClient.get<any>('/api/configapp/tblmastercompanydetails/search/', {
-          params: { page, search: searchQuery },
+          params,
         });
       } else {
+        const params: Record<string, any> = { page, page_size: pageSize };
+        if (hasTypeFilter) params.cust_supp = custSupp;
         data = await apiClient.get<any>('/api/configapp/tblmastercompanydetails/additional/', {
-          params: { page },
+          params,
         });
       }
 
       let results = data?.results || data || [];
-      const count = data?.count || results.length || 0;
+      const count = data?.count ?? (Array.isArray(results) ? results.length : 0);
 
       return {
         results,

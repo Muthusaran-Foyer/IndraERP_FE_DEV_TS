@@ -91,6 +91,7 @@ export default function LeadsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
 
   // Pagination state (matching Contacts)
@@ -138,7 +139,7 @@ export default function LeadsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [debouncedSearch, statusFilter]);
+  }, [debouncedSearch, statusFilter, categoryFilter]);
 
   const fetchPipelineData = useCallback(async () => {
     try {
@@ -162,14 +163,15 @@ export default function LeadsPage() {
     return item ? item.Count : 0;
   }, [pipelineData]);
 
-  const fetchBackendLeads = useCallback(async (search?: string) => {
+  const fetchBackendLeads = useCallback(async (search?: string, category?: string) => {
     setLoading(true);
     try {
+      const activeCategory = category !== undefined ? category : categoryFilter;
       let response;
       if (search && search.trim() !== '') {
-        response = await leadService.searchLeads(search.trim());
+        response = await leadService.searchLeads(search.trim(), activeCategory);
       } else {
-        response = await leadService.getLeads();
+        response = await leadService.getLeads(activeCategory);
       }
       const payloadData = response?.data || response;
       const results = payloadData?.results || (Array.isArray(payloadData) ? payloadData : []);
@@ -180,6 +182,8 @@ export default function LeadsPage() {
           leadName: `${item.LeadFirstName || ''} ${item.LeadLastName || ''}`.trim() || 'No Name',
           companyName: item.CompanyName || 'N/A',
           leadType: item.LeadType || 'From Web',
+          leadCategory: item.LeadCategory || 'Customer',
+          leadDescription: item.LeadDescription || '',
           leadSource: item.LeadSource || 'Website',
           contactPerson: `${item.LeadFirstName || ''} ${item.LeadLastName || ''}`.trim() || 'No Name',
           email: item.EmailId || '',
@@ -201,11 +205,11 @@ export default function LeadsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [categoryFilter]);
 
   useEffect(() => {
-    fetchBackendLeads(debouncedSearch);
-  }, [debouncedSearch, fetchBackendLeads]);
+    fetchBackendLeads(debouncedSearch, categoryFilter);
+  }, [debouncedSearch, categoryFilter, fetchBackendLeads]);
 
   useEffect(() => {
     fetchPipelineData();
@@ -220,6 +224,9 @@ export default function LeadsPage() {
         cleanedPayload[key] = val;
       }
     });
+    if (categoryFilter && categoryFilter !== 'All') {
+      cleanedPayload['LeadCategory'] = categoryFilter;
+    }
     setFilterParams(prev => ({ ...prev, ...appliedFilters }));
 
     try {
@@ -233,6 +240,8 @@ export default function LeadsPage() {
           leadName: `${item.LeadFirstName || ''} ${item.LeadLastName || ''}`.trim() || 'No Name',
           companyName: item.CompanyName || 'N/A',
           leadType: item.LeadType || 'From Web',
+          leadCategory: item.LeadCategory || 'Customer',
+          leadDescription: item.LeadDescription || '',
           leadSource: item.LeadSource || 'Website',
           contactPerson: `${item.LeadFirstName || ''} ${item.LeadLastName || ''}`.trim() || 'No Name',
           email: item.EmailId || '',
@@ -272,7 +281,8 @@ export default function LeadsPage() {
       from: '',
       to: ''
     });
-    fetchBackendLeads(searchQuery);
+    setCategoryFilter('All');
+    fetchBackendLeads(searchQuery, 'All');
   };
 
   const handleDeleteLead = (id: string) => {
@@ -306,9 +316,12 @@ export default function LeadsPage() {
             exportPayload[key] = val;
           }
         });
-        // Also pass current status filter if set
+        // Also pass current status & category filters if set
         if (statusFilter && statusFilter !== 'All') {
           exportPayload['Lead_Status'] = statusFilter;
+        }
+        if (categoryFilter && categoryFilter !== 'All') {
+          exportPayload['LeadCategory'] = categoryFilter;
         }
       }
       await leadService.exportLeads(Object.keys(exportPayload).length > 0 ? exportPayload : undefined);
@@ -467,6 +480,26 @@ export default function LeadsPage() {
           )}
         </div>
       )
+    },
+    {
+      key: 'leadCategory',
+      header: 'Category',
+      sortable: true,
+      width: 110,
+      render: (lead: Lead) => {
+        const cat = lead.leadCategory || 'Customer';
+        const styleClass =
+          cat === 'Supplier'
+            ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+            : cat === 'Both'
+              ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800'
+              : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800';
+        return (
+          <span className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${styleClass}`}>
+            {cat}
+          </span>
+        );
+      }
     },
     {
       key: 'status',
@@ -808,7 +841,20 @@ export default function LeadsPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Lead Category Filter Dropdown (API-backed) */}
+            <Select value={categoryFilter} onValueChange={(val) => { if (val) setCategoryFilter(val); }}>
+              <SelectTrigger className="w-[135px] h-8 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-xs rounded-xl font-medium">
+                <SelectValue placeholder="All Categories" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Categories</SelectItem>
+                <SelectItem value="Customer">Customer</SelectItem>
+                <SelectItem value="Supplier">Supplier</SelectItem>
+                <SelectItem value="Both">Both</SelectItem>
+              </SelectContent>
+            </Select>
+
             {/* Status Filter Dropdown */}
             <Select value={statusFilter} onValueChange={(val) => { if (val) setStatusFilter(val); }}>
               <SelectTrigger className="w-[140px] h-8 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-xs rounded-xl font-medium">
@@ -942,9 +988,20 @@ export default function LeadsPage() {
                       <div className="text-xs font-bold text-slate-900 dark:text-white">
                         {lead.leadName}
                       </div>
-                      <span className="inline-block text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
-                        {lead.status}
-                      </span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="inline-block text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                          {lead.status}
+                        </span>
+                        <span className={`inline-block text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded border ${
+                          lead.leadCategory === 'Supplier'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+                            : lead.leadCategory === 'Both'
+                              ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800'
+                              : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800'
+                        }`}>
+                          {lead.leadCategory || 'Customer'}
+                        </span>
+                      </div>
                     </div>
                   </div>
 

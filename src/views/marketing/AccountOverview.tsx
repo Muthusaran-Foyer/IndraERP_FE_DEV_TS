@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import AccountAttachmentsPanel from './AccountAttachmentsPanel';
+import { AccountContactsPanel, AccountBanksPanel, AccountBankDetailsCards, AccountContactsCollapsibleSection } from '@/components/common/AccountContactsBanksPanel';
 import { useNavigate, NavLink, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import {
@@ -121,7 +122,7 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
   const { primaryColor } = useStore();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [detailTab, setDetailTab] = React.useState<'order' | 'shipments' | 'invoice' | 'analytics' | 'attachments'>('order');
+  const [detailTab, setDetailTab] = React.useState<'order' | 'shipments' | 'invoice' | 'analytics' | 'contacts' | 'bank' | 'attachments'>('order');
   const [selectedKpiCurrency, setSelectedKpiCurrency] = React.useState<string>('ALL');
   const [viewAllType, setViewAllType] = React.useState<'orders' | 'shipments' | 'invoices' | null>(null);
   const [viewAllPage, setViewAllPage] = React.useState<number>(1);
@@ -409,8 +410,8 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
             <div className="space-y-2.5 sm:space-y-4">
               <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">Customer Code</span><span className="font-medium break-all">: {details?.customer_code || account?.com_code || 'N/A'}</span></div>
               <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">Customer Type</span><span className="font-medium break-words">: {details?.customer_type || account?.com_type || 'Trading'}</span></div>
-              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">GST No</span><span className="font-medium break-all">: {details?.gst_no || account?.com_ustid || 'N/A'}</span></div>
-              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">PAN No</span><span className="font-medium break-all">: {details?.pan_no || account?.tax_no || 'N/A'}</span></div>
+              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">UST ID</span><span className="font-medium break-all">: {details?.gst_no || account?.com_ustid || 'N/A'}</span></div>
+              <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">TAX NO.</span><span className="font-medium break-all">: {details?.pan_no || account?.tax_no || 'N/A'}</span></div>
             </div>
             <div className="space-y-2.5 sm:space-y-4">
               <div className="grid grid-cols-[105px_1fr] gap-2"><span className="text-slate-500">Primary Contact</span><span className="font-medium break-words">: {details?.primary_contact || 'N/A'}</span></div>
@@ -421,7 +422,16 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
           </div>
 
         </div>
+        <AccountBankDetailsCards
+          className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800"
+          banks={details?.banks || []}
+        />
       </div>
+
+      <AccountContactsCollapsibleSection
+        contacts={details?.contacts || []}
+        defaultOpen={true}
+      />
 
       {/* KPI Period & Currency Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -599,8 +609,19 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
       {/* Detail Tabs Selector */}
       <div className="border-b border-slate-200 dark:border-slate-800 pb-px mt-4 mb-2 overflow-x-auto">
         <div className="flex gap-4 sm:gap-6 whitespace-nowrap min-w-max">
-          {(['order', 'shipments', 'invoice', 'analytics', 'attachments'] as const).map((tab) => {
-            const label = tab === 'order' ? 'Order' : (tab === 'attachments' ? 'Attachments' : tab.charAt(0).toUpperCase() + tab.slice(1));
+          {(['order', 'shipments', 'invoice', 'analytics', 'contacts', 'bank', 'attachments'] as const).map((tab) => {
+            const contactsCount = Array.isArray(details?.contacts) ? details.contacts.length : 0;
+            const banksCount = Array.isArray(details?.banks) ? details.banks.length : 0;
+            const label =
+              tab === 'order'
+                ? 'Order'
+                : tab === 'contacts'
+                  ? `Contacts (${contactsCount})`
+                  : tab === 'bank'
+                    ? `Bank Details (${banksCount})`
+                    : tab === 'attachments'
+                      ? 'Attachments'
+                      : tab.charAt(0).toUpperCase() + tab.slice(1);
             const isActive = detailTab === tab;
             return (
               <button
@@ -1006,6 +1027,14 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
           </div>
         )}
 
+        {detailTab === 'contacts' && (
+          <AccountContactsPanel contacts={details?.contacts || []} />
+        )}
+
+        {detailTab === 'bank' && (
+          <AccountBanksPanel banks={details?.banks || []} />
+        )}
+
         {detailTab === 'attachments' && (
           <AccountAttachmentsPanel accountId={details?.id || account?.id} />
         )}
@@ -1238,7 +1267,7 @@ function CustomerOverviewContent({ account, hideHeader, overviewDetails, overvie
 function SupplierOverviewContent({ account, hideHeader, overviewDetails, overviewFinancials, overviewInteractions }: { account: any, hideHeader?: boolean, overviewDetails?: any, overviewFinancials?: any, overviewInteractions?: any }) {
   const { primaryColor } = useStore();
   const navigate = useNavigate();
-  const [detailTab, setDetailTab] = React.useState<'order' | 'shipments' | 'invoice' | 'analytics' | 'attachments'>('order');
+  const [detailTab, setDetailTab] = React.useState<'order' | 'shipments' | 'invoice' | 'analytics' | 'contacts' | 'bank' | 'attachments'>('order');
 
   const details = overviewDetails?.data || overviewDetails;
   const financials = overviewFinancials?.data?.kpi_cards ? overviewFinancials.data : overviewFinancials?.data || overviewFinancials;
@@ -1406,8 +1435,8 @@ const StatusBadge = ({ status }: { status: string }) => {
             <div className="space-y-4">
               <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Supplier Code</span><span className="font-medium">: {details?.customer_code || account?.com_code || 'N/A'}</span></div>
               <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Supplier Type</span><span className="font-medium">: {details?.customer_type || account?.com_type || 'Fabric Supplier'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">GST No</span><span className="font-medium">: {details?.gst_no || account?.com_ustid || 'N/A'}</span></div>
-              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">PAN No</span><span className="font-medium">: {details?.pan_no || account?.tax_no || 'N/A'}</span></div>
+              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">UST ID</span><span className="font-medium">: {details?.gst_no || account?.com_ustid || 'N/A'}</span></div>
+              <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">TAX NO.</span><span className="font-medium">: {details?.pan_no || account?.tax_no || 'N/A'}</span></div>
             </div>
             <div className="space-y-4">
               <div className="grid grid-cols-[100px_1fr] gap-2"><span className="text-slate-500">Primary Contact</span><span className="font-medium">: {details?.primary_contact || 'N/A'}</span></div>
@@ -1417,7 +1446,16 @@ const StatusBadge = ({ status }: { status: string }) => {
             </div>
           </div>
         </div>
+        <AccountBankDetailsCards
+          className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800"
+          banks={details?.banks || []}
+        />
       </div>
+
+      <AccountContactsCollapsibleSection
+        contacts={details?.contacts || []}
+        defaultOpen={true}
+      />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white border p-3 rounded-xl shadow-sm flex flex-col gap-1.5 justify-center relative overflow-hidden h-25">
@@ -1471,10 +1509,21 @@ const StatusBadge = ({ status }: { status: string }) => {
         </div>
       </div>
 
-      <div className="border-b border-slate-200 dark:border-slate-800 pb-px mt-4 mb-2">
-        <div className="flex gap-6">
-          {(['order', 'shipments', 'invoice', 'analytics', 'attachments'] as const).map((tab) => {
-            const label = tab === 'order' ? 'Order' : (tab === 'attachments' ? 'Attachments' : tab.charAt(0).toUpperCase() + tab.slice(1));
+      <div className="border-b border-slate-200 dark:border-slate-800 pb-px mt-4 mb-2 overflow-x-auto">
+        <div className="flex gap-4 sm:gap-6 whitespace-nowrap min-w-max">
+          {(['order', 'shipments', 'invoice', 'analytics', 'contacts', 'bank', 'attachments'] as const).map((tab) => {
+            const contactsCount = Array.isArray(details?.contacts) ? details.contacts.length : 0;
+            const banksCount = Array.isArray(details?.banks) ? details.banks.length : 0;
+            const label =
+              tab === 'order'
+                ? 'Order'
+                : tab === 'contacts'
+                  ? `Contacts (${contactsCount})`
+                  : tab === 'bank'
+                    ? `Bank Details (${banksCount})`
+                    : tab === 'attachments'
+                      ? 'Attachments'
+                      : tab.charAt(0).toUpperCase() + tab.slice(1);
             const isActive = detailTab === tab;
             return (
               <button
@@ -1781,6 +1830,14 @@ const StatusBadge = ({ status }: { status: string }) => {
               </div>
             </div>
           </div>
+        )}
+
+        {detailTab === 'contacts' && (
+          <AccountContactsPanel contacts={details?.contacts || []} />
+        )}
+
+        {detailTab === 'bank' && (
+          <AccountBanksPanel banks={details?.banks || []} />
         )}
 
         {detailTab === 'attachments' && (

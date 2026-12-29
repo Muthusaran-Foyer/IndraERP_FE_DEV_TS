@@ -108,6 +108,7 @@ const shipmentSchema = z.object({
   deliveryTo: z.string().optional(),
   motherVessel: z.string().optional(),
   remarks: z.string().optional(),
+  comments: z.string().optional(),
   items: z.array(z.object({
     id: z.number().optional(),
     orderDetailId: z.number().optional(),
@@ -1435,6 +1436,7 @@ useEffect(() => {
       setValue('deliveryFrom', rawSh.d_delivery_from || rawSh.deliveryFrom || '');
       setValue('deliveryTo', rawSh.d_delivery_to || rawSh.deliveryTo || '');
       setValue('remarks', rawSh.d_remarks || rawSh.remarks || '');
+      setValue('comments', rawSh.comments || '');
 
       const vesselName = rawSh.d_mother_vessel || rawSh.s_mother_vessel || (typeof rawSh.s_mother_vessel_id === 'object' ? rawSh.s_mother_vessel_id?.forwarder_name : '') || (typeof rawSh.forwarder === 'object' ? rawSh.forwarder?.forwarder_name : '') || '';
       const vesselId = rawSh.s_mother_vessel_id?.id || rawSh.s_mother_vessel_id || rawSh.forwarder?.id || rawSh.forwarder || null;
@@ -1668,6 +1670,7 @@ const onSubmit = async (data: FormValues) => {
         d_delivery_from: data.deliveryFrom || initial.d_delivery_from || '',
         d_delivery_to: data.deliveryTo || initial.d_delivery_to || '',
         d_remarks: data.remarks || initial.d_remarks || '',
+        comments: data.comments ?? initial.comments ?? '',
         approvalflow: initial.approvalflow ?? false,
         approvalstatus: 'PENDING',
         d_status: initial.d_status ?? 1,
@@ -1724,6 +1727,7 @@ const onSubmit = async (data: FormValues) => {
       d_delivery_from: data.deliveryFrom || '',
       d_delivery_to: data.deliveryTo || '',
       d_remarks: data.remarks || '',
+      comments: data.comments || '',
       approvalflow: false,
       approvalstatus: 'PENDING',
       d_status: 1,
@@ -2039,6 +2043,16 @@ return (
                 {...register('remarks')}
                 className="h-9 bg-white border-slate-200 text-xs font-medium"
                 placeholder="Enter remarks or dispatch instructions"
+              />
+            </div>
+
+            <div className="space-y-1.5 text-left lg:col-span-3">
+              <Label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Comments</Label>
+              <textarea
+                {...register('comments')}
+                rows={2}
+                className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium shadow-none focus:outline-none focus:ring-2 focus:ring-slate-300 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
+                placeholder="Enter comments to show on shipment documents..."
               />
             </div>
           </div>

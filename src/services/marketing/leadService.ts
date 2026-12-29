@@ -17,6 +17,7 @@ export interface LeadPayload {
   Lead_Status: string;
   Lead_Stage?: string;
   LeadSource: string;
+  LeadCategory?: string;
   LeadNoOfEmployees?: number;
   LeadCompanyTurnOver?: number;
   Currency?: string;
@@ -49,6 +50,7 @@ export interface LeadFilterPayload {
   LeadSource?: string;
   Lead_Industry?: string;
   Lead_Status?: string;
+  LeadCategory?: string;
   Created_Date?: string;
   from?: string;
   to?: string;
@@ -65,9 +67,12 @@ export const leadService = {
     inFlightPipelinePromise = null;
   },
 
-  getLeads: async (): Promise<any> => {
+  getLeads: async (leadCategory?: string): Promise<any> => {
     try {
-      const response = await apiClient.get<any>('/api/UserQualifiedLeadsList/');
+      const params = leadCategory && leadCategory !== 'All'
+        ? `?LeadCategory=${encodeURIComponent(leadCategory)}`
+        : '';
+      const response = await apiClient.get<any>(`/api/UserQualifiedLeadsList/${params}`);
       return response;
     } catch (error) {
       console.error("Failed to fetch leads", error);
@@ -75,9 +80,12 @@ export const leadService = {
     }
   },
 
-  searchLeads: async (query: string): Promise<any> => {
+  searchLeads: async (query: string, leadCategory?: string): Promise<any> => {
     try {
-      const response = await apiClient.get<any>(`/api/UserQualifiedLeadsSearch/?search=${encodeURIComponent(query)}`);
+      const categoryParam = leadCategory && leadCategory !== 'All'
+        ? `&LeadCategory=${encodeURIComponent(leadCategory)}`
+        : '';
+      const response = await apiClient.get<any>(`/api/UserQualifiedLeadsSearch/?search=${encodeURIComponent(query)}${categoryParam}`);
       return response;
     } catch (error) {
       console.error("Failed to search leads", error);

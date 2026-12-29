@@ -16,8 +16,10 @@ import {
   Clock,
   Users,
   TrendingUp,
-  Printer
+  Printer,
+  Mail
 } from 'lucide-react';
+import { DocumentEmailModal } from '@/components/common/DocumentEmailModal';
 import { format } from 'date-fns';
 import { SupplierPOFilterPopover, SupplierPOFilters } from './SupplierPOFilterPopover';
 import { AdvancedFilterPopover } from '@/components/agency/AdvancedFilterPopover';
@@ -101,6 +103,7 @@ export default function TradingSupplierPOPage() {
   const [poToDelete, setPoToDelete] = useState<string | null>(null);
 
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [emailPo, setEmailPo] = useState<any | null>(null);
   const [poToCancel, setPoToCancel] = useState<any>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
@@ -653,7 +656,10 @@ export default function TradingSupplierPOPage() {
   ], [navigate, primaryColor]);
 
   const actions = (po: any) => {
-    const { isApprovalFlow, isApproved, isPending, isCancelled, isRejected, isEditAllowed, canCancel } = getTradingApprovalFlowState(po._rawItem || po);
+    const rawPo = po._rawItem || po;
+    const isFullyShipped = Boolean(rawPo?.is_fully_shipped);
+    const { isApprovalFlow, isApproved, isPending, isCancelled, isRejected, isEditAllowed, canCancel } = getTradingApprovalFlowState(rawPo);
+    const canEdit = isEditAllowed && !isFullyShipped;
 
     return (
       <div className="flex justify-end">
@@ -672,17 +678,19 @@ export default function TradingSupplierPOPage() {
               </DropdownMenuItem>
 
               <DropdownMenuItem
-                disabled={!isEditAllowed}
+                disabled={!canEdit}
                 className={cn(
                   "gap-2 font-medium",
-                  !isEditAllowed
+                  !canEdit
                     ? "opacity-50 text-slate-400 dark:text-slate-500 cursor-not-allowed select-none"
                     : "cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
                 )}
                 onClick={(e) => {
-                  if (!isEditAllowed) {
+                  if (!canEdit) {
                     e.preventDefault();
-                    if (isPending) {
+                    if (isFullyShipped) {
+                      toast.error("All items in this Purchase Order are fully shipped. Further modifications are restricted.");
+                    } else if (isPending) {
                       toast.error("Editing is restricted while PO is pending approval. Please cancel the PO to make edits.");
                     } else if (isApproved) {
                       toast.error("PO is approved. Editing is disabled.");
@@ -694,14 +702,16 @@ export default function TradingSupplierPOPage() {
                   navigate(`/trading/supplier-po/edit/${po.id}`);
                 }}
                 title={
-                  !isEditAllowed
-                    ? isPending
-                      ? "PO is pending approval. Cancel the PO to make edits."
-                      : "PO is approved. Editing is disabled."
+                  !canEdit
+                    ? isFullyShipped
+                      ? "All items are fully shipped. Modifications are restricted."
+                      : isPending
+                        ? "PO is pending approval. Cancel the PO to make edits."
+                        : "PO is approved. Editing is disabled."
                     : "Edit details"
                 }
               >
-                <Edit className="h-4 w-4 text-emerald-600" /> Edit details
+                <Edit className={cn("h-4 w-4", !canEdit ? "text-slate-400" : "text-emerald-600")} /> Edit details
               </DropdownMenuItem>
 
               {canCancel && (
@@ -736,6 +746,12 @@ export default function TradingSupplierPOPage() {
                     onClick={() => navigate(`/trading/supplier-po/print/${po.id}`)}
                   >
                     <Printer className="h-4 w-4 text-amber-600" /> Print PO
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="gap-2 cursor-pointer dark:text-slate-300 dark:hover:bg-slate-700"
+                    onClick={() => setEmailPo(po)}
+                  >
+                    <Mail className="h-4 w-4 text-blue-600" /> Send Email
                   </DropdownMenuItem>
                 </>
               )}
@@ -1049,6 +1065,33 @@ export default function TradingSupplierPOPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <DocumentEmailModal
+        isOpen={!!emailPo}
+        onClose={() => setEmailPo(null)}
+        docType="Supplier PO"
+        moduleLabel="Trading"
+        docCode={emailPo?.po_code || emailPo?.poCode || (emailPo?.id ? `PPO-${emailPo.id}` : '')}
+        partyLabel="Supplier"
+        partyName={(() => {
+          const s = emailPo?.po_sup_id || emailPo?.po_supplierkey || emailPo?.supplier;
+          return typeof s === 'object' ? (s?.com_name || s?.com_displayname || '') : (emailPo?.supplierName || '');
+        })()}
+        companyId={(() => {
+          const s = emailPo?.po_sup_id || emailPo?.po_supplierkey || emailPo?.supplier;
+          return typeof s === 'object' ? s?.id : s;
+        })()}
+        defaultToEmails={(() => {
+          const s = emailPo?.po_sup_id || emailPo?.po_supplierkey || emailPo?.supplier;
+          return typeof s === 'object' && s?.com_email ? [s.com_email] : [];
+        })()}
+        summaryRows={emailPo ? [
+          { label: 'PO No', value: emailPo.po_code || emailPo.poCode || '-' },
+          { label: 'Supplier SC No', value: emailPo.po_sup_scno || emailPo.po_sc_no || '-' },
+          { label: 'PO Date', value: emailPo.po_date ? String(emailPo.po_date).slice(0, 10) : '-' },
+        ] : []}
+        primaryColor={primaryColor}
+      />
     </motion.div>
   );
 }

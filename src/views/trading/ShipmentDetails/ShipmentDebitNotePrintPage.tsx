@@ -1061,6 +1061,11 @@ export default function ShipmentDebitNotePrintPage() {
 
                 {/* TERMS & REMARKS SECTION */}
                 <section className="mt-4 mb-4 text-[10.5px] leading-[15px] font-normal text-black space-y-2">
+                  {String(data?.comments || '').trim() && (
+                    <div className="my-[6px] p-2 border border-black/30 bg-slate-50/40 whitespace-pre-line">
+                      <b className="font-bold">{language === 'de' ? 'Kommentare' : 'Comments'}:</b> {String(data.comments).trim()}
+                    </div>
+                  )}
                   <p className="my-[4px] whitespace-pre-line">
                     {t.terms1}
                   </p>

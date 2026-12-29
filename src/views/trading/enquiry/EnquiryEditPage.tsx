@@ -65,7 +65,9 @@ const enquirySchema = z.object({
     message: "Enquiry date is required",
   }),
   items: z.array(z.object({
-    articleNo: z.string({ message: 'Product / Article is required' }).trim().min(1, 'Product / Article is required'),
+    productType: z.enum(['regular', 'non_product']).default('regular'),
+    articleNo: z.string().optional().default(''),
+    productName: z.string().optional().default(''),
     uom: z.string().optional(),
     package: z.string().optional(),
     description: z.string().optional(),
@@ -80,6 +82,22 @@ const enquirySchema = z.object({
     ) as unknown as z.ZodType<number>,
     id: z.number().optional(),
     ed_pid: z.number().optional(),
+  }).superRefine((item, ctx) => {
+    if (item.productType === 'non_product') {
+      if (!item.productName || !item.productName.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Product name is required',
+          path: ['productName'],
+        });
+      }
+    } else if (!item.articleNo || !item.articleNo.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Product / Article is required',
+        path: ['articleNo'],
+      });
+    }
   }), { message: 'At least one item is required' }).min(1, 'At least one item is required'),
 });
 
@@ -232,10 +250,16 @@ export default function TradingEnquiryEditPage() {
                   ? String(article.p_packing_quantity)
                   : (prodObj?.p_packing_type?.name || article?.p_packing_type?.name || prodObj?.p_packing_quantity_uom || ''));
 
+            const productTypeVal: 'regular' | 'non_product' =
+              item.ed_product_type === 'non_product' || (!productId && item.ed_product_name)
+                ? 'non_product'
+                : 'regular';
             return {
-              articleNo: productId || '',
-              uom: uomVal,
-              package: pkgVal,
+              productType: productTypeVal,
+              articleNo: productTypeVal === 'regular' ? (productId || '') : '',
+              productName: productTypeVal === 'non_product' ? (item.ed_product_name || '') : '',
+              uom: item.ed_uom || uomVal,
+              package: item.ed_package || pkgVal,
               description: item.ed_description || prodObj?.p_description || article?.p_description || '',
               quantity: item.ed_quantity ? parseFloat(item.ed_quantity) : 1,
               id: item.id,
@@ -300,7 +324,11 @@ export default function TradingEnquiryEditPage() {
         payload.e_contact_id = newContact;
         payload.e_sales_person = newSales;
         payload.TblEnquiryheaderindetailsTrading = data.items.map(item => ({
-          ed_product_id: parseInt(item.articleNo, 10),
+          ed_product_type: item.productType || 'regular',
+          ed_product_id: item.productType === 'non_product' ? null : parseInt(item.articleNo || '0', 10),
+          ed_product_name: item.productType === 'non_product' ? (item.productName || '').trim() : '',
+          ed_uom: item.uom || '',
+          ed_package: item.package || '',
           ed_quantity: item.quantity.toString(),
           ed_description: item.description || "",
           ed_pid: item.ed_pid || parseInt(id!, 10),
@@ -314,12 +342,16 @@ export default function TradingEnquiryEditPage() {
         if (newSales !== initial.salesPerson) payload.e_sales_person = newSales;
 
         // Check if items changed
-        const itemsChanged = JSON.stringify(data.items.map(i => ({ p: i.articleNo, q: i.quantity, d: i.description }))) !==
-          JSON.stringify((initial.items || []).map((i: any) => ({ p: i.articleNo, q: i.quantity, d: i.description })));
+        const itemsChanged = JSON.stringify(data.items.map(i => ({ t: i.productType, p: i.articleNo, n: i.productName, u: i.uom, pk: i.package, q: i.quantity, d: i.description }))) !==
+          JSON.stringify((initial.items || []).map((i: any) => ({ t: i.productType, p: i.articleNo, n: i.productName, u: i.uom, pk: i.package, q: i.quantity, d: i.description })));
 
         if (itemsChanged) {
           payload.TblEnquiryheaderindetailsTrading = data.items.map(item => ({
-            ed_product_id: parseInt(item.articleNo, 10),
+            ed_product_type: item.productType || 'regular',
+            ed_product_id: item.productType === 'non_product' ? null : parseInt(item.articleNo || '0', 10),
+            ed_product_name: item.productType === 'non_product' ? (item.productName || '').trim() : '',
+            ed_uom: item.uom || '',
+            ed_package: item.package || '',
             ed_quantity: item.quantity.toString(),
             ed_description: item.description || "",
             ed_pid: item.ed_pid || parseInt(id!, 10),
@@ -515,7 +547,7 @@ export default function TradingEnquiryEditPage() {
               variant="outline"
               size="sm"
               className="gap-1.5 h-8 text-white hover:text-white px-3 shadow-sm text-xs"
-              onClick={() => append({ articleNo: '', uom: '', package: '', description: '', quantity: '' as any })}
+              onClick={() => append({ productType: 'regular', articleNo: '', productName: '', uom: '', package: '', description: '', quantity: '' as any })}
               style={{ backgroundColor: 'var(--primary)', borderColor: 'var(--primary)' }}
             >
               <Plus className="h-3.5 w-3.5" /> Add Item
@@ -553,33 +585,69 @@ export default function TradingEnquiryEditPage() {
                     </Button>
                   </div>
 
+                  {/* Product Type */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                      Product Type
+                    </label>
+                    <select
+                      value={watch(`items.${index}.productType`) || 'regular'}
+                      onChange={(e) => {
+                        const nextType = e.target.value as 'regular' | 'non_product';
+                        setValue(`items.${index}.productType` as any, nextType, { shouldValidate: true });
+                        setValue(`items.${index}.articleNo` as any, '', { shouldValidate: false });
+                        setValue(`items.${index}.productName` as any, '', { shouldValidate: false });
+                        setValue(`items.${index}.uom` as any, '');
+                        setValue(`items.${index}.package` as any, '');
+                        setValue(`items.${index}.description` as any, '');
+                      }}
+                      className="h-9 w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-sm text-slate-800 dark:text-slate-200"
+                    >
+                      <option value="regular">Regular Product</option>
+                      <option value="non_product">Non-Product</option>
+                    </select>
+                  </div>
+
                   {/* Product */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
                       Product / Article <span className="text-red-500">*</span>
                     </label>
-                    <CustomSearchSelect
-                      options={products}
-                      value={watch(`items.${index}.articleNo`)}
-                      onChange={(val) => {
-                        const article = fullProducts.find(a => String(a.id) === val);
-                        if (article) {
-                          const pkgVal =
-                            article.p_packing_quantity !== undefined && article.p_packing_quantity !== null
-                              ? String(article.p_packing_quantity)
-                              : article.p_packing_type?.name
-                              || (typeof article.p_packing_type === 'string' ? article.p_packing_type : '')
-                              || article.p_packing_quantity_uom
-                              || '';
-                          setValue(`items.${index}.articleNo` as any, String(article.id));
-                          setValue(`items.${index}.uom` as any, article.p_uom?.uom_name || article.p_uom?.name || article.p_packing_quantity_uom || '');
-                          setValue(`items.${index}.package` as any, pkgVal);
-                          setValue(`items.${index}.description` as any, article.p_description || '');
-                        }
-                      }}
-                      placeholder="Select Product"
-                    />
-                    {errors.items?.[index]?.articleNo && <p className="text-[11px] text-red-500 mt-1">{errors.items[index]?.articleNo?.message}</p>}
+                    {(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? (
+                      <>
+                        <Input
+                          {...register(`items.${index}.productName`)}
+                          className="h-9 bg-white border-slate-200 text-sm shadow-none"
+                          placeholder="Type product / article name..."
+                        />
+                        {errors.items?.[index]?.productName && <p className="text-[11px] text-red-500 mt-1">{errors.items[index]?.productName?.message}</p>}
+                      </>
+                    ) : (
+                      <>
+                        <CustomSearchSelect
+                          options={products}
+                          value={watch(`items.${index}.articleNo`)}
+                          onChange={(val) => {
+                            const article = fullProducts.find(a => String(a.id) === val);
+                            if (article) {
+                              const pkgVal =
+                                article.p_packing_quantity !== undefined && article.p_packing_quantity !== null
+                                  ? String(article.p_packing_quantity)
+                                  : article.p_packing_type?.name
+                                  || (typeof article.p_packing_type === 'string' ? article.p_packing_type : '')
+                                  || article.p_packing_quantity_uom
+                                  || '';
+                              setValue(`items.${index}.articleNo` as any, String(article.id));
+                              setValue(`items.${index}.uom` as any, article.p_uom?.uom_name || article.p_uom?.name || article.p_packing_quantity_uom || '');
+                              setValue(`items.${index}.package` as any, pkgVal);
+                              setValue(`items.${index}.description` as any, article.p_description || '');
+                            }
+                          }}
+                          placeholder="Select Product"
+                        />
+                        {errors.items?.[index]?.articleNo && <p className="text-[11px] text-red-500 mt-1">{errors.items[index]?.articleNo?.message}</p>}
+                      </>
+                    )}
                   </div>
 
                   {/* UOM & Package */}
@@ -588,9 +656,14 @@ export default function TradingEnquiryEditPage() {
                       <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400">UOM</label>
                       <Input
                         {...register(`items.${index}.uom`)}
-                        className="h-9 bg-slate-50/80 border-slate-200 text-slate-600 text-center text-sm shadow-none"
-                        placeholder="UOM"
-                        readOnly
+                        className={cn(
+                          "h-9 border-slate-200 text-center text-sm shadow-none",
+                          (watch(`items.${index}.productType`) || 'regular') === 'non_product'
+                            ? "bg-white text-slate-800"
+                            : "bg-slate-50/80 text-slate-600"
+                        )}
+                        placeholder={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? "Enter UOM" : "UOM"}
+                        readOnly={(watch(`items.${index}.productType`) || 'regular') !== 'non_product'}
                       />
                     </div>
                     <div className="space-y-1">
@@ -644,7 +717,8 @@ export default function TradingEnquiryEditPage() {
                 <TableHeader>
                   <TableRow className="bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 border-b-slate-200">
                     <TableHead className="w-16 px-4 py-3 text-xs font-semibold text-slate-600 text-center border-r border-slate-200">Sl.</TableHead>
-                    <TableHead className="w-[300px] px-4 py-3 text-xs font-semibold text-slate-600">Product / Article <span className="text-red-500">*</span></TableHead>
+                    <TableHead className="w-40 px-4 py-3 text-xs font-semibold text-slate-600">Product Type</TableHead>
+                    <TableHead className="w-[260px] px-4 py-3 text-xs font-semibold text-slate-600">Product / Article <span className="text-red-500">*</span></TableHead>
                     <TableHead className="w-32 px-4 py-3 text-xs font-semibold text-slate-600 text-center">UOM</TableHead>
                     <TableHead className="w-32 px-4 py-3 text-xs font-semibold text-slate-600">Package</TableHead>
                     <TableHead className="min-w-[200px] px-4 py-3 text-xs font-semibold text-slate-600">Description</TableHead>
@@ -659,35 +733,71 @@ export default function TradingEnquiryEditPage() {
                         {index + 1}
                       </TableCell>
                       <TableCell className="p-3">
-                        <CustomSearchSelect
-                          options={products}
-                          value={watch(`items.${index}.articleNo`)}
-                          onChange={(val) => {
-                            const article = fullProducts.find(a => String(a.id) === val);
-                            if (article) {
-                              const pkgVal =
-                                article.p_packing_quantity !== undefined && article.p_packing_quantity !== null
-                                  ? String(article.p_packing_quantity)
-                                  : article.p_packing_type?.name
-                                  || (typeof article.p_packing_type === 'string' ? article.p_packing_type : '')
-                                  || article.p_packing_quantity_uom
-                                  || '';
-                              setValue(`items.${index}.articleNo` as any, String(article.id));
-                              setValue(`items.${index}.uom` as any, article.p_uom?.uom_name || article.p_uom?.name || article.p_packing_quantity_uom || '');
-                              setValue(`items.${index}.package` as any, pkgVal);
-                              setValue(`items.${index}.description` as any, article.p_description || '');
-                            }
+                        <select
+                          value={watch(`items.${index}.productType`) || 'regular'}
+                          onChange={(e) => {
+                            const nextType = e.target.value as 'regular' | 'non_product';
+                            setValue(`items.${index}.productType` as any, nextType, { shouldValidate: true });
+                            setValue(`items.${index}.articleNo` as any, '', { shouldValidate: false });
+                            setValue(`items.${index}.productName` as any, '', { shouldValidate: false });
+                            setValue(`items.${index}.uom` as any, '');
+                            setValue(`items.${index}.package` as any, '');
+                            setValue(`items.${index}.description` as any, '');
                           }}
-                          placeholder="Select Product"
-                        />
-                        {errors.items?.[index]?.articleNo && <p className="text-[11px] text-red-500 mt-1">{errors.items[index]?.articleNo?.message}</p>}
+                          className="h-9 w-full min-w-[140px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-sm text-slate-800 dark:text-slate-200"
+                        >
+                          <option value="regular">Regular Product</option>
+                          <option value="non_product">Non-Product</option>
+                        </select>
+                      </TableCell>
+                      <TableCell className="p-3">
+                        {(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? (
+                          <>
+                            <Input
+                              {...register(`items.${index}.productName`)}
+                              className="h-9 bg-white border-slate-200 text-sm shadow-none"
+                              placeholder="Type product / article name..."
+                            />
+                            {errors.items?.[index]?.productName && <p className="text-[11px] text-red-500 mt-1">{errors.items[index]?.productName?.message}</p>}
+                          </>
+                        ) : (
+                          <>
+                            <CustomSearchSelect
+                              options={products}
+                              value={watch(`items.${index}.articleNo`)}
+                              onChange={(val) => {
+                                const article = fullProducts.find(a => String(a.id) === val);
+                                if (article) {
+                                  const pkgVal =
+                                    article.p_packing_quantity !== undefined && article.p_packing_quantity !== null
+                                      ? String(article.p_packing_quantity)
+                                      : article.p_packing_type?.name
+                                      || (typeof article.p_packing_type === 'string' ? article.p_packing_type : '')
+                                      || article.p_packing_quantity_uom
+                                      || '';
+                                  setValue(`items.${index}.articleNo` as any, String(article.id));
+                                  setValue(`items.${index}.uom` as any, article.p_uom?.uom_name || article.p_uom?.name || article.p_packing_quantity_uom || '');
+                                  setValue(`items.${index}.package` as any, pkgVal);
+                                  setValue(`items.${index}.description` as any, article.p_description || '');
+                                }
+                              }}
+                              placeholder="Select Product"
+                            />
+                            {errors.items?.[index]?.articleNo && <p className="text-[11px] text-red-500 mt-1">{errors.items[index]?.articleNo?.message}</p>}
+                          </>
+                        )}
                       </TableCell>
                       <TableCell className="p-3">
                         <Input
                           {...register(`items.${index}.uom`)}
-                          className="h-9 bg-slate-50/80 border-slate-200 text-slate-600 text-center text-sm shadow-none"
-                          placeholder="UOM"
-                          readOnly
+                          className={cn(
+                            "h-9 border-slate-200 text-center text-sm shadow-none",
+                            (watch(`items.${index}.productType`) || 'regular') === 'non_product'
+                              ? "bg-white text-slate-800"
+                              : "bg-slate-50/80 text-slate-600"
+                          )}
+                          placeholder={(watch(`items.${index}.productType`) || 'regular') === 'non_product' ? "Enter UOM" : "UOM"}
+                          readOnly={(watch(`items.${index}.productType`) || 'regular') !== 'non_product'}
                         />
                       </TableCell>
                       <TableCell className="p-3">

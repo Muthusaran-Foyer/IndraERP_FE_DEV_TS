@@ -48,7 +48,7 @@ import { useNavigate, useParams, NavLink } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useStore } from '@/store/useStore';
 import { toast } from 'sonner';
-import { storePackingListService, storeOrderService } from '@/services/store/storeServices';
+import { storePackingListService, storeOrderService, storeShipmentService } from '@/services/store/storeServices';
 import { dropdownService } from '@/services/dropdownService';
 import { useDropdownsQuery } from '@/hooks/useDropdownsQuery';
 import { blockNegativeKey, handlePastePositiveOnly } from '@/utils/formValidationUtils';
@@ -121,6 +121,7 @@ export default function StorePackingListCreatePage() {
     date: new Date(),
     customerName: '',
     orderNo: '',
+    shipmentNo: '',
     remarks: '',
     items: [
       {
@@ -179,6 +180,42 @@ export default function StorePackingListCreatePage() {
       value: String(p.id)
     }));
   }, [products, fullProducts]);
+
+  const { data: customerShipmentsRes, isLoading: isLoadingShipments } = useQuery<any>({
+    queryKey: ['storeCustomerShipmentsDropdown', formData.customerName],
+    queryFn: () => dropdownService.getShipmentDropdown(formData.customerName, 'Store'),
+    enabled: !!formData.customerName,
+  });
+
+  const shipmentOptions = React.useMemo(() => {
+    const raw = Array.isArray(customerShipmentsRes)
+      ? customerShipmentsRes
+      : (customerShipmentsRes?.results || customerShipmentsRes?.data?.results || customerShipmentsRes?.data || []);
+    const arr = Array.isArray(raw) ? raw : [];
+    const list = arr.map((item: any) => {
+      const pk = item.id ?? item.value ?? item.shipment_id ?? item.pk;
+      const code = item.d_code || item.shipment_code || item.s_code || item.code || item.label || String(pk || '');
+      return {
+        label: String(code),
+        value: String(pk !== undefined && pk !== null ? pk : code),
+        code: String(code),
+        pk,
+        raw: item,
+      };
+    });
+
+    if (formData.shipmentNo && !list.some((s: any) => String(s.value) === String(formData.shipmentNo) || String(s.code) === String(formData.shipmentNo))) {
+      list.unshift({
+        label: String(formData.shipmentNo),
+        value: String(formData.shipmentNo),
+        code: String(formData.shipmentNo),
+        pk: null,
+        raw: null,
+      });
+    }
+
+    return list;
+  }, [customerShipmentsRes, formData.shipmentNo]);
 
   const orderOptions = React.useMemo(() => {
     const list = customerOrders.map((o: any) => {
@@ -276,6 +313,7 @@ export default function StorePackingListCreatePage() {
           date: rawPl.date || rawPl.pl_date ? new Date(rawPl.date || rawPl.pl_date) : new Date(),
           customerName: custIdStr || prev.customerName,
           orderNo: String(rawPl.pl_order_no?.id || rawPl.pl_order_no || ''),
+          shipmentNo: String(rawPl.pl_shipment_code || rawPl.pl_shipment_no || ''),
           remarks: rawPl.remarks || rawPl.pl_remarks || '',
           items: (rawPl.PD_PIDinTblPackingListStore && rawPl.PD_PIDinTblPackingListStore.length > 0)
             ? rawPl.PD_PIDinTblPackingListStore.map((det: any) => {
@@ -412,6 +450,140 @@ export default function StorePackingListCreatePage() {
     });
   };
 
+  const handleShipmentChange = async (val: string) => {
+    setFormData(prev => ({ ...prev, shipmentNo: val }));
+    if (!val) return;
+
+    const matchedShipment = shipmentOptions.find((s: any) =>
+      String(s.value) === String(val) ||
+      String(s.code) === String(val) ||
+      String(s.label) === String(val)
+    );
+    const shipmentId = matchedShipment?.pk ?? matchedShipment?.raw?.id ?? val;
+
+    const unpackDetail = (res: any) => {
+      if (!res) return null;
+      const d = res?.data !== undefined ? res.data : res;
+      if (d?.results && Array.isArray(d.results)) return d.results[0] || null;
+      if (Array.isArray(d)) return d[0] || null;
+      return d;
+    };
+
+    try {
+      let shipmentDetails: any = null;
+      try {
+        const res = await storeShipmentService.getById(shipmentId);
+        shipmentDetails = unpackDetail(res);
+      } catch (err) {
+        console.warn('storeShipmentService.getById failed:', err);
+      }
+
+      const hasDetails = shipmentDetails && (
+        (Array.isArray(shipmentDetails.TblMasterProductinTblDespatchdetailsStore) && shipmentDetails.TblMasterProductinTblDespatchdetailsStore.length > 0) ||
+        (Array.isArray(shipmentDetails.despatch_details) && shipmentDetails.despatch_details.length > 0) ||
+        (Array.isArray(shipmentDetails.TblDespatchdetailsStore) && shipmentDetails.TblDespatchdetailsStore.length > 0) ||
+        (Array.isArray(shipmentDetails.items) && shipmentDetails.items.length > 0)
+      );
+
+      if (!hasDetails) {
+        try {
+          const detailRes = await dropdownService.getShipmentDetail('Store', shipmentId);
+          const fetched = unpackDetail(detailRes);
+          if (fetched) shipmentDetails = fetched;
+        } catch (err) {
+          console.warn('dropdownService.getShipmentDetail failed:', err);
+        }
+      }
+
+      if (!shipmentDetails) {
+        toast.warning('Could not load details for the selected shipment.');
+        return;
+      }
+
+      const rawItems =
+        shipmentDetails.TblMasterProductinTblDespatchdetailsStore ||
+        shipmentDetails.despatch_details ||
+        shipmentDetails.TblDespatchdetailsStore ||
+        shipmentDetails.tbldespatchdetailsstore ||
+        shipmentDetails.items ||
+        shipmentDetails.details ||
+        [];
+
+      const itemsList = Array.isArray(rawItems) ? rawItems : [];
+      if (itemsList.length === 0) {
+        toast.warning('No items found in the selected shipment.');
+        return;
+      }
+
+      const mappedItems = itemsList.map((det: any) => {
+        const prodObj = (typeof det.dd_product_id === 'object' && det.dd_product_id !== null) ? det.dd_product_id : null;
+        const rawProdId = prodObj?.id ?? det.dd_product_id ?? det.sd_product_id ?? det.product_id ?? '';
+        const prodCode = prodObj?.p_code || prodObj?.p_article_no || det.dd_article_no || '';
+        const matchedProd = fullProducts.find((p: any) =>
+          (rawProdId !== '' && String(p.id) === String(rawProdId)) ||
+          (prodCode && (p.p_code === prodCode || p.p_article_no === prodCode))
+        );
+
+        const despQty = parseFloat(det.dd_despatch_quantity ?? det.sd_quantity ?? det.quantity ?? '') || 0;
+        const orderQty = parseFloat(det.dd_order_quantity ?? det.order_quantity ?? '') || 0;
+        const qty = despQty > 0 ? despQty : orderQty;
+
+        const uomName =
+          det.dd_uom ||
+          prodObj?.p_uom?.uom_name ||
+          prodObj?.p_uom__uom_name ||
+          (typeof prodObj?.p_uom === 'string' ? prodObj.p_uom : '') ||
+          matchedProd?.p_uom?.name ||
+          matchedProd?.p_uom__uom_name ||
+          '';
+
+        return {
+          id: Math.random().toString(36).substr(2, 9),
+          db_id: undefined as number | undefined,
+          articleNo: matchedProd ? String(matchedProd.id) : (rawProdId ? String(rawProdId) : ''),
+          productName: prodObj?.p_name || prodObj?.product_name || prodObj?.p_description || det.dd_description || matchedProd?.p_description || matchedProd?.p_name || '',
+          palletNo: det.dd_pallet_no || det.pd_pallet_no || '',
+          designNo: det.dd_design_no || det.design_no || det.design_detail || '',
+          noOfPieces: qty > 0 ? qty : '',
+          totalMeters: det.dd_total_meters ?? '',
+          nwtInKgs: det.dd_nwtin_kgs ?? '',
+          gwtInKgs: det.dd_gwtin_kgs ?? '',
+          individualPieceLengths: det.dd_individual_piece_length ?? '',
+          quantity: qty > 0 ? qty : 1,
+          uom: uomName,
+        };
+      });
+
+      const rawOrderId =
+        shipmentDetails.d_order_id?.id ??
+        (typeof shipmentDetails.d_order_id === 'number' || (typeof shipmentDetails.d_order_id === 'string' && !isNaN(Number(shipmentDetails.d_order_id))) ? shipmentDetails.d_order_id : null) ??
+        itemsList[0]?.dd_order_id ??
+        matchedShipment?.raw?.order_id ??
+        null;
+      const rawOrderCode =
+        shipmentDetails.d_order_id?.so_code ||
+        itemsList[0]?.dd_order_code ||
+        matchedShipment?.raw?.order_code ||
+        '';
+      const matchedOrder = orderOptions.find((o: any) =>
+        (rawOrderId !== null && String(o.value) === String(rawOrderId)) ||
+        (rawOrderCode && String(o.label).toUpperCase() === String(rawOrderCode).toUpperCase())
+      );
+      const resolvedOrderNo = matchedOrder ? String(matchedOrder.value) : (rawOrderId !== null ? String(rawOrderId) : '');
+
+      setFormData(prev => ({
+        ...prev,
+        shipmentNo: val,
+        orderNo: prev.orderNo || resolvedOrderNo,
+        items: mappedItems,
+      }));
+      toast.success(`Loaded ${mappedItems.length} product(s) from shipment.`);
+    } catch (err) {
+      console.error('Failed to load items from store shipment:', err);
+      toast.error('Failed to load shipment items');
+    }
+  };
+
   const handleOrderChange = async (orderId: string) => {
     if (!orderId) {
       setFormData(prev => ({ ...prev, orderNo: '' }));
@@ -520,6 +692,9 @@ export default function StorePackingListCreatePage() {
         };
       };
 
+      const selectedShipment = shipmentOptions.find(s => String(s.value) === String(formData.shipmentNo) || String(s.code) === String(formData.shipmentNo));
+      const shipmentCodeToSubmit = selectedShipment ? (selectedShipment.code || selectedShipment.label) : (formData.shipmentNo || '');
+
       if (isEdit && initialValuesRef.current) {
         const initial = initialValuesRef.current;
         const patchPayload: any = { id: Number(id) || id };
@@ -530,6 +705,9 @@ export default function StorePackingListCreatePage() {
         const newDate = formData.date.toISOString();
         if (newDate !== initial.pl_date) patchPayload.pl_date = newDate;
         if ((formData.remarks || '') !== (initial.pl_remarks || initial.remarks || '')) patchPayload.pl_remarks = formData.remarks || '';
+        if (shipmentCodeToSubmit !== (initial.pl_shipment_code || initial.pl_shipment_no || '')) {
+          patchPayload.pl_shipment_code = shipmentCodeToSubmit;
+        }
 
         if (orderNoNum && orderNoNum !== Number(initial.pl_order_no?.id || initial.pl_order_no)) patchPayload.pl_order_no = orderNoNum;
         if (custIdNum && custIdNum !== Number(initial.pl_customer_id?.id || initial.pl_customer_id)) patchPayload.pl_customer_id = custIdNum;
@@ -549,7 +727,7 @@ export default function StorePackingListCreatePage() {
         deleted: false,
         com_key: "1",
         pl_type: 1,
-        pl_shipment_code: '',
+        pl_shipment_code: shipmentCodeToSubmit,
         pl_summary: '',
         pl_order_no: isNaN(orderNoNum) ? 1 : orderNoNum,
         pl_customer_id: isNaN(custIdNum) ? 1 : custIdNum,
@@ -673,6 +851,7 @@ export default function StorePackingListCreatePage() {
                       ...prev,
                       customerName: val,
                       orderNo: prev.customerName === val ? prev.orderNo : '',
+                      shipmentNo: prev.customerName === val ? prev.shipmentNo : '',
                     }));
                   }}
                   placeholder={isLoadingCustomers ? "Loading customers..." : "Select Customer"}
@@ -699,6 +878,28 @@ export default function StorePackingListCreatePage() {
                       : "Select Order No"
                   }
                   disabled={!formData.customerName || isLoadingCustomerOrders}
+                />
+              </div>
+
+              <div className="space-y-1.5 text-left">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Shipment No</Label>
+                  {isLoadingShipments && (
+                    <span className="text-[10px] text-slate-400 font-semibold animate-pulse">Loading shipments...</span>
+                  )}
+                </div>
+                <CustomSearchSelect
+                  options={shipmentOptions}
+                  value={formData.shipmentNo}
+                  onChange={handleShipmentChange}
+                  placeholder={
+                    !formData.customerName
+                      ? "Select Customer first"
+                      : isLoadingShipments
+                      ? "Loading shipments..."
+                      : "Select Shipment"
+                  }
+                  disabled={!formData.customerName || isLoadingShipments}
                 />
               </div>
 

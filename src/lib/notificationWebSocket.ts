@@ -54,7 +54,9 @@ export class NotificationWebSocketClient {
   private pingIntervalId: any = null;
   private isManualDisconnect = false;
   private reconnectDelay = 2000;
-  private maxReconnectDelay = 20000;
+  private maxReconnectDelay = 60000;
+  private consecutiveFailures = 0;
+  private maxConsecutiveFailures = 5;
   private listeners: Set<NotificationListener> = new Set();
   private isConnecting = false;
 
@@ -65,6 +67,7 @@ export class NotificationWebSocketClient {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
         if (!this.isManualDisconnect && (!this.ws || this.ws.readyState !== WebSocket.OPEN)) {
+          this.consecutiveFailures = 0;
           this.reconnectDelay = 2000;
           this.connect();
         }
@@ -72,7 +75,10 @@ export class NotificationWebSocketClient {
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && !this.isManualDisconnect) {
-          if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+          if (
+            this.consecutiveFailures < this.maxConsecutiveFailures &&
+            (!this.ws || this.ws.readyState !== WebSocket.OPEN)
+          ) {
             this.connect();
           }
         }
@@ -132,6 +138,7 @@ export class NotificationWebSocketClient {
 
       this.ws.onopen = () => {
         console.log("WebSocket: Notification connection established successfully.");
+        this.consecutiveFailures = 0;
         this.reconnectDelay = 2000;
         this.isConnecting = false;
         this.startHeartbeat();
@@ -162,6 +169,11 @@ export class NotificationWebSocketClient {
         this.isConnecting = false;
         this.stopHeartbeat();
         if (!this.isManualDisconnect) {
+          this.consecutiveFailures += 1;
+          if (this.consecutiveFailures >= this.maxConsecutiveFailures) {
+            console.warn(`WebSocket: Stopped reconnecting after ${this.consecutiveFailures} consecutive failures.`);
+            return;
+          }
           console.warn(`WebSocket: Disconnected (code: ${event.code}). Reconnecting in ${this.reconnectDelay / 1000}s...`);
           this.scheduleReconnect();
         }
@@ -196,6 +208,7 @@ export class NotificationWebSocketClient {
   private scheduleReconnect(): void {
     if (this.isManualDisconnect) return;
     if (this.reconnectTimeoutId) return;
+    if (this.consecutiveFailures >= this.maxConsecutiveFailures) return;
 
     this.reconnectTimeoutId = setTimeout(() => {
       this.reconnectTimeoutId = null;

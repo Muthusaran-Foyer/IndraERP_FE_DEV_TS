@@ -114,6 +114,7 @@ export default function StorePurchaseOrderCreatePage() {
   const queryClient = useQueryClient();
   const { primaryColor } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isFullyShippedPO, setIsFullyShippedPO] = useState(false);
   const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const { data: dropdownsData } = useDropdownsQuery();
   const [storeOrders, setStoreOrders] = useState<any[]>([]);
@@ -480,8 +481,14 @@ export default function StorePurchaseOrderCreatePage() {
           setValue('deliveryTerms', order.so_cus_delivery_terms);
         }
 
-        // 6. Prefetch Items from Store Order if table is currently empty
-        const orderItems = order.agen_trad_po_idFROMTblMasterOrderStore || order.items || [];
+        // 6. Prefetch Items from Store Order (preserve exact Customer Order line-item sequence)
+        const rawOrderItems = order.agen_trad_po_idFROMTblMasterOrderStore || order.items || [];
+        const orderItems = [...rawOrderItems].sort((a: any, b: any) => {
+          const aId = Number(a?.id) || 0;
+          const bId = Number(b?.id) || 0;
+          if (aId > 0 && bId > 0) return aId - bId;
+          return 0;
+        });
         if (orderItems.length > 0) {
           const mappedItems = orderItems.map((item: any) => {
             const prodId = String(item.product_id?.id || item.product_id || item.productShortName || '');
@@ -527,6 +534,9 @@ export default function StorePurchaseOrderCreatePage() {
       const rawPo = Array.isArray(po) ? po[0] : po;
       if (rawPo) {
         initialValuesRef.current = rawPo;
+        if (rawPo?.is_fully_shipped) {
+          setIsFullyShippedPO(true);
+        }
         setValue('poCode', rawPo.po_code || (rawPo.id ? `PO${String(rawPo.id).padStart(6, '0')}` : 'PO000001'));
         if (rawPo.po_date) setValue('poDate', new Date(rawPo.po_date));
 
@@ -558,7 +568,15 @@ export default function StorePurchaseOrderCreatePage() {
 
         if (rawPo.po_order_reference) setValue('orderReference', String(rawPo.po_order_reference?.id || rawPo.po_order_reference));
 
-        const details = rawPo.PD_PIDinTblPurchaseorderdetailsStore || [];
+        const rawDetails = rawPo.PD_PIDinTblPurchaseorderdetailsStore || [];
+        const details = [...rawDetails].sort((a: any, b: any) => {
+          const aOd = a?.po_order_detail_id ? Number(a.po_order_detail_id) : 0;
+          const bOd = b?.po_order_detail_id ? Number(b.po_order_detail_id) : 0;
+          if (aOd > 0 && bOd > 0 && aOd !== bOd) return aOd - bOd;
+          if (aOd > 0 && bOd <= 0) return -1;
+          if (bOd > 0 && aOd <= 0) return 1;
+          return (Number(a?.id) || 0) - (Number(b?.id) || 0);
+        });
         if (details.length > 0) {
           const mappedItems = details.map((det: any) => {
             const prodId = String(det.pd_product_id?.id || det.pd_product_id || '');
@@ -720,6 +738,10 @@ export default function StorePurchaseOrderCreatePage() {
   };
 
   const onSubmit = async (data: FormValues) => {
+    if (isEdit && isFullyShippedPO) {
+      toast.error("All items in this Purchase Order are fully shipped. Further modifications are restricted.");
+      return;
+    }
     for (let i = 0; i < data.items.length; i++) {
       const it = data.items[i];
       if (Number(it.quantity || 0) < 0 || Number(it.price || 0) < 0) {
@@ -865,8 +887,8 @@ export default function StorePurchaseOrderCreatePage() {
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting}
-              className="gap-2 h-9 text-xs px-5 shadow-sm text-white font-bold uppercase tracking-wider shadow-indigo-500/20"
+              disabled={isSubmitting || (isEdit && isFullyShippedPO)}
+              className="gap-2 h-9 text-xs px-5 shadow-sm text-white font-bold uppercase tracking-wider shadow-indigo-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
               style={{ backgroundColor: primaryColor }}
             >
               {isSubmitting ? (
@@ -880,6 +902,11 @@ export default function StorePurchaseOrderCreatePage() {
         </div>
 
         {/* PO Form Fields Card (Matching sample layout with 2 columns) */}
+        {isEdit && isFullyShippedPO && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
+            All items in this Purchase Order have been fully shipped. Further modifications are restricted.
+          </div>
+        )}
         <Card className="border-slate-200 dark:border-slate-800 shadow-sm rounded-xl bg-white dark:bg-card overflow-hidden">
           <CardHeader className="bg-slate-50/70 border-b border-slate-100 py-3.5 px-6">
             <CardTitle className="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
@@ -1366,7 +1393,7 @@ export default function StorePurchaseOrderCreatePage() {
             <Button
               type="button"
               onClick={handleConfirmAmendment}
-              disabled={isSubmitting}
+              disabled={isSubmitting || (isEdit && isFullyShippedPO)}
               className="h-9 text-xs bg-primary text-white gap-2 px-4 shadow-sm"
             >
               {isSubmitting ? (

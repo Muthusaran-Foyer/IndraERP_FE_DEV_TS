@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Printer, Download, FileText } from "lucide-react";
 import { toast } from "sonner";
+import { EInvoicePdfPreview } from "@/components/common/EInvoicePdfPreview";
 import { apiClient } from "@/lib/api-client";
 import { storeInvoiceService } from "@/services/store/storeServices";
 import { printTemplateService } from "@/services/admin/printTemplateService";
@@ -446,6 +447,18 @@ export default function StoreOneManyInvoicePrintPage() {
   const taxAmountStr = `${taxAmount.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
   const totalValueStr = `${totalValue.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
+  const clearanceAmountNum = Number(invoiceObj?.otmi_clearance_charges ?? invoiceObj?.clearance_charges ?? 0) || 0;
+  const clearanceIsPct = Boolean(invoiceObj?.otmi_clearance_is_percentage);
+  const clearancePctNum = Number(invoiceObj?.otmi_clearance_percentage ?? 0) || 0;
+  const clearanceStr = `${clearanceAmountNum.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  const clearanceLabel = `${language === 'de' ? 'Abfertigungsgebühren' : 'Clearance Charges'}${clearanceIsPct && clearancePctNum > 0 ? ` (${clearancePctNum}%)` : ''}`;
+
+  const customsAmountNum = Number(invoiceObj?.otmi_customs ?? invoiceObj?.customs ?? 0) || 0;
+  const customsIsPct = Boolean(invoiceObj?.otmi_customs_is_percentage);
+  const customsPctNum = Number(invoiceObj?.otmi_customs_percentage ?? 0) || 0;
+  const customsStr = `${customsAmountNum.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  const customsLabel = `${language === 'de' ? 'Zollgebühren' : 'Customs'}${customsIsPct && customsPctNum > 0 ? ` (${customsPctNum}%)` : ''}`;
+
   const handleBack = () => {
     if (window.history.length > 1) {
       navigate(-1);
@@ -463,7 +476,30 @@ export default function StoreOneManyInvoicePrintPage() {
     };
   }, [invoiceNo]);
 
+  const [viewMode, setViewMode] = useState<'pdf' | 'html'>('pdf');
+  const pdfIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const cachedPdfBlobRef = useRef<{ lang: Language; blob: Blob } | null>(null);
+
   const handlePrint = () => {
+    if (viewMode === 'pdf') {
+      const win = pdfIframeRef.current?.contentWindow;
+      if (win) {
+        win.focus();
+        win.print();
+        return;
+      }
+      if (cachedPdfBlobRef.current?.blob) {
+        const url = URL.createObjectURL(cachedPdfBlobRef.current.blob);
+        const tab = window.open(url, '_blank');
+        if (tab) {
+          tab.addEventListener('load', () => {
+            tab.focus();
+            tab.print();
+          });
+        }
+        return;
+      }
+    }
     const prevTitle = document.title;
     if (invoiceNo && invoiceNo !== "-") {
       document.title = invoiceNo;
@@ -490,7 +526,10 @@ export default function StoreOneManyInvoicePrintPage() {
     if (!id) return;
     try {
       setDownloadingFormat(format);
-      const blob = await storeInvoiceService.downloadEInvoice(id, format, language);
+      const blob =
+        format === 'pdf' && cachedPdfBlobRef.current?.lang === language
+          ? cachedPdfBlobRef.current.blob
+          : await storeInvoiceService.downloadEInvoice(id, format, language);
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -562,24 +601,6 @@ export default function StoreOneManyInvoicePrintPage() {
           <div className="flex items-center gap-2 print:hidden">
             <button
               type="button"
-              onClick={() => handleDownloadEInvoice('pdf')}
-              disabled={downloadingFormat !== null}
-              className="cursor-pointer bg-[#0088cc] hover:bg-[#0077bb] text-white font-semibold text-[12px] px-3 py-1.5 rounded flex items-center gap-1.5 transition-all shadow-sm active:scale-95 border-0 disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>{downloadingFormat === 'pdf' ? 'Generating PDF...' : 'E-Invoice (PDF)'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDownloadEInvoice('xml')}
-              disabled={downloadingFormat !== null}
-              className="cursor-pointer bg-[#6f42c1] hover:bg-[#5a32a3] text-white font-semibold text-[12px] px-3 py-1.5 rounded flex items-center gap-1.5 transition-all shadow-sm active:scale-95 border-0 disabled:opacity-50"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>{downloadingFormat === 'xml' ? 'Generating XML...' : 'ZUGFeRD (XML)'}</span>
-            </button>
-            <button
-              type="button"
               onClick={handleBack}
               className="
                 print:hidden
@@ -600,7 +621,7 @@ export default function StoreOneManyInvoicePrintPage() {
               "
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>{t.back}</span>
+              <span>Back</span>
             </button>
           </div>
         </div>
@@ -608,39 +629,66 @@ export default function StoreOneManyInvoicePrintPage() {
         {/* OUTER SHELL */}
         <div className="invoice-shell max-w-[1200px] mx-auto p-[4px] sm:p-[6px]">
 
-          {/* LANGUAGE TABS */}
-          <div className="invoice-language-tabs mb-2 flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setLanguage("en")}
-              className={`
-                px-[14px] py-[4px] text-[12px] font-semibold cursor-pointer border-0 rounded-none transition-colors
-                ${language === "en"
-                  ? "bg-[#0088cc] text-white shadow-sm"
-                  : "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                }
-              `}
-            >
-              English
-            </button>
+          {/* LANGUAGE TABS + DOWNLOAD BUTTON */}
+          <div className="invoice-language-tabs mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setLanguage("en")}
+                className={`
+                  px-[14px] py-[4px] text-[12px] font-semibold cursor-pointer border-0 rounded-none transition-colors
+                  ${language === "en"
+                    ? "bg-[#0088cc] text-white shadow-sm"
+                    : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+                  }
+                `}
+              >
+                English
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLanguage("de")}
+                className={`
+                  px-[14px] py-[4px] text-[12px] font-semibold cursor-pointer border-0 rounded-none transition-colors
+                  ${language === "de"
+                    ? "bg-[#8dcc00] text-white shadow-sm"
+                    : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+                  }
+                `}
+              >
+                German
+              </button>
+            </div>
 
             <button
               type="button"
-              onClick={() => setLanguage("de")}
-              className={`
-                px-[14px] py-[4px] text-[12px] font-semibold cursor-pointer border-0 rounded-none transition-colors
-                ${language === "de"
-                  ? "bg-[#8dcc00] text-white shadow-sm"
-                  : "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                }
-              `}
+              onClick={() => handleDownloadEInvoice('pdf')}
+              disabled={downloadingFormat !== null}
+              className="cursor-pointer bg-[#0088cc] hover:bg-[#0077bb] text-white font-semibold text-[12px] px-4 py-1.5 rounded transition-all shadow-sm active:scale-95 border-0 flex items-center gap-1.5 disabled:opacity-50 print:hidden"
             >
-              German
+              <Download className="h-3.5 w-3.5" />
+              {downloadingFormat === 'pdf' ? 'Generating E-Invoice PDF...' : 'Download E-Invoice (PDF)'}
             </button>
           </div>
 
-          {/* INVOICE PAPER */}
-          <div className="invoice-paper bg-white relative border-0 shadow-none flex flex-row">
+          {/* EXACT E-INVOICE PDF PREVIEW */}
+          {id && (
+            <div className="print:hidden">
+              <EInvoicePdfPreview
+                queryKey={`store-1tomany-${id}-${language}`}
+                fetchPdf={() => storeInvoiceService.downloadEInvoice(id, 'pdf', language)}
+                title={`Store E-Invoice ${invoiceNo}`}
+                iframeRef={pdfIframeRef}
+                onBlobReady={(blob) => {
+                  cachedPdfBlobRef.current = blob ? { lang: language, blob } : null;
+                }}
+              />
+            </div>
+          )}
+
+          {/* INVOICE PAPER (Hidden — E-Invoice View only) */}
+          <div className="invoice-paper hidden print:flex bg-white relative border-0 shadow-none flex-row">
 
             {/* LEFT SIDEBAR */}
             <aside
@@ -828,6 +876,36 @@ export default function StoreOneManyInvoicePrintPage() {
                         </td>
                       </tr>
 
+                      {clearanceAmountNum > 0 && (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] font-bold text-left text-black"
+                          >
+                            {clearanceLabel}
+                          </td>
+
+                          <td className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] text-right font-bold text-black whitespace-nowrap">
+                            {clearanceStr}
+                          </td>
+                        </tr>
+                      )}
+
+                      {customsAmountNum > 0 && (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] font-bold text-left text-black"
+                          >
+                            {customsLabel}
+                          </td>
+
+                          <td className="border border-black p-[5px] px-[8px] text-[12px] leading-[17px] text-right font-bold text-black whitespace-nowrap">
+                            {customsStr}
+                          </td>
+                        </tr>
+                      )}
+
                       <tr>
                         <td
                           colSpan={4}
@@ -846,6 +924,11 @@ export default function StoreOneManyInvoicePrintPage() {
 
                 {/* TERMS & REMARKS SECTION */}
                 <section className="mt-4 mb-4 text-[10px] leading-[15px] font-normal text-black space-y-1.5">
+                  {String(invoiceObj?.comments || '').trim() && (
+                    <div className="my-[6px] p-2 border border-black/30 bg-slate-50/40 text-[11px] leading-[16px] whitespace-pre-line">
+                      <b className="font-bold">{language === 'de' ? 'Kommentare' : 'Comments'}:</b> {String(invoiceObj.comments).trim()}
+                    </div>
+                  )}
                   {paymentTerms && (
                     <p className="my-[3px] text-[11px] leading-[16px]"><b className="font-bold">{t.paymentTerms} :</b> {paymentTerms}</p>
                   )}
@@ -871,37 +954,7 @@ export default function StoreOneManyInvoicePrintPage() {
           </div>
         </div>
 
-        {/* BOTTOM PRINT & E-INVOICE BUTTONS */}
-        <div className="flex flex-wrap justify-center items-center gap-3 my-6 print:hidden">
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="cursor-pointer bg-[#5cb85c] hover:bg-[#4cae4c] text-white font-semibold text-[13px] px-8 py-2 rounded transition-all shadow-md active:scale-95 border-0 flex items-center gap-2"
-          >
-            <Printer className="h-4 w-4" />
-            Print
-          </button>
 
-          <button
-            type="button"
-            onClick={() => handleDownloadEInvoice('pdf')}
-            disabled={downloadingFormat !== null}
-            className="cursor-pointer bg-[#0088cc] hover:bg-[#0077bb] text-white font-semibold text-[13px] px-6 py-2 rounded transition-all shadow-md active:scale-95 border-0 flex items-center gap-2 disabled:opacity-50"
-          >
-            <Download className="h-4 w-4" />
-            {downloadingFormat === 'pdf' ? 'Generating E-Invoice PDF...' : 'Download E-Invoice (PDF)'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleDownloadEInvoice('xml')}
-            disabled={downloadingFormat !== null}
-            className="cursor-pointer bg-[#6f42c1] hover:bg-[#5a32a3] text-white font-semibold text-[13px] px-6 py-2 rounded transition-all shadow-md active:scale-95 border-0 flex items-center gap-2 disabled:opacity-50"
-          >
-            <FileText className="h-4 w-4" />
-            {downloadingFormat === 'xml' ? 'Generating ZUGFeRD XML...' : 'Download ZUGFeRD (XML)'}
-          </button>
-        </div>
       </div>
 
       {/* PRINT CSS */}
