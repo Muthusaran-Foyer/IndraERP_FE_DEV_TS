@@ -64,6 +64,7 @@ import { toast } from 'sonner';
 import { motion } from 'motion/react';
 import { storeOrderService, storeSupplierOfferService, storeCustomerOfferService } from '@/services/store/storeServices';
 import { dropdownService } from '@/services/dropdownService';
+import { lookupService } from '@/services/lookupService';
 import { apiClient } from '@/lib/api-client';
 import { productCatalogService } from '@/services/config/productCatalogService';
 import { validateCatalogExpirationSync, validateCatalogById } from '@/utils/catalogValidation';
@@ -440,6 +441,127 @@ export default function StoreOrderCreatePage() {
   const selectedOrderDate = watch('orderDate');
   const selectedPoDate = watch('customerPoDate');
   const watchedCustomerName = watch('customerName');
+  const watchedCatalogSelection = watch('catalogSelection');
+  const watchedDeliveryTerms = watch('deliveryTerms');
+
+  const selectedCatalogId = React.useMemo(() => {
+    const raw = String(watchedCatalogSelection || '').trim();
+    if (!raw || raw === 'undefined' || raw === 'null') return '';
+    const matched = catalogues.find((c: any) => String(c.value) === raw || String(c.label) === raw || String(c.raw?.pc_catalogue_code || '') === raw);
+    return matched ? String(matched.value) : raw;
+  }, [watchedCatalogSelection, catalogues]);
+
+  const { data: catalogProductsData, isFetching: isLoadingCatalogProducts } = useQuery<any[]>({
+    queryKey: ['productsByCatalog', selectedCatalogId],
+    queryFn: async () => {
+      const res: any = await apiClient.get<any>('/api/configapp/dropdown/products/', {
+        params: { catalog_id: selectedCatalogId },
+      });
+      const data = res?.data ?? res;
+      if (Array.isArray(data)) return data;
+      return Array.isArray(data?.results) ? data.results : [];
+    },
+    enabled: !!selectedCatalogId,
+    staleTime: 2 * 60 * 1000,
+  });
+
+  const activeCatalogProducts = React.useMemo(() => {
+    if (!selectedCatalogId) return products;
+    return Array.isArray(catalogProductsData) ? catalogProductsData : [];
+  }, [selectedCatalogId, catalogProductsData, products]);
+
+  const effectiveProductOptions = React.useMemo(() => {
+    if (!selectedCatalogId) return productOptions;
+    if (isLoadingCatalogProducts && !catalogProductsData) return [];
+    return activeCatalogProducts.map((p: any) => ({
+      label: `${p.p_article_no || p.p_code || ''} - ${p.p_name || p.name || String(p.id)}`.replace(/^- /, ''),
+      value: String(p.id),
+    }));
+  }, [selectedCatalogId, productOptions, activeCatalogProducts, isLoadingCatalogProducts, catalogProductsData]);
+
+  // Delivery Terms from Lookup (DELIVERY_TERMS group) + Quick Add state
+  const [deliveryTermOptions, setDeliveryTermOptions] = useState<{ label: string; value: string }[]>(DEFAULT_DELIVERY_TERMS);
+  const [deliveryTermsGroupId, setDeliveryTermsGroupId] = useState<number | string | null>(null);
+  const [isAddDeliveryTermOpen, setIsAddDeliveryTermOpen] = useState(false);
+  const [newDeliveryTermLabel, setNewDeliveryTermLabel] = useState('');
+  const [isSavingDeliveryTerm, setIsSavingDeliveryTerm] = useState(false);
+
+  const fetchDeliveryTermsLookup = React.useCallback(async (forceRefresh = false) => {
+    try {
+      const res: any = await lookupService.getByGroup('DELIVERY_TERMS', forceRefresh);
+      const groupObj = res?.group || res?.data?.group;
+      if (groupObj?.id) setDeliveryTermsGroupId(groupObj.id);
+      const valList = res?.values || res?.data?.values || (Array.isArray(res) ? res : []);
+      if (Array.isArray(valList) && valList.length > 0) {
+        const mapped = valList
+          .filter((item: any) => item && item.is_active !== false)
+          .map((item: any) => ({
+            label: String(item.value_display || item.code || ''),
+            value: String(item.value_extra || item.value_display || item.code || ''),
+          }))
+          .filter((opt) => opt.label && opt.value);
+        if (mapped.length > 0) setDeliveryTermOptions(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load DELIVERY_TERMS lookup:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchDeliveryTermsLookup(false);
+  }, [fetchDeliveryTermsLookup]);
+
+  const deliveryTermSelectOptions = React.useMemo(() => {
+    const opts = [...deliveryTermOptions];
+    if (watchedDeliveryTerms && !opts.some((o) => o.value === watchedDeliveryTerms || o.label === watchedDeliveryTerms)) {
+      opts.unshift({ label: watchedDeliveryTerms, value: watchedDeliveryTerms });
+    }
+    return opts;
+  }, [deliveryTermOptions, watchedDeliveryTerms]);
+
+  const handleAddDeliveryTerm = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const label = newDeliveryTermLabel.trim();
+    if (!label) {
+      toast.error('Please enter a delivery term');
+      return;
+    }
+
+    setIsSavingDeliveryTerm(true);
+    try {
+      let groupId = deliveryTermsGroupId;
+      if (!groupId) {
+        const groupData: any = await lookupService.getByGroup('DELIVERY_TERMS', true);
+        groupId = groupData?.group?.id || groupData?.data?.group?.id || null;
+        if (groupId) setDeliveryTermsGroupId(groupId);
+      }
+      if (!groupId) {
+        toast.error('DELIVERY_TERMS lookup group not found');
+        return;
+      }
+
+      const code = label.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      await lookupService.createValue({
+        group: groupId,
+        code: code || `TERM_${Date.now()}`,
+        value_display: label,
+        value_extra: label,
+        sort_order: deliveryTermOptions.length + 1,
+        is_active: true,
+      });
+
+      toast.success(`"${label}" added to Delivery Terms lookup`);
+      await fetchDeliveryTermsLookup(true);
+      setValue('deliveryTerms', label, { shouldDirty: true });
+      setNewDeliveryTermLabel('');
+      setIsAddDeliveryTermOpen(false);
+    } catch (err: any) {
+      console.error('Failed to add delivery term lookup:', err);
+      toast.error(err?.response?.data?.detail || err?.response?.data?.message || 'Failed to add delivery term');
+    } finally {
+      setIsSavingDeliveryTerm(false);
+    }
+  };
 
   const customerOptions = React.useMemo(() => {
     const opts = customers.map((item: any) => {
@@ -494,6 +616,7 @@ export default function StoreOrderCreatePage() {
   }, [customers, watchedCustomerName, setValue]);
 
   const rowProductOptionsMap = React.useMemo(() => {
+    const allKnownProducts = selectedCatalogId ? [...activeCatalogProducts, ...products] : products;
     return fields.map((_, index) => {
       const currentItem = watchedItems[index];
       const currentVal = String(currentItem?.productShortName || '').trim().toLowerCase();
@@ -504,7 +627,7 @@ export default function StoreOrderCreatePage() {
           const itVal = String(it?.productShortName || '').trim().toLowerCase();
           if (itVal && itVal !== 'undefined' && itVal !== 'null') {
             otherSelectedIds.add(itVal);
-            const matchedP = products.find(p => String(p.id).toLowerCase() === itVal || String(p.p_article_no || '').toLowerCase() === itVal || String(p.p_name || '').toLowerCase() === itVal || String(p.p_code || '').toLowerCase() === itVal);
+            const matchedP = allKnownProducts.find(p => String(p.id).toLowerCase() === itVal || String(p.p_article_no || '').toLowerCase() === itVal || String(p.p_name || '').toLowerCase() === itVal || String(p.p_code || '').toLowerCase() === itVal);
             if (matchedP) {
               otherSelectedIds.add(String(matchedP.id).toLowerCase());
               if (matchedP.p_article_no) otherSelectedIds.add(String(matchedP.p_article_no).toLowerCase());
@@ -515,18 +638,31 @@ export default function StoreOrderCreatePage() {
         }
       });
 
-      return productOptions.filter((p: any) => {
+      const filtered = effectiveProductOptions.filter((p: any) => {
         const pVal = String(p.value).trim().toLowerCase();
         if (pVal === currentVal) return true;
-        const matchedProd = products.find(prod => String(prod.id).toLowerCase() === pVal);
+        const matchedProd = allKnownProducts.find(prod => String(prod.id).toLowerCase() === pVal);
         if (matchedProd) {
           if (matchedProd.p_article_no && matchedProd.p_article_no.toLowerCase() === currentVal) return true;
           if (matchedProd.p_name && matchedProd.p_name.toLowerCase() === currentVal) return true;
         }
         return !otherSelectedIds.has(pVal);
       });
+
+      // Keep the row's already-selected article visible when editing an existing order
+      if (currentVal && currentVal !== 'undefined' && currentVal !== 'null') {
+        const alreadyPresent = filtered.some((opt: any) => String(opt.value).trim().toLowerCase() === currentVal);
+        if (!alreadyPresent) {
+          const existingOpt = productOptions.find((opt: any) => String(opt.value).trim().toLowerCase() === currentVal);
+          if (existingOpt) {
+            return [existingOpt, ...filtered];
+          }
+        }
+      }
+
+      return filtered;
     });
-  }, [productOptions, products, watchedItems, fields]);
+  }, [selectedCatalogId, activeCatalogProducts, effectiveProductOptions, productOptions, products, watchedItems, fields]);
 
   const initialValuesRef = useRef<any>(null);
   const [isAmendmentModalOpen, setIsAmendmentModalOpen] = useState(false);
@@ -1646,10 +1782,23 @@ export default function StoreOrderCreatePage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Delivery Terms</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Delivery Terms</Label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewDeliveryTermLabel('');
+                      setIsAddDeliveryTermOpen(true);
+                    }}
+                    title="Add new Delivery Term to Lookup"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-indigo-600 hover:bg-indigo-50 hover:border-indigo-300 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                  </button>
+                </div>
                 <CustomSearchSelect
-                  options={DEFAULT_DELIVERY_TERMS}
-                  value={watch('deliveryTerms')}
+                  options={deliveryTermSelectOptions}
+                  value={watchedDeliveryTerms}
                   onChange={(val) => setValue('deliveryTerms', val)}
                   placeholder="Select Delivery Terms"
                   allowCustom
@@ -1727,8 +1876,15 @@ export default function StoreOrderCreatePage() {
         {/* Card 4: Store Order Items Content */}
         <Card className="border-slate-200/80 dark:border-slate-800 shadow-sm rounded-xl bg-white dark:bg-slate-900 overflow-hidden w-full max-w-full">
           <CardHeader className="py-3 px-4 sm:px-6 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <CardTitle className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-2">
+            <CardTitle className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex flex-wrap items-center gap-2">
               <Package className="h-5 w-5 text-indigo-600" /> Store Order Content & Product Items
+              {selectedCatalogId && (
+                <span className="text-[10px] font-semibold normal-case tracking-normal px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800">
+                  {isLoadingCatalogProducts
+                    ? 'Loading catalog articles...'
+                    : `${activeCatalogProducts.length} article${activeCatalogProducts.length === 1 ? '' : 's'} in selected catalog`}
+                </span>
+              )}
             </CardTitle>
             <Button
               type="button"
@@ -1777,17 +1933,52 @@ export default function StoreOrderCreatePage() {
                         </TableCell>
                         <TableCell className="p-2 w-[280px] max-w-[280px]">
                           <CustomSearchSelect
-                            options={rowProductOptionsMap[index] ?? productOptions}
+                            options={rowProductOptionsMap[index] ?? effectiveProductOptions}
                             value={watch(`items.${index}.productShortName`)}
                             onChange={async (val) => {
                               setValue(`items.${index}.productShortName`, val);
-                              const prod = products.find(p => String(p.id) === val || p.p_article_no === val || p.p_name === val);
+                              const prod =
+                                activeCatalogProducts.find((p: any) => String(p.id) === val || p.p_article_no === val || p.p_name === val) ||
+                                products.find((p: any) => String(p.id) === val || p.p_article_no === val || p.p_name === val);
                               if (prod) {
-                                setValue(`items.${index}.uom`, resolveUomLabel(prod.p_uom, prod) || 'PCS');
+                                const catalogUom = (prod as any).catalog_uom;
+                                setValue(`items.${index}.uom`, catalogUom || resolveUomLabel(prod.p_uom, prod) || 'PCS');
                                 const prodPack = getProductPackingUom(prod);
                                 if (prodPack) setValue(`items.${index}.packingUom`, prodPack);
-                                setValue(`items.${index}.description`, prod.p_description || prod.p_name || '');
-                                if (prod.p_base_price) setValue(`items.${index}.price`, Number(prod.p_base_price));
+                                setValue(
+                                  `items.${index}.description`,
+                                  (prod as any).catalog_specification || prod.p_description || prod.p_name || ''
+                                );
+                                // Resolve catalog price first (summer/winter/unit_price1..4), then product base price
+                                const currentPriceType = String(watch('priceType') || '').toLowerCase();
+                                const sPrice = Number((prod as any).summer_price) || 0;
+                                const wPrice = Number((prod as any).winter_price) || 0;
+                                const cPrice = Number((prod as any).catalog_price) || 0;
+                                const uPrice =
+                                  Number((prod as any).unit_price1) ||
+                                  Number((prod as any).unit_price2) ||
+                                  Number((prod as any).unit_price3) ||
+                                  Number((prod as any).unit_price4) ||
+                                  0;
+                                let resolvedPrice = 0;
+                                if (currentPriceType.includes('winter') && wPrice > 0) {
+                                  resolvedPrice = wPrice;
+                                } else if (currentPriceType.includes('summer') && sPrice > 0) {
+                                  resolvedPrice = sPrice;
+                                } else if (cPrice > 0) {
+                                  resolvedPrice = cPrice;
+                                } else if (sPrice > 0) {
+                                  resolvedPrice = sPrice;
+                                } else if (wPrice > 0) {
+                                  resolvedPrice = wPrice;
+                                } else if (uPrice > 0) {
+                                  resolvedPrice = uPrice;
+                                } else if (Number(prod.p_base_price) > 0) {
+                                  resolvedPrice = Number(prod.p_base_price);
+                                }
+                                if (resolvedPrice > 0) {
+                                  setValue(`items.${index}.price`, resolvedPrice, { shouldDirty: true, shouldValidate: true });
+                                }
                                 let productSpecs = getSpecsFromProduct(prod);
                                 if (!productSpecs || productSpecs.length === 0) {
                                   try {
@@ -1804,7 +1995,13 @@ export default function StoreOrderCreatePage() {
                                 setValue(`items.${index}.specification`, productSpecs);
                               }
                             }}
-                            placeholder="Select Product Option"
+                            placeholder={
+                              isLoadingCatalogProducts
+                                ? 'Loading catalog articles...'
+                                : selectedCatalogId && effectiveProductOptions.length === 0
+                                  ? 'No articles in selected catalog'
+                                  : 'Select Product Option'
+                            }
                           />
                           {errors.items?.[index]?.productShortName && <p className="text-[11px] font-semibold text-rose-500 mt-1">{errors.items[index]?.productShortName?.message}</p>}
                         </TableCell>
@@ -2301,6 +2498,69 @@ export default function StoreOrderCreatePage() {
               {isSubmitting ? 'Saving...' : 'Confirm & Save Amendment'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick Add Delivery Term Lookup Modal */}
+      <Dialog
+        open={isAddDeliveryTermOpen}
+        onOpenChange={(open) => {
+          setIsAddDeliveryTermOpen(open);
+          if (!open) setNewDeliveryTermLabel('');
+        }}
+      >
+        <DialogContent className="sm:max-w-[420px] bg-white dark:bg-slate-900 p-6 rounded-xl shadow-xl">
+          <DialogHeader className="space-y-1.5">
+            <DialogTitle className="text-base font-bold text-slate-800 dark:text-slate-100">
+              Add Delivery Term
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Adds a new option to the <strong>Delivery Terms</strong> lookup and selects it for this order.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleAddDeliveryTerm} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="newDeliveryTerm" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Delivery Term <span className="text-rose-500">*</span>
+              </Label>
+              <Input
+                id="newDeliveryTerm"
+                value={newDeliveryTermLabel}
+                onChange={(e) => setNewDeliveryTermLabel(e.target.value)}
+                placeholder="e.g. CIF Hamburg, Ex-Factory..."
+                className="h-9 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                autoFocus
+              />
+            </div>
+            <DialogFooter className="gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setIsAddDeliveryTermOpen(false);
+                  setNewDeliveryTermLabel('');
+                }}
+                className="h-9 text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSavingDeliveryTerm || !newDeliveryTermLabel.trim()}
+                className="h-9 text-xs bg-primary text-white gap-1.5 px-4"
+              >
+                {isSavingDeliveryTerm ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving...
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-3.5 w-3.5" /> Add Term
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </motion.div>

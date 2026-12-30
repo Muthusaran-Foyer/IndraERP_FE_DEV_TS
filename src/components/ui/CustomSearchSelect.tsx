@@ -1,11 +1,10 @@
-import React, { useState, useMemo, useDeferredValue, useRef, memo } from 'react';
-import { ChevronDownIcon } from 'lucide-react';
+import React, { useState, useMemo, useDeferredValue, useRef, useEffect, memo } from 'react';
+import { ChevronDownIcon, CheckIcon } from 'lucide-react';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from '@/components/ui/select';
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
 
 const MAX_RENDERED_OPTIONS = 80;
@@ -57,7 +56,10 @@ const CustomSearchSelectInner = ({
 }: CustomSearchSelectProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
   const deferredSearch = useDeferredValue(searchTerm);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -101,102 +103,142 @@ const CustomSearchSelectInner = ({
     return { visibleOptions: sliced, totalMatches: withCustom.length };
   }, [isOpen, uniqueOptions, deferredSearch, allowCustom, selectedOpt, valStr]);
 
+  // Focus the search input immediately on open (even on first click when value is empty)
+  useEffect(() => {
+    if (!isOpen) return;
+    setHighlightedIndex(0);
+    const frame = requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen]);
+
+  useEffect(() => {
+    setHighlightedIndex(0);
+  }, [deferredSearch]);
+
+  const handleSelect = (optValue: string) => {
+    onChangeRef.current(optValue);
+    setIsOpen(false);
+    setSearchTerm('');
+  };
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightedIndex((prev) =>
+        visibleOptions.length > 0 ? Math.min(prev + 1, visibleOptions.length - 1) : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightedIndex((prev) => Math.max(prev - 1, 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = visibleOptions[highlightedIndex] || visibleOptions[0];
+      if (target) handleSelect(String(target.value));
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setIsOpen(false);
+      setSearchTerm('');
+    }
+  };
+
   const isRawNumeric = valStr !== '' && !isNaN(Number(valStr));
   const selectedLabel = selectedOpt ? selectedOpt.label : (isRawNumeric ? '' : valStr);
 
-  const triggerClassName = `flex w-full items-center justify-between gap-1.5 py-2 pr-2 pl-2.5 whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 !h-9.5 text-xs font-medium rounded-lg bg-transparent dark:bg-slate-800 border border-slate-300 dark:border-slate-700 overflow-hidden ${className || ''}`;
-
-  // Fast path: do not mount @base-ui/react/select portal/positioner/items while closed
-  if (!isOpen) {
-    return (
-      <button
-        type="button"
-        disabled={disabled}
-        title={selectedLabel || placeholder}
-        className={triggerClassName}
-        onClick={() => {
-          if (!disabled) setIsOpen(true);
-        }}
-        onKeyDown={(e) => {
-          if (!disabled && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown')) {
-            e.preventDefault();
-            setIsOpen(true);
-          }
-        }}
-      >
-        <div className="flex-1 truncate text-left w-full overflow-hidden text-slate-800 dark:text-slate-200">
-          {valStr && selectedLabel ? (
-            selectedLabel
-          ) : (
-            <span className="text-slate-400 font-normal">{placeholder || 'Select...'}</span>
-          )}
-        </div>
-        <ChevronDownIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
-      </button>
-    );
-  }
+  const triggerClassName = `flex w-full items-center justify-between gap-1.5 py-2 pr-2 pl-2.5 whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 !h-9.5 text-xs font-medium rounded-lg bg-transparent dark:bg-slate-800 border border-slate-300 dark:border-slate-700 overflow-hidden cursor-pointer ${className || ''}`;
 
   return (
-    <Select
-      value={valStr}
+    <Popover
       open={isOpen}
-      onValueChange={(val) => {
-        onChangeRef.current(val as string);
-        setIsOpen(false);
-        setSearchTerm('');
-      }}
-      disabled={disabled}
       onOpenChange={(open) => {
-        if (!open) {
-          setIsOpen(false);
-          setSearchTerm('');
-        }
+        if (disabled) return;
+        setIsOpen(open);
+        if (!open) setSearchTerm('');
       }}
     >
-      <SelectTrigger
-        className={`w-full !h-9.5 text-xs font-medium rounded-lg dark:bg-slate-800 border border-slate-300 dark:border-slate-700 overflow-hidden ${className || ''}`}
-        title={selectedLabel || placeholder}
-      >
-        <div className="flex-1 truncate text-left w-full overflow-hidden text-slate-800 dark:text-slate-200">
-          {valStr && selectedLabel ? (
-            selectedLabel
-          ) : (
-            <span className="text-slate-400 font-normal">{placeholder || 'Select...'}</span>
-          )}
-        </div>
-      </SelectTrigger>
-      <SelectContent className="w-[var(--anchor-width)] max-w-sm min-w-[200px] shadow-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-lg overflow-hidden">
-        <div className="p-2 border-b dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10" onKeyDown={(e) => e.stopPropagation()}>
-          <Input
-            placeholder="Search..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-8 text-xs bg-slate-50 dark:bg-slate-800 rounded-md"
-            autoFocus
-          />
-        </div>
-        <div className="max-h-[220px] overflow-y-auto overflow-x-hidden p-1 overscroll-contain">
-          {visibleOptions.length > 0 ? (
-            <>
-              {visibleOptions.map((opt, index) => (
-                <SelectItem key={`opt-${opt.value}-${index}`} value={String(opt.value)} className="text-xs py-2 px-2.5 cursor-pointer rounded hover:bg-slate-100 dark:hover:bg-slate-800 max-w-full overflow-hidden">
-                  <span className="truncate block w-full max-w-[calc(100%-1.5rem)] text-left" title={opt.label}>
-                    {opt.label}
-                  </span>
-                </SelectItem>
-              ))}
-              {totalMatches > MAX_RENDERED_OPTIONS && (
-                <div className="px-2.5 py-1.5 text-[10px] text-center text-slate-400 border-t border-slate-100 dark:border-slate-800">
-                  Showing {MAX_RENDERED_OPTIONS} of {totalMatches} — type more to narrow
-                </div>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            disabled={disabled}
+            title={selectedLabel || placeholder}
+            className={triggerClassName}
+          >
+            <div className="flex-1 truncate text-left w-full overflow-hidden text-slate-800 dark:text-slate-200">
+              {valStr && selectedLabel ? (
+                selectedLabel
+              ) : (
+                <span className="text-slate-400 font-normal">{placeholder || 'Select...'}</span>
               )}
-            </>
-          ) : (
-            <div className="p-3 text-xs text-center text-slate-400">No results found</div>
-          )}
-        </div>
-      </SelectContent>
-    </Select>
+            </div>
+            <ChevronDownIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
+          </button>
+        }
+      />
+      {isOpen && (
+        <PopoverContent
+          align="start"
+          side="bottom"
+          sideOffset={4}
+          initialFocus={searchInputRef}
+          className="w-[var(--anchor-width)] max-w-sm min-w-[220px] p-0 gap-0 shadow-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-lg overflow-hidden"
+        >
+          <div className="p-2 border-b dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
+            <Input
+              ref={searchInputRef}
+              placeholder="Search..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={handleInputKeyDown}
+              className="h-8 text-xs bg-slate-50 dark:bg-slate-800 rounded-md"
+              autoComplete="off"
+            />
+          </div>
+          <div
+            ref={listRef}
+            role="listbox"
+            className="max-h-[220px] overflow-y-auto overflow-x-hidden p-1 overscroll-contain"
+          >
+            {visibleOptions.length > 0 ? (
+              <>
+                {visibleOptions.map((opt, index) => {
+                  const isSelected = String(opt.value) === valStr;
+                  const isHighlighted = index === highlightedIndex;
+                  return (
+                    <button
+                      key={`opt-${opt.value}-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onMouseEnter={() => setHighlightedIndex(index)}
+                      onClick={() => handleSelect(String(opt.value))}
+                      className={`w-full flex items-center justify-between gap-2 text-xs py-2 px-2.5 cursor-pointer rounded text-left transition-colors ${
+                        isHighlighted
+                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      } ${isSelected ? 'font-semibold' : 'font-normal'}`}
+                    >
+                      <span className="truncate flex-1" title={opt.label}>
+                        {opt.label}
+                      </span>
+                      {isSelected && <CheckIcon className="size-3.5 shrink-0 text-primary" />}
+                    </button>
+                  );
+                })}
+                {totalMatches > MAX_RENDERED_OPTIONS && (
+                  <div className="px-2.5 py-1.5 text-[10px] text-center text-slate-400 border-t border-slate-100 dark:border-slate-800">
+                    Showing {MAX_RENDERED_OPTIONS} of {totalMatches} — type more to narrow
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="p-3 text-xs text-center text-slate-400">No results found</div>
+            )}
+          </div>
+        </PopoverContent>
+      )}
+    </Popover>
   );
 };
 
