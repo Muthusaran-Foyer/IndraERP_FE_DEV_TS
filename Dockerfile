@@ -34,9 +34,9 @@ RUN chown -R nextjs:nodejs /app
 
 USER nextjs
 
-EXPOSE 3003
+EXPOSE 3005
 
-ENV PORT=3003
+ENV PORT=3005
 ENV NODE_ENV=production
 
 CMD ["npm", "run", "start"]
