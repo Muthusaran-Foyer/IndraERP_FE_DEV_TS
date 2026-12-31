@@ -82,10 +82,10 @@ export function getBaseUrl(): string {
     const hostname = window.location.hostname;
     const protocol = window.location.protocol || "http:";
     if (hostname && hostname !== "localhost" && hostname !== "127.0.0.1") {
-      return `${protocol}//${hostname}:8007`;
+      return `${protocol}//${hostname}:8009`;
     }
   }
-  return "http://127.0.0.1:8007";
+  return "http://127.0.0.1:8009";
 }
 
 export const BASE_URL = getBaseUrl();
